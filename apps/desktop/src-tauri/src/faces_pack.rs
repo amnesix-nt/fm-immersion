@@ -30,8 +30,13 @@ pub const ORIG_SIZE: u32 = 108_004_900;
 /// (hommes, nouvelle barbe).
 pub const ORIG_2710_CRC: u32 = 2_591_666_736;
 pub const ORIG_2710_SIZE: u32 = 115_125_650;
+/// Bundle d'origine de la 27.2.0 (09/12/2026, build Steam 27154886) : de nouveau 14 000 portraits (les 956 de la
+/// 27.1.0 retirés, 689 nouveaux codes, 13 311 en commun).
+pub const ORIG_2720_CRC: u32 = 0xF9A2_44C9;
+pub const ORIG_2720_SIZE: u32 = 107_034_823;
 /// Bundles d'origine connus, du plus ancien au plus récent.
-pub const ORIGINALS: [(u32, u32); 2] = [(ORIG_CRC, ORIG_SIZE), (ORIG_2710_CRC, ORIG_2710_SIZE)];
+pub const ORIGINALS: [(u32, u32); 3] =
+    [(ORIG_CRC, ORIG_SIZE), (ORIG_2710_CRC, ORIG_2710_SIZE), (ORIG_2720_CRC, ORIG_2720_SIZE)];
 
 pub fn is_original(crc: u32, size: u32) -> bool {
     ORIGINALS.contains(&(crc, size))
@@ -1089,6 +1094,7 @@ pub(crate) mod tests {
         assert_eq!(v, ["portrait_female-2-13-25-2-1", "portrait_male-0-1-10-4-4"]);
         assert!(is_original(ORIG_2710_CRC, ORIG_2710_SIZE) && is_original(ORIG_CRC, ORIG_SIZE));
         assert!(!is_original(ORIG_CRC, ORIG_2710_SIZE));
+        assert!(is_original(ORIG_2720_CRC, ORIG_2720_SIZE) && is_original_size(107_034_823));
     }
 
     /// 27.1.0 : nouveau bundle d'origine (avec des portraits en plus). Un pack fait pour la 27.0 est refusé ;

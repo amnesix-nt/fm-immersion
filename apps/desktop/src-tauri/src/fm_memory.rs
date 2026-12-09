@@ -172,6 +172,12 @@ pub const KNOWN_1110_TRIAL_VTABLE: u64 = 0x4D92BB8;
 pub const KNOWN_1117: Globals = Globals { database: 0x587B7B8, humans: 0x586CB38, date: 0x58268E0 };
 pub const KNOWN_1117_TRIAL_VTABLE: u64 = 0x4E01618;
 
+/// Mise à jour 27.2.0 (Steam, 09/12/2026, build 27154886 ; game_plugin.dll de 401 909 208 octets) : relevé par
+/// `tools/scan-module.py`. La base suit désormais `C7 44 24 5C 01 00 02 1B` ; vtable de `TRIAL_CONTRACT@db` par la RTTI.
+/// Disposition des objets supposée inchangée, à confirmer en jeu.
+pub const KNOWN_1209: Globals = Globals { database: 0x58D85C8, humans: 0x58C9BF0, date: 0x5883560 };
+pub const KNOWN_1209_TRIAL_VTABLE: u64 = 0x4E5BDB8;
+
 /// Vtable du contrat d'essai pour une version connue.
 fn trial_vtable_for(globals: Globals) -> Option<u64> {
     if globals == KNOWN {
@@ -182,6 +188,8 @@ fn trial_vtable_for(globals: Globals) -> Option<u64> {
         Some(KNOWN_1110_TRIAL_VTABLE)
     } else if globals == KNOWN_1117 {
         Some(KNOWN_1117_TRIAL_VTABLE)
+    } else if globals == KNOWN_1209 {
+        Some(KNOWN_1209_TRIAL_VTABLE)
     } else {
         None
     }
@@ -200,9 +208,9 @@ struct Sig {
     minus: u64,
 }
 
-/// Les deux octets après `5C 00` changent d'une version à l'autre (`00 00`, `01 00` à la version finale, `00 01` en
-/// 27.1.0) : laissés libres.
-const SIG_DATABASE: Sig = Sig { pattern: "48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? C7 44 24 5C 00 ?? ?? 1B", disp: 3, minus: 0 };
+/// Les trois octets après `5C` changent d'une version à l'autre (`00 00 00`, `00 01 00` à la version finale,
+/// `00 00 01` en 27.1.0, `01 00 02` en 27.2.0) : laissés libres.
+const SIG_DATABASE: Sig = Sig { pattern: "48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? C7 44 24 5C ?? ?? ?? 1B", disp: 3, minus: 0 };
 const SIG_PERSONS: Sig = Sig {
     pattern: "48 8B 05 ?? ?? ?? ?? 48 8B 80 80 00 00 00 48 8B 48 08 48 3B 08 0F 85 ?? ?? ?? ??",
     disp: 3,
@@ -2310,7 +2318,7 @@ mod tests {
 
     /// Octets relevés dans game_plugin.dll 27.1.0 (RVA 0x1EBA66, 0xC22EB6, 0x23249BB, 0x245CFA1).
     #[test]
-    fn reconnait_la_version_27_1_0() {
+    fn reconnait_les_versions_27_1_0_et_27_2_0() {
         let hex = |h: &str| h.split_whitespace().map(|t| u8::from_str_radix(t, 16).unwrap()).collect::<Vec<u8>>();
         let at = |rva: u32, bytes: &str| -> Globals {
             let mut code = hex(bytes);
@@ -2336,6 +2344,12 @@ mod tests {
         assert_eq!(at(0x23249BB, "4c 8b 25 76 81 54 03 49 8b 44 24 18 49 8b 54 24 20 48 39 c2").humans, KNOWN_1117.humans);
         assert_eq!(at(0x245CFA1, "48 8d 15 38 99 3c 03 49 0f 42 d0 0f b7 42 02").date, KNOWN_1117.date);
         assert!(is_known(KNOWN_1117));
+        // 27.2.0 (RVA 0x1EEAF6, 0xC43B40, 0x238676B, 0x24C0E21).
+        assert_eq!(at(0x1EEAF6, "48 8d 0d cb 9a 6e 05 e8 ce a6 8b 00 c7 44 24 5c 01 00 02 1b").database, KNOWN_1209.database);
+        assert_eq!(at(0xC43B40, "48 8b 05 e9 4a c9 04 48 8b 80 80 00 00 00 48 8b 48 08 48 3b 08 0f 85 44 21 00 00").database, KNOWN_1209.database);
+        assert_eq!(at(0x238676B, "4c 8b 25 7e 34 54 03 49 8b 44 24 18 49 8b 54 24 20 48 39 c2").humans, KNOWN_1209.humans);
+        assert_eq!(at(0x24C0E21, "48 8d 15 38 27 3c 03 49 0f 42 d0 0f b7 42 02").date, KNOWN_1209.date);
+        assert!(is_known(KNOWN_1209));
     }
 
     #[test]
