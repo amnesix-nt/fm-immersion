@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.1.257",
+    "date": "2026-12-09",
+    "fr": [
+      "FM27 27.2.0 prise en charge : la lecture du CA/PA fonctionne de nouveau avec la mise à jour du 9 décembre.",
+      "Visages : l'appli reconnaît les visages d'origine de la 27.2.0 et installe le pack à jour proposé dans « Visages ». Un pack fait pour une ancienne version est refusé avant toute copie."
+    ],
+    "en": [
+      "FM27 27.2.0 supported: CA/PA reading works again with the 9 December update.",
+      "Faces: the app recognises the original faces of 27.2.0 and installs the up-to-date pack offered in \"Faces\". A pack made for an older version is refused before anything is copied."
+    ]
+  },
+  {
     "version": "0.1.256",
     "date": "2026-11-19",
     "fr": [
