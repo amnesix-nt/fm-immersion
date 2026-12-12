@@ -90,8 +90,7 @@ export function fm27ScheduleName(monday: string): string {
  * puis assignation au lundi donné dans le calendrier de l'équipe première. Déposée dans le dossier du plugin
  * (`fmimmersion-entrainement.json`) sur clic du joueur ; la clé change à chaque clic pour que le plugin la refasse.
  */
-export function fm27TrainingRequest(monday: string, clickedAt: string): string {
-  const schedule = fm27ScheduleName(monday);
+export function fm27TrainingRequest(monday: string, clickedAt: string, schedule = fm27ScheduleName(monday)): string {
   return JSON.stringify({ format: 'fmi-entrainement/1', key: `${monday}|${schedule}|${clickedAt}`, schedule, monday }, null, 1);
 }
 
@@ -129,4 +128,32 @@ export function parseFm27TrainingAnswer(raw: string, key: string): Fm27TrainingA
   } catch {
     return null;
   }
+}
+
+/** Semaine déjà posée dans FM27 pour un lundi : ses séances (codes FM27) et le nom du programme importé. */
+export interface Fm27PlacedWeek {
+  days: string;
+  name: string;
+}
+
+/**
+ * Nom du programme à poser pour un lundi. Le jeu garde un programme importé sous son nom : si la semaine a changé
+ * depuis la dernière pose (match ajouté, style changé), il faut un autre nom, sinon le jeu réassignerait l'ancien
+ * contenu. « FM Immersion - 15/02 », puis « FM Immersion - 15/02 (2) », « (3) »…
+ */
+export function fm27PlacementName(monday: string, days: number[][], placed?: Fm27PlacedWeek): string {
+  const base = fm27ScheduleName(monday);
+  if (!placed || placed.days === JSON.stringify(days)) return placed?.name ?? base;
+  const n = Number(/\((\d+)\)$/.exec(placed.name)?.[1] ?? 1);
+  return `${base} (${n + 1})`;
+}
+
+/** Semaines à poser (dans l'ordre) : celles jamais posées ou dont les séances ont changé. */
+export function fm27WeeksToPlace(
+  weeks: { monday: string; days: number[][] }[],
+  placed: Record<string, Fm27PlacedWeek>,
+): { monday: string; days: number[][]; name: string }[] {
+  return weeks
+    .filter((w) => placed[w.monday]?.days !== JSON.stringify(w.days))
+    .map((w) => ({ ...w, name: fm27PlacementName(w.monday, w.days, placed[w.monday]) }));
 }

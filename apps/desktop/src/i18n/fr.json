@@ -1864,6 +1864,7 @@
         "waiting": "Programme prêt, FM27 va le poser dans ta partie (plugin FM27 0.7.0 et jeu ouvert). Sinon, charge-le toi-même : Entraînement, Calendrier, puis « {{name}} » dans « Priorité du calendrier ».",
         "step": "FM27 : {{message}}…",
         "placed": "C'est posé dans FM27 : « {{name}} » est le programme de la semaine. Sauvegarde ta partie pour le garder.",
+        "auto": "Poser la semaine toute seule : à chaque nouvelle semaine de jeu, la semaine en cours et la suivante sont posées dans FM27 (jeu ouvert, plugin FM27 0.7.0). Pense à sauvegarder.",
         "noAnswer": "Programme prêt, mais FM27 n'a pas répondu (jeu fermé, ou plugin FM27 antérieur à 0.7.0). Charge-le toi-même : Entraînement, Calendrier, puis « {{name}} » dans « Priorité du calendrier ».",
         "placeError": "FM27 n'a pas pu poser la semaine ({{message}}). Tu peux la charger toi-même : Entraînement, Calendrier, puis « {{name}} » dans « Priorité du calendrier ».",
         "error": "Envoi impossible : {{error}}",

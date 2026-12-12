@@ -85,7 +85,7 @@ import { FmSeasons, SeasonInputsContext } from './FmSeasons';
 import { FmTactic, ProjectProvider, ReserveContext, useTacticEngine } from './FmTactic';
 import { FmTargets } from './FmTargets';
 import { FmScouting } from './FmScouting';
-import { FmTraining } from './FmTraining';
+import { AutoTrainingPlacer, FmTraining } from './FmTraining';
 import { FmWages } from './FmWages';
 import { CompatTag, EngineTag, GradeLetter, HelpHost, PlayerLink, PlayerSheetContext, useCoach, type SheetFocus } from './FmUi';
 import { FmPlayerSheet } from './FmPlayerSheet';
@@ -351,6 +351,8 @@ export function FmSave({ page }: { page?: 'home' | 'settings' }) {
   if (!saveId) return null;
   return (
     <div className="fm min-h-screen">
+      {/* Pose de la semaine d'entraînement dans FM27, si le joueur l'a cochée (écran Entraînement). */}
+      {snapshot && folder && <AutoTrainingPlacer snap={snapshot.data} players={players} folder={folder} />}
       {/* Actions de la carrière dans le menu du haut (le club et la date y sont déjà) : état du jeu, dernière lecture, « Actualiser ». */}
       {topSlot &&
         createPortal(

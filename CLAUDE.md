@@ -64,7 +64,9 @@ extraite avec son historique ; Simloom garde Planet Zoo 2 et Transport Fever 3.
 - **Entraînement posé dans FM27** (plugin 0.7.0 `modules/fm/bridge/src/TrainingPlacer.cs`, écran Entraînement) : sur clic du joueur,
   l'appli écrit la semaine dans `schedules` (`fm_write_schedule`) puis `fmimmersion-entrainement.json` (`fm_write_training`) ; le plugin
   importe le programme et l'assigne à la semaine par les mêmes événements que l'interface du jeu (méthode de L'Adjoint 27, MIT, réécrite),
-  et répond dans `fmimmersion-entrainement-reponse.json`. Seule action de jeu du plugin ; le joueur sauvegarde lui-même.
+  et répond dans `fmimmersion-entrainement-reponse.json`. Seule action de jeu du plugin ; le joueur sauvegarde lui-même. Case « Poser la semaine
+  toute seule » (par carrière, coupée par défaut, `src/lib/training-auto.ts`, `AutoTrainingPlacer` monté dans `FmSave`) : semaine en cours et
+  suivante à chaque date de jeu, reposées sous un nouveau nom (« (2) ») si leur contenu change.
 - **Suivi des sauvegardes** (écran `/sauvegardes`, `src/lib/save-files.ts`) : nom, taille et date des `.fm` du dossier
   `games`, lien à une carrière, alertes. **Copies de secours** (`src-tauri/src/save_backup.rs`, `src/lib/save-backup.ts`),
   coupées par défaut : copie du `.fm` dans `fm-immersion-secours\<nom>\` à côté de `games`. Jamais d'écriture dans `games` :

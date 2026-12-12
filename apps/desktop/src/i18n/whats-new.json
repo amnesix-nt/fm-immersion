@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.1.259",
+    "date": "2026-12-12",
+    "fr": [
+      "Entraînement : nouvelle case « Poser la semaine toute seule ». Cochée, l'appli pose dans FM27 la semaine en cours et la suivante à chaque nouvelle semaine de jeu, et les repose si ton calendrier change. Il te reste à sauvegarder."
+    ],
+    "en": [
+      "Training: new \"Set the week on its own\" box. When ticked, the app puts the current and next weeks into FM27 every new game week, and sets them again if your fixtures change. You just need to save."
+    ]
+  },
+  {
     "version": "0.1.258",
     "date": "2026-12-12",
     "fr": [
