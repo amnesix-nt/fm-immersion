@@ -6,6 +6,7 @@ import { roleCeiling, snapshotWinterBreak,
   CLUB_STATUSES,
   CONDITION_LEVELS,
   PART_TIME_DAYS,
+  prepWeekAt,
   TRAINING_PHASES,
   addDays,
   autoPhase,
@@ -334,8 +335,9 @@ export function FmTraining({ snap, players, folder, history = [] }: { snap: FmSn
   const lastMonday = season.at(-1)?.monday;
   const maxOffset = Math.max(12, lastMonday ? Math.round((Date.parse(lastMonday) - Date.parse(mondayOf(snap.gameDate))) / (7 * 86_400_000)) : 0);
   const plan = useMemo(
-    () => buildTrainingWeek({ monday, phase, week, matchDays, matchBeforeMonday: before, priorities, style: style?.id, trainingDays, method, weakAreas: weakest, gaugesKnown, teOverall }),
-    [monday, phase, week, matchDays.join(), before, priorities.join(), style?.id, trainingDays?.join(), method, weakest.join(), gaugesKnown, teOverall],
+    // Prépa du plan (4 à 6 semaines avant le premier match officiel), sauf si le joueur a choisi lui-même la phase.
+    () => buildTrainingWeek({ monday, phase, week, matchDays, matchBeforeMonday: before, priorities, style: style?.id, trainingDays, method, weakAreas: weakest, gaugesKnown, teOverall, prepWeek: phaseOverride ? undefined : prepWeekAt(monday, fixtures, phase, week) }),
+    [monday, phase, week, matchDays.join(), before, priorities.join(), style?.id, trainingDays?.join(), method, weakest.join(), gaugesKnown, teOverall, phaseOverride, fixtures],
   );
   // Séances réellement travaillées par famille (sans les créneaux de repos), pour la légende du planning.
   const realLoad: Partial<Record<SessionCategory, number>> = {};
@@ -343,7 +345,7 @@ export function FmTraining({ snap, players, folder, history = [] }: { snap: FmSn
   // Résumé de la semaine : séances tactiques (efficacité), séances de progression (attributs), matchs.
   const whys = plan.days.flatMap((d) => d.why ?? []);
   const summary = {
-    tactical: whys.filter((w) => w === 'press' || w === 'weak' || w === 'top' || w === 'rotate').length,
+    tactical: whys.filter((w) => w === 'press' || w === 'weak' || w === 'top' || w === 'rotate' || w === 'calc').length,
     grow: whys.filter((w) => w === 'grow' || w === 'devBlock' || w === 'noCondition' || w === 'indiv').length,
     matches: plan.days.filter((d) => d.kind === 'match').length,
   };
@@ -376,7 +378,7 @@ export function FmTraining({ snap, players, folder, history = [] }: { snap: FmSn
   const todoCount = setups.rows.filter((r) => r.status !== 'ok').length;
   const changeCount = setups.rows.filter((r) => r.status === 'change').length;
   // Phrases de l'adjoint : zones tactiques de la semaine (hors pièges), rendement mesuré sur les instantanés.
-  const zones = [...new Set(plan.days.flatMap((d) => d.sessions.filter((x, i) => x && x !== 'pressingTrap' && (d.why?.[i] === 'weak' || d.why?.[i] === 'top' || d.why?.[i] === 'rotate'))))] as SessionId[];
+  const zones = [...new Set(plan.days.flatMap((d) => d.sessions.filter((x, i) => x && x !== 'pressingTrap' && (d.why?.[i] === 'weak' || d.why?.[i] === 'top' || d.why?.[i] === 'rotate' || d.why?.[i] === 'calc'))))] as SessionId[];
   const zoneList = [t('fm.train.session.pressingTrap'), ...zones.map((z) => t(`fm.train.session.${z}`))].join(', ');
   const measured = useMemo(() => trainingYield(history), [history]);
   const missingDays = useMemo(() => yieldDaysMissing(history), [history]);

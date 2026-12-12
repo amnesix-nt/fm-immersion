@@ -49,6 +49,7 @@ static class ActionListener
             _tryCast = typeof(Il2CppObjectBase).GetMethod("TryCast")!.MakeGenericMethod(_toPlugin);
             new Harmony("fr.archivix.bridge.actions").Patch(send, prefix: new HarmonyMethod(typeof(ActionListener), nameof(OnSend)));
             new Thread(Writer) { IsBackground = true, Name = "ArchivixActions" }.Start();
+            WriteEventNames();
             Plugin.Log.LogInfo($"Écoute des actions : relevé dans {File_} ({MaxLines} lignes au plus par lancement).");
         }
         catch (Exception e) { Plugin.Log.LogWarning($"Écoute des actions impossible ({e.Message})."); }
@@ -85,6 +86,22 @@ static class ActionListener
         catch { }
     }
 
+    // 0.7.1 : liste de tous les événements que l'interface peut envoyer au jeu (nom = numéro), lue dans l'énumération
+    // InteropEventIDs du jeu. Lecture seule. Sert à retrouver ceux du onze et de l'entraînement individuel.
+    public const string EventsFile = "archivix-evenements.txt";
+    static void WriteEventNames()
+    {
+        try
+        {
+            var en = TrainingPlacer.FindType("InteropEventIDs", "FM.");
+            if (en == null || !en.IsEnum) return;
+            var sb = new StringBuilder();
+            foreach (var n in Enum.GetNames(en)) sb.Append(n).Append(" = ").Append(Convert.ToUInt64(Enum.Parse(en, n))).Append('\n');
+            File.WriteAllText(Path.Combine(Plugin.DataDir, EventsFile), sb.ToString(), new UTF8Encoding(false));
+        }
+        catch (Exception e) { Plugin.Log.LogWarning($"Écoute des actions : liste des événements impossible ({e.Message})."); }
+    }
+
     static object? Describe(Il2CppSystem.Object o)
     {
         string? type = null, reference = null;
@@ -98,7 +115,7 @@ static class ActionListener
         if (v == null || v.IsNull) return null;
         Il2CppSystem.Object? o = null;
         try { o = v.TryCast<ReferenceTypedValue>()?.Value; } catch { }
-        if (o == null) return Safe(() => v.AsString());
+        if (o == null) return new { type = Safe(() => v.GetIl2CppType().Name), value = Safe(() => v.AsString()) };
         if (depth >= MaxDepth) return Describe(o);
         var rec = o.TryCast<Record>();
         if (rec != null)

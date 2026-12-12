@@ -290,3 +290,8 @@ nous, ordre juste sous la conférence), rien n'est envoyé au jeu. Clé `Aujourd
 - **Non encore essayé en jeu** : à compiler sur le PC avec les vraies DLL d'interop (les signatures des nouveaux membres
   des modèles, `TypedValue.Create(string)`, indexeur et `ContainsKey` de `Dictionary`, `Count` et `Add` de `List`, y sont
   vérifiées), puis essai sur une copie de sauvegarde.
+
+**0.7.1** : avec `EcouteActions`, le plugin écrit aussi `archivix-evenements.txt` au lancement : la liste de tous les
+événements que l'interface peut envoyer au jeu (nom = numéro, énumération `InteropEventIDs`), en lecture seule. Le relevé
+`archivix-actions.jsonl` note aussi le type de chaque valeur. But : retrouver les événements du onze de départ et de
+l'entraînement individuel sans avoir à les deviner.
