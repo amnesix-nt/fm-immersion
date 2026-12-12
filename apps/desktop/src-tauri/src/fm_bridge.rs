@@ -335,7 +335,7 @@ pub fn plugin_data_dir(game: &Path) -> Option<String> {
 }
 
 /// Emplacement de FM27 trouvé sur le PC (le joueur peut le modifier).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_bridge_default_game_dir() -> Option<String> {
     find_game_dir().map(|p| p.to_string_lossy().into_owned())
 }
@@ -404,7 +404,7 @@ fn options_of(cfg: &str) -> Vec<BridgeOption> {
 }
 
 /// Lectures du plugin, telles que réglées dans son fichier de configuration (valeurs par défaut s'il n'existe pas).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_bridge_options(game_dir: String) -> Result<Vec<BridgeOption>, BridgeError> {
     let game = Path::new(&game_dir);
     if !status(game).game_found {
@@ -415,7 +415,7 @@ pub fn fm_bridge_options(game_dir: String) -> Result<Vec<BridgeOption>, BridgeEr
 
 /// Active ou coupe une lecture du plugin. Le plugin lit ses réglages au lancement de FM27 : la modification vaut
 /// pour la prochaine partie lancée.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_bridge_set_option(game_dir: String, key: String, value: bool) -> Result<Vec<BridgeOption>, BridgeError> {
     let game = Path::new(&game_dir);
     if !status(game).game_found {

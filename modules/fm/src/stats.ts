@@ -109,7 +109,22 @@ export interface MatchStats {
 }
 
 /** Stats par id de joueur : nommées (comparables) et brutes (toutes) ; vide si chemins.json ne les lit pas encore. */
+/**
+ * Mis en cache par instantané : l'historique en mémoire garde les mêmes objets d'un rendu à l'autre (`noteImported`
+ * n'ajoute que le nouveau jour), et ce calcul était refait pour chaque jour de jeu à chaque écran ouvert (plusieurs
+ * secondes sur une longue carrière). Le résultat est partagé : ne pas le modifier.
+ */
+const fullCache = new WeakMap<object, Map<string, MatchStats>>();
+
 export function matchStatsFull(snap: FmSnapshot): Map<string, MatchStats> {
+  const hit = fullCache.get(snap);
+  if (hit) return hit;
+  const out = computeMatchStatsFull(snap);
+  fullCache.set(snap, out);
+  return out;
+}
+
+function computeMatchStatsFull(snap: FmSnapshot): Map<string, MatchStats> {
   const out = new Map<string, MatchStats>();
   const custom = (snap as Raw).custom as Raw | null | undefined;
   const rows = custom && typeof custom === 'object' ? Object.values((custom.joueurs ?? {}) as Record<string, Raw>) : [];

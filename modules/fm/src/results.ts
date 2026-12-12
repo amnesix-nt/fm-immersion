@@ -142,13 +142,31 @@ function matchTactic(snap: FmSnapshot): Tactic | null {
   return name ? { ...t, name } : null;
 }
 
+/**
+ * Cache des matchs par paire d'instantanés. Chaque écran (accueil, gazette, carrière, effectif…) refaisait toute la
+ * suite des matchs depuis le début de la partie : 2 à 3 s par clic sur une carrière de deux saisons. Les instantanés de
+ * l'historique en mémoire restent les mêmes objets, donc chaque paire n'est calculée qu'une fois. Résultat partagé :
+ * ne pas le modifier.
+ */
+const pairCache = new WeakMap<object, WeakMap<object, MatchResult | null>>();
+
 /** Le match (ou les matchs) joué(s) entre deux instantanés, ou null s'il n'y en a pas. */
 export function resultBetween(prev: FmSnapshot, cur: FmSnapshot): MatchResult | null {
+  let byCur = pairCache.get(prev);
+  if (!byCur) pairCache.set(prev, (byCur = new WeakMap()));
+  if (byCur.has(cur)) return byCur.get(cur)!;
+  const r = computeResultBetween(prev, cur);
+  byCur.set(cur, r);
+  return r;
+}
+
+function computeResultBetween(prev: FmSnapshot, cur: FmSnapshot): MatchResult | null {
   // Changement de club entre les deux : les cumuls n'ont rien à voir.
   if (prev.club !== cur.club) return null;
   const before = matchStatsFull(prev);
   const after = matchStatsFull(cur);
   const prevPlayers = new Map(prev.players.map((p) => [String(p.id), p]));
+  const curPlayers = new Map(cur.players.map((p) => [String(p.id), p]));
   const read = new Set([...before.values()].flatMap((m) => Object.keys(m.raw)));
   // Le plugin ne lisait pas encore les stats de match : rien à comparer.
   if (!read.has('Minutes') || !read.has('StartingAppearances')) return null;
@@ -186,7 +204,7 @@ export function resultBetween(prev: FmSnapshot, cur: FmSnapshot): MatchResult | 
   const outcome: Outcome | null = matches === 1 && known ? (wins ? 'W' : losses ? 'L' : 'D') : null;
 
   const players: MatchPlayer[] = rows.map(({ id, d }) => {
-    const now = cur.players.find((p) => String(p.id) === id);
+    const now = curPlayers.get(id);
     const old = prevPlayers.get(id);
     const p = now ? normalizePlayer(now) : null;
     const n1 = now?.apps ?? null;
@@ -235,7 +253,16 @@ export function resultBetween(prev: FmSnapshot, cur: FmSnapshot): MatchResult | 
 }
 
 /** L'instantané porte les cumuls du Centre de données (au moins les minutes d'un joueur). */
+const statsFlag = new WeakMap<object, boolean>();
 export function hasStats(snap: FmSnapshot): boolean {
+  const hit = statsFlag.get(snap);
+  if (hit != null) return hit;
+  const r = computeHasStats(snap);
+  statsFlag.set(snap, r);
+  return r;
+}
+
+function computeHasStats(snap: FmSnapshot): boolean {
   for (const m of matchStatsFull(snap).values()) if (m.raw.Minutes != null) return true;
   return false;
 }

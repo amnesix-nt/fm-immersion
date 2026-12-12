@@ -107,7 +107,7 @@ pub async fn fm_read_snapshot_since(folder: String, since: Option<String>) -> Re
 }
 
 /// Repères locaux (`simloom-roles.json` dans le dossier du plugin), ou rien s'il n'y en a pas.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_read_reference(folder: String) -> Result<Option<String>, FmError> {
     match read_fixed(Path::new(&folder), REFERENCE_FILE) {
         Ok(s) => Ok(Some(s)),
@@ -128,7 +128,7 @@ pub async fn fm_read_status(folder: String) -> Result<Option<String>, FmError> {
 }
 
 /// Match en cours écrit par le plugin toutes les 15 s (`archivix-live.json`, plugin 0.5.0), ou rien.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_read_live(folder: String) -> Result<Option<String>, FmError> {
     match read_fixed(Path::new(&folder), LIVE_FILE) {
         Ok(s) => Ok(Some(s)),
@@ -139,7 +139,7 @@ pub fn fm_read_live(folder: String) -> Result<Option<String>, FmError> {
 
 /// Dernière demande faite depuis FM27 (bouton FM Immersion de la fiche joueur), ou rien. Lecture seule : l'appli
 /// retient l'identifiant de la dernière demande traitée, le fichier reste tel quel.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_read_request(folder: String) -> Result<Option<String>, FmError> {
     match read_fixed(Path::new(&folder), REQUEST_FILE) {
         Ok(s) => Ok(Some(s)),
@@ -183,7 +183,7 @@ pub fn write_coach_photo(folder: &Path, png: Option<&[u8]>) -> Result<(), FmErro
 }
 
 /// Écrit (ou retire, `png` vide) la photo du coach dans le dossier du plugin.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_write_coach_photo(folder: String, png: Option<Vec<u8>>) -> Result<(), FmError> {
     write_coach_photo(Path::new(&folder), png.as_deref())
 }
@@ -267,19 +267,19 @@ fn write_overlay(folder: &Path, file: &str, format: &str, json: Option<&str>) ->
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_write_today(folder: String, json: Option<String>) -> Result<(), PressFileError> {
     write_today(Path::new(&folder), json.as_deref())
 }
 
 /// Demande au plugin de poser la semaine d'entraînement dans FM27 (sur clic du joueur).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_write_training(folder: String, json: Option<String>) -> Result<(), PressFileError> {
     write_training(Path::new(&folder), json.as_deref())
 }
 
 /// Compte rendu de la pose écrit par le plugin (`fmimmersion-entrainement-reponse.json`), ou rien.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_read_training_answer(folder: String) -> Result<Option<String>, FmError> {
     match read_fixed(Path::new(&folder), TRAINING_ANSWER_FILE) {
         Ok(s) => Ok(Some(s)),
@@ -288,13 +288,13 @@ pub fn fm_read_training_answer(folder: String) -> Result<Option<String>, FmError
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_write_press(folder: String, json: Option<String>) -> Result<(), PressFileError> {
     write_press(Path::new(&folder), json.as_deref())
 }
 
 /// Réponses données dans FM27 (`fmimmersion-presse-reponse.json`), ou rien.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_read_press_answer(folder: String) -> Result<Option<String>, FmError> {
     match read_fixed(Path::new(&folder), PRESS_ANSWER_FILE) {
         Ok(s) => Ok(Some(s)),
@@ -402,7 +402,7 @@ pub async fn fm_history_read(folder: String, game_date: String) -> Result<String
 /// Dossier par défaut : celui réglé dans le plugin s'il est installé, sinon
 /// Documents\Sports Interactive\Football Manager 27\archivix.
 /// Le joueur peut le changer s'il a déplacé ses données de jeu (autre disque…).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_default_folder(app: tauri::AppHandle) -> Option<String> {
     if let Some(dir) = crate::fm_bridge::find_game_dir().and_then(|g| crate::fm_bridge::plugin_data_dir(&g)) {
         return Some(dir);
@@ -461,7 +461,7 @@ pub fn list_saves(games: &Path) -> Vec<FmSaveFile> {
 }
 
 /// Sauvegardes FM27 du joueur, pour lier une partie FM Immersion à l'une d'elles.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_list_saves(folder: String) -> Vec<FmSaveFile> {
     games_dir(Path::new(&folder)).map(|g| list_saves(&g)).unwrap_or_default()
 }

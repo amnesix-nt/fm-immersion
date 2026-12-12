@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.1.261",
+    "date": "2026-12-12",
+    "fr": [
+      "L'appli répond bien plus vite aux clics : l'accueil, la Gazette, Ma carrière et l'Effectif ne se figent plus une à trois secondes à l'ouverture, et chaque nouveau jour de jeu ne bloque plus l'écran.",
+      "Les photos des joueurs et les logos se chargent sans geler la fenêtre."
+    ],
+    "en": [
+      "The app responds much faster to clicks: the home screen, the Gazette, My career and the Squad no longer freeze for one to three seconds when opened, and each new game day no longer locks the screen.",
+      "Player photos and club logos load without freezing the window."
+    ]
+  },
+  {
     "version": "0.1.260",
     "date": "2026-12-12",
     "fr": [
