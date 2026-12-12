@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.1.262",
+    "date": "2026-12-12",
+    "fr": [
+      "Nouveau look « Feuille de match » : fond papier, encre bleu nuit, surligneur ambre, et un menu plus court (Feuille du jour, Effectif, Tactique, Mercato, Journal, réglages sous la roue dentée).",
+      "L'accueil devient la Feuille du jour : ton onze avant le prochain match avec les changements proposés par l'adjoint (« Je change » ou « Je garde » directement sur la ligne), l'adversaire, les 4 décisions les plus pressées, les dernières nouvelles, et en bas ce qui tourne tout seul."
+    ],
+    "en": [
+      "New “Team sheet” look: paper background, navy ink, amber highlighter, and a shorter menu (Today's sheet, Squad, Tactics, Transfers, Journal, settings under the gear).",
+      "The home screen becomes Today's sheet: your XI before the next match with your assistant's suggested changes (“Change” or “Keep” right on the line), the opponent, the 4 most urgent decisions, the latest news, and at the bottom what runs on its own."
+    ]
+  },
+  {
     "version": "0.1.261",
     "date": "2026-12-12",
     "fr": [
