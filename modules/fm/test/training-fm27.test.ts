@@ -20,12 +20,12 @@ describe('programme d’équipe pour FM27', () => {
   });
 
   it('nom du programme : lundi de la semaine', () => {
-    expect(fm27ScheduleName('2026-09-28')).toBe('FM Immersion - 28/09');
+    expect(fm27ScheduleName('2026-09-28')).toBe('FM Immersion - 28.09');
   });
 
   it('demande de pose au plugin : programme, lundi et clé propre au clic', () => {
     const a = JSON.parse(fm27TrainingRequest('2027-02-15', '2026-12-12T12:00:00Z'));
-    expect(a).toMatchObject({ format: 'fmi-entrainement/1', schedule: 'FM Immersion - 15/02', monday: '2027-02-15' });
+    expect(a).toMatchObject({ format: 'fmi-entrainement/1', schedule: 'FM Immersion - 15.02', monday: '2027-02-15' });
     const b = JSON.parse(fm27TrainingRequest('2027-02-15', '2026-12-12T12:05:00Z'));
     expect(b.key).not.toBe(a.key);
   });
@@ -42,10 +42,10 @@ describe('programme d’équipe pour FM27', () => {
   it('semaines à poser : jamais posées ou changées, avec un nouveau nom si le contenu a changé', () => {
     const a = [[300, 300, 300]];
     const b = [[300, 500, 300]];
-    const placed = { '2027-02-15': { days: JSON.stringify(a), name: 'FM Immersion - 15/02' } };
-    expect(fm27PlacementName('2027-02-15', a, placed['2027-02-15'])).toBe('FM Immersion - 15/02');
-    expect(fm27PlacementName('2027-02-15', b, placed['2027-02-15'])).toBe('FM Immersion - 15/02 (2)');
-    expect(fm27PlacementName('2027-02-15', a, { days: JSON.stringify(b), name: 'FM Immersion - 15/02 (2)' })).toBe('FM Immersion - 15/02 (3)');
+    const placed = { '2027-02-15': { days: JSON.stringify(a), name: 'FM Immersion - 15.02' } };
+    expect(fm27PlacementName('2027-02-15', a, placed['2027-02-15'])).toBe('FM Immersion - 15.02');
+    expect(fm27PlacementName('2027-02-15', b, placed['2027-02-15'])).toBe('FM Immersion - 15.02 (2)');
+    expect(fm27PlacementName('2027-02-15', a, { days: JSON.stringify(b), name: 'FM Immersion - 15.02 (2)' })).toBe('FM Immersion - 15.02 (3)');
     const todo = fm27WeeksToPlace(
       [
         { monday: '2027-02-15', days: a },
@@ -53,7 +53,7 @@ describe('programme d’équipe pour FM27', () => {
       ],
       placed,
     );
-    expect(todo).toEqual([{ monday: '2027-02-22', days: b, name: 'FM Immersion - 22/02' }]);
-    expect(fm27WeeksToPlace([{ monday: '2027-02-15', days: b }], placed)[0]!.name).toBe('FM Immersion - 15/02 (2)');
+    expect(todo).toEqual([{ monday: '2027-02-22', days: b, name: 'FM Immersion - 22.02' }]);
+    expect(fm27WeeksToPlace([{ monday: '2027-02-15', days: b }], placed)[0]!.name).toBe('FM Immersion - 15.02 (2)');
   });
 });

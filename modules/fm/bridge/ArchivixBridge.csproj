@@ -43,6 +43,8 @@
     <Reference Include="$(FMDir)\BepInEx\core\BepInEx.Core.dll" Private="false" />
     <Reference Include="$(FMDir)\BepInEx\core\BepInEx.Unity.IL2CPP.dll" Private="false" />
     <Reference Include="$(FMDir)\BepInEx\core\Il2CppInterop.Runtime.dll" Private="false" />
+    <!-- HarmonyX (écoute des actions, 0.7.0) : fourni par BepInEx, comme le paquet NuGet le fournit en mode stubs. -->
+    <Reference Include="$(FMDir)\BepInEx\core\0Harmony.dll" Private="false" />
     <!-- Alias : cette DLL expose publiquement System.Runtime.CompilerServices.NullableAttribute (conflit CS0656). -->
     <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.CoreModule.dll" Private="false" Aliases="UnityCore" />
     <Reference Include="$(FMDir)\BepInEx\interop\Il2Cppmscorlib.dll" Private="false" />

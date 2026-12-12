@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.1.264",
+    "date": "2026-12-12",
+    "fr": [
+      "Entraînement : « Envoyer la semaine à FM27 » trouve maintenant le programme dans le jeu (son nom ne contient plus de « / »)."
+    ],
+    "en": [
+      "Training: “Send the week to FM27” now finds the schedule in the game (its name no longer contains a “/”)."
+    ]
+  },
+  {
     "version": "0.1.263",
     "date": "2026-12-12",
     "fr": [
