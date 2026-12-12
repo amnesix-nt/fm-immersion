@@ -254,9 +254,10 @@ static class TrainingPlacer
                 if (rec == null || !rec.ContainsKey(KFileName) || !rec.ContainsKey(KFolder)) continue;
                 var file = rec[KFileName].AsString() ?? "";
                 var folder = rec[KFolder].AsString() ?? "";
-                names.Add(Path.GetFileNameWithoutExtension(file));
+                var stem = Stem(file);
+                names.Add(stem);
                 if (folder.IndexOf("schedules", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                if (!string.Equals(Path.GetFileNameWithoutExtension(file), req.Schedule, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!string.Equals(stem, req.Schedule, StringComparison.OrdinalIgnoreCase)) continue;
                 found = rec;
                 break;
             }
@@ -304,6 +305,9 @@ static class TrainingPlacer
     }
 
     // Le jeu retire les zéros de tête du nom affiché (« 04 » devient « 4 »).
+    // Nom sans « .fmf » seulement : « FM Immersion - 13.11 » ne doit pas perdre « .11 ».
+    static string Stem(string file) => Path.GetFileName(file) is var f && f.EndsWith(".fmf", StringComparison.OrdinalIgnoreCase) ? f[..^4] : Path.GetFileName(file);
+
     static string Normal(string n) => n.Trim().TrimStart('0').Trim().ToLowerInvariant();
 
     static TypedValue? FindCustomCategory(TypedValue? raw) => raw == null ? null : OnMain(() =>
