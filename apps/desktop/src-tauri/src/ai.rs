@@ -196,7 +196,7 @@ fn read_key(p: Provider) -> Result<String, AiError> {
 }
 
 /// Range la clé API du joueur dans le coffre de Windows (vide = l'effacer).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ai_key_set(provider: String, key: String) -> Result<(), AiError> {
     let p = Provider::parse(&provider)?;
     if p == Provider::Ollama {
@@ -217,7 +217,7 @@ pub fn ai_key_set(provider: String, key: String) -> Result<(), AiError> {
 }
 
 /// Une clé est-elle enregistrée pour ce fournisseur ? (la clé elle-même n'est jamais renvoyée)
-#[tauri::command]
+#[tauri::command(async)]
 pub fn ai_key_status(provider: String) -> Result<bool, AiError> {
     let p = Provider::parse(&provider)?;
     match read_key(p) {

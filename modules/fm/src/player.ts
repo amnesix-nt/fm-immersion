@@ -95,7 +95,21 @@ export interface FmPlayer {
   hidden: Record<string, number> | null;
 }
 
+/**
+ * Mis en cache par joueur lu : chaque écran normalisait les mêmes joueurs de chaque instantané de l'historique
+ * (plus d'une seconde par clic sur une longue carrière). Le joueur rendu est partagé : ne pas le modifier.
+ */
+const normalized = new WeakMap<object, FmPlayer>();
+
 export function normalizePlayer(p: FmPlayerRaw): FmPlayer {
+  const hit = normalized.get(p);
+  if (hit) return hit;
+  const out = computeNormalizePlayer(p);
+  normalized.set(p, out);
+  return out;
+}
+
+function computeNormalizePlayer(p: FmPlayerRaw): FmPlayer {
   const familiarity = familiarityOf(p.positionRatings);
   // Poste principal en tête : celui que le jeu donne comme meilleur, puis la familiarité lue, puis l'ordre du terrain.
   // (Le texte du jeu « D/AL/M/MO (G) » suit l'ordre du terrain, pas la préférence : son premier poste n'est pas le meilleur.)

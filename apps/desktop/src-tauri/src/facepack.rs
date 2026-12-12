@@ -93,9 +93,15 @@ pub fn face_bytes(plugin_folder: &Path, id: &str, refresh: bool) -> Option<Vec<u
 }
 
 /// Photo du joueur `id` (identifiant FM) trouvée dans un facepack, en octets ; vide s'il n'y en a pas.
+/// Hors du fil principal : la première demande indexe tout le dossier `graphics` (des dizaines de milliers de fichiers
+/// avec un facepack), ce qui figeait la fenêtre entière le temps du parcours.
 #[tauri::command]
-pub fn fm_face(folder: String, id: String, refresh: Option<bool>) -> tauri::ipc::Response {
-    tauri::ipc::Response::new(face_bytes(Path::new(&folder), &id, refresh.unwrap_or(false)).unwrap_or_default())
+pub async fn fm_face(folder: String, id: String, refresh: Option<bool>) -> tauri::ipc::Response {
+    let bytes = tauri::async_runtime::spawn_blocking(move || face_bytes(Path::new(&folder), &id, refresh.unwrap_or(false)))
+        .await
+        .ok()
+        .flatten();
+    tauri::ipc::Response::new(bytes.unwrap_or_default())
 }
 
 #[cfg(test)]

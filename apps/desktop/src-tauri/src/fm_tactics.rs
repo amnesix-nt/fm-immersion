@@ -181,7 +181,7 @@ pub fn tac_of_fmf(d: &[u8]) -> Result<Vec<u8>, String> {
 }
 
 /// Tactiques exportées dans le dossier `tactics` du joueur.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_list_tactic_files(folder: String) -> Vec<FmTacticFile> {
     tactics_dir(Path::new(&folder)).map(|d| list_tactic_files(&d)).unwrap_or_default()
 }
@@ -202,13 +202,13 @@ fn read_fmf(folder: &str, name: &str) -> Result<Vec<u8>, String> {
 }
 
 /// Contenu `.tac` d'une tactique du dossier, par nom de fichier (sans chemin).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_read_tactic_file(folder: String, name: String) -> Result<Vec<u8>, String> {
     tac_of_fmf(&read_fmf(&folder, &name)?)
 }
 
 /// Fichier `.fmf` brut d'une tactique du dossier, pour le labo de tactiques (qui le fait lire par le jeu).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_read_tactic_raw(folder: String, name: String) -> Result<Vec<u8>, String> {
     read_fmf(&folder, &name)
 }

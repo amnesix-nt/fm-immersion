@@ -368,7 +368,47 @@ export function instructionBudget(st: StyleRef, ability: number | null, understa
  * Les styles à égalité avec le premier (moins de TACTIC_TIE d'écart) sont départagés par l'adéquation de
  * l'effectif au style (attributs mis en avant par le style, `rankStyles`) : sans cela, le choix tient au hasard.
  */
-export function rankTactics(engine: TacticEngine, list: FmPlayer[], reserve: FmPlayer[] = []): { style: StyleRef; form: string; plan: FormationPlan; fit: number; complexity: number; plans: FormationPlan[] }[] {
+type Ranked = { style: StyleRef; form: string; plan: FormationPlan; fit: number; complexity: number; plans: FormationPlan[] }[];
+
+/**
+ * Repère d'un objet (joueur) pour la clé du cache : `normalizePlayer` rend le même objet pour le même joueur lu, donc
+ * deux listes filtrées à part (accueil, décisions, mercato) avec les mêmes joueurs donnent la même clé.
+ */
+const objectIds = new WeakMap<object, number>();
+let nextObjectId = 1;
+function objectId(o: object): number {
+  let id = objectIds.get(o);
+  if (id == null) objectIds.set(o, (id = nextObjectId++));
+  return id;
+}
+
+/** Derniers classements calculés par moteur (quelques effectifs suffisent : l'effectif du jour et ses variantes). */
+const RANK_CACHE = new WeakMap<TacticEngine, Map<string, Ranked>>();
+const RANK_CACHE_SIZE = 12;
+
+/**
+ * Classement mis en cache : 300 à 600 ms par calcul sur un effectif complet, et l'accueil, les décisions, le mercato et
+ * la tactique le refaisaient chacun pour le même effectif, à chaque clic et à chaque nouveau jour de jeu. Le résultat
+ * est partagé : ne pas le modifier.
+ */
+export function rankTactics(engine: TacticEngine, list: FmPlayer[], reserve: FmPlayer[] = []): Ranked {
+  let byKey = RANK_CACHE.get(engine);
+  if (!byKey) RANK_CACHE.set(engine, (byKey = new Map()));
+  const key = `${list.map(objectId).join(',')}|${reserve.map(objectId).join(',')}`;
+  const hit = byKey.get(key);
+  if (hit) {
+    // Plus récent en dernier : le plus ancien part en premier quand le cache est plein.
+    byKey.delete(key);
+    byKey.set(key, hit);
+    return hit;
+  }
+  const out = computeRankTactics(engine, list, reserve);
+  byKey.set(key, out);
+  if (byKey.size > RANK_CACHE_SIZE) byKey.delete(byKey.keys().next().value!);
+  return out;
+}
+
+function computeRankTactics(engine: TacticEngine, list: FmPlayer[], reserve: FmPlayer[]): Ranked {
   const squadFit = new Map(engine.rankStyles(list).map((x) => [x.style.id, x.fit ?? 0]));
   const ability = tactAbility(list);
   const all = engine.ref.styles
