@@ -18,12 +18,12 @@ namespace Archivix;
 [BepInPlugin("fr.archivix.bridge", "Archivix Bridge", Version)]
 public class Plugin : BasePlugin
 {
-    public const string Version = "0.6.5";
+    public const string Version = "0.7.0";
     internal static ManualLogSource Log = null!;
     // Dossier où le plugin écrit ses instantanés (réglage BepInEx\config\fr.archivix.bridge.cfg,
     // que FM Immersion renseigne à l'installation ; par défaut le dossier de données FM27 dans Documents).
     internal static string DataDir = null!;
-    internal static bool ReadTactic = true, ReadEffectiveness, ReadLineup, ReadExtended, ReadTargets, WriteDiscovery = true, LocalServer, ReadLive = true, PressInGame = true, TodayInGame = true;
+    internal static bool ReadTactic = true, ReadEffectiveness, ReadLineup, ReadExtended, ReadTargets, WriteDiscovery = true, LocalServer, ReadLive = true, PressInGame = true, TodayInGame = true, PlaceTraining = true, ListenActions;
     bool _discovered;
     internal static int RereadSeconds = 300;
     // 0.6.3 : match en cours (tenu par LiveLoop) et lecture complète en cours. Une lecture complète lancée juste avant le
@@ -70,9 +70,15 @@ public class Plugin : BasePlugin
             "Afficher dans FM27 les conférences de presse préparées par FM Immersion (fenêtre par-dessus le jeu, F8 pour l'ouvrir ou la fermer). Ne change rien à la partie.").Value;
         TodayInGame = Config.Bind("Archivix", "AujourdhuiEnJeu", true,
             "Panneau « Aujourd'hui » de FM Immersion dans FM27 (briefing de l'adjoint, une de la gazette), F7 pour l'ouvrir ou le fermer. Ne change rien à la partie.").Value;
+        PlaceTraining = Config.Bind("Archivix", "PoserEntrainement", true,
+            "Poser dans FM27 la semaine d'entraînement que tu envoies depuis FM Immersion (bouton « Envoyer la semaine à FM27 ») : import du programme et assignation à la semaine. Seule écriture dans la partie, et seulement sur ton clic.").Value;
+        ListenActions = Config.Bind("Archivix", "EcouteActions", false,
+            "Noter dans archivix-actions.jsonl ce que tu fais dans FM27 (titulaires, entraînement individuel…) pour préparer leur automatisation. Outil d'étude, sans effet sur la partie.").Value;
         AddComponent<MainThread>();
         if (TodayInGame) { AddComponent<TodayWindow>(); TodayWindow.StartWatcher(); }
         if (PressInGame) { AddComponent<PressWindow>(); PressWindow.StartWatcher(); }
+        if (PlaceTraining) TrainingPlacer.StartWatcher();
+        if (ListenActions) ActionListener.Start();
         new Thread(RefreshLoop) { IsBackground = true, Name = "ArchivixRefresh" }.Start();
         new Thread(DateLoop) { IsBackground = true, Name = "ArchivixDate" }.Start();
         if (ReadLineup || ReadTactic) new Thread(SelectionLoop) { IsBackground = true, Name = "ArchivixCompo" }.Start();

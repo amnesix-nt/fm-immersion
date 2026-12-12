@@ -84,3 +84,49 @@ export function fm27ScheduleDays(week: Pick<TrainingWeek, 'days'>): number[][] {
 export function fm27ScheduleName(monday: string): string {
   return `FM Immersion - ${monday.slice(8, 10)}/${monday.slice(5, 7)}`;
 }
+
+/**
+ * Demande au plugin FM27 (0.7.0) de poser la semaine dans le jeu : import du programme déjà écrit dans `schedules`,
+ * puis assignation au lundi donné dans le calendrier de l'équipe première. Déposée dans le dossier du plugin
+ * (`fmimmersion-entrainement.json`) sur clic du joueur ; la clé change à chaque clic pour que le plugin la refasse.
+ */
+export function fm27TrainingRequest(monday: string, clickedAt: string): string {
+  const schedule = fm27ScheduleName(monday);
+  return JSON.stringify({ format: 'fmi-entrainement/1', key: `${monday}|${schedule}|${clickedAt}`, schedule, monday }, null, 1);
+}
+
+export type Fm27TrainingStatus = 'pending' | 'ok' | 'error';
+
+/** Compte rendu du plugin (`fmimmersion-entrainement-reponse.json`). */
+export interface Fm27TrainingAnswer {
+  key: string;
+  status: Fm27TrainingStatus;
+  step: string;
+  message: string;
+  /** Semaine en cours lue dans le jeu avant et après (jour puis trois séances, 28 textes), si c'est la semaine en cours. */
+  weekBefore: string[] | null;
+  weekAfter: string[] | null;
+  plugin: string | null;
+}
+
+/** Lit le compte rendu du plugin ; null s'il est illisible ou s'il répond à une autre demande. */
+export function parseFm27TrainingAnswer(raw: string, key: string): Fm27TrainingAnswer | null {
+  try {
+    const o = JSON.parse(raw) as Record<string, unknown>;
+    if (o.format !== 'fmi-entrainement-reponse/1' || o.key !== key) return null;
+    const status = o.status;
+    if (status !== 'pending' && status !== 'ok' && status !== 'error') return null;
+    const week = (v: unknown) => (Array.isArray(v) && v.length === 28 && v.every((x) => typeof x === 'string') ? (v as string[]) : null);
+    return {
+      key,
+      status,
+      step: typeof o.step === 'string' ? o.step : '',
+      message: typeof o.message === 'string' ? o.message : '',
+      weekBefore: week(o.weekBefore),
+      weekAfter: week(o.weekAfter),
+      plugin: typeof o.plugin === 'string' ? o.plugin : null,
+    };
+  } catch {
+    return null;
+  }
+}

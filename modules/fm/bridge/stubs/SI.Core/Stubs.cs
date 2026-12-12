@@ -13,6 +13,7 @@ namespace SI.Core
         public static TypedValue Create(bool value) => throw null;
         public static TypedValue Create(double value) => throw null;
         public static TypedValue Create(int value) => throw null;
+        public static TypedValue Create(string value) => throw null;
         public static TypedValue CreateCopyFrom(TypedValue other) => throw null;
         public static ReferenceTypedValue GetReferenceTypedValue() => throw null;
     }
