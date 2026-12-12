@@ -62,7 +62,7 @@ import { FmSquadPitch } from './FmSquadPitch';
 import { FmDressing } from './FmDressing';
 import { FmEffectiveness } from './FmEffectiveness';
 import { FmFinances } from './FmFinances';
-import { FmHome } from './FmHome';
+import { FmSheet } from './FmSheet';
 import { FmLoans } from './FmLoans';
 import { FmShirts } from './FmShirts';
 import { FmOpponent } from './FmOpponent';
@@ -218,7 +218,7 @@ export function FmSave({ page }: { page?: 'home' | 'settings' }) {
     switch (v) {
       case 'home':
         return (
-          <FmHome
+          <FmSheet
             snap={snapshot.data}
             players={players}
             folder={folder}
@@ -350,7 +350,6 @@ export function FmSave({ page }: { page?: 'home' | 'settings' }) {
   // Abonnement ciblé : la date de jeu (qui avance toutes les 10 s pendant une partie) n'est lue que par l'en-tête.
   const sync = { free: useCareerStore((s) => s.sync.free), other: useCareerStore((s) => s.sync.other) };
   const dateFmt = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'long' });
-  const longDateFmt = new Intl.DateTimeFormat(i18n.resolvedLanguage, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const stampFmt = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'short', timeStyle: 'short' });
   const freeSince = sync.free ? (settings?.fmFreeSince ?? sync.free) : null;
 
@@ -385,20 +384,20 @@ export function FmSave({ page }: { page?: 'home' | 'settings' }) {
         createPortal(
           <>
             {freeSince && (
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-2 py-0.5 text-sm font-bold">
+              <span className="inline-flex items-center gap-1.5 border border-canard/30 px-2 py-0.5 text-sm font-bold">
                 <span className="inline-block h-2 w-2 rounded-full bg-ambre" aria-hidden />
                 {t('fm.saveFile.free', { date: dateFmt.format(new Date(freeSince)) })}
               </span>
             )}
-            {typeof position === 'string' && position && <span className="font-cond text-lg font-semibold text-orange">{position}</span>}
+            {typeof position === 'string' && position && <span className="text-base font-bold">{position}</span>}
             <GameState />
             {snapshot && (
-              <span className="hidden items-center gap-1.5 text-xs text-white/60 lg:flex" title={t('fm.autoImport')}>
-                <span className={`h-2 w-2 rounded-full ${importSnap.isError && !other ? 'bg-corail' : 'bg-eau'}`} aria-hidden />
+              <span className="hidden items-center gap-1.5 text-xs text-brun lg:flex" title={t('fm.autoImport')}>
+                <span className={`h-2 w-2 rounded-full ${importSnap.isError && !other ? 'bg-corail' : 'bg-eau-soutenu'}`} aria-hidden />
                 {t('fm.sync', { time: stampFmt.format(new Date(snapshot.importedAt)) })}
               </span>
             )}
-            <button type="button" className="inline-flex items-center gap-1.5 rounded-md bg-orange px-3 py-1 text-sm font-bold text-canard hover:brightness-105 disabled:opacity-50" disabled={importSnap.isPending || !folder} onClick={() => importSnap.mutate({})}>
+            <button type="button" className="feuille-btn gap-1.5 py-0.5 disabled:opacity-50" disabled={importSnap.isPending || !folder} onClick={() => importSnap.mutate({})}>
               <svg viewBox="0 0 24 24" className={`h-4 w-4 fill-none stroke-current ${importSnap.isPending ? 'animate-spin motion-reduce:animate-none' : ''}`} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M20 11a8 8 0 00-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0014.3 4.9L20 16M20 20v-4h-4" />
               </svg>
@@ -451,13 +450,8 @@ export function FmSave({ page }: { page?: 'home' | 'settings' }) {
                   <PlayerSheetContext.Provider value={setSheet}>
                     {view === 'home' ? (
                       <>
-                        <header className="mb-4">
-                          <h1 className="text-3xl font-semibold">{t('layout.today.title')}</h1>
-                          <p className="mt-1 text-lg text-brun">
-                            {snapshot.data.club && <>{snapshot.data.club} · </>}
-                            <ShownDate snapshot={snapshot} fmt={longDateFmt} />
-                          </p>
-                        </header>
+                        {/* Feuille du jour : le club et la date sont dans la ligne d'état du menu, pas de titre en plus. */}
+                        <h1 className="sr-only">{t('topbar.sheet')}</h1>
                         <GameCompatBanner />
                         {part('home')}
                       </>
@@ -1174,12 +1168,12 @@ function GameState() {
   if (!status?.gameFound) return null;
   return (
     <>
-      <span className="flex items-center gap-1.5 text-xs text-white/70">
-        <span className={`h-2 w-2 rounded-full ${status.running ? 'bg-eau' : 'bg-white/30'}`} aria-hidden />
+      <span className="flex items-center gap-1.5 text-xs text-brun">
+        <span className={`h-2 w-2 rounded-full ${status.running ? 'bg-eau-soutenu' : 'bg-canard/30'}`} aria-hidden />
         {t(status.running ? 'layout.state.open' : 'layout.state.closed')}
       </span>
       {bridgeOk === false && (
-        <Link to="/reglages" className="flex items-center gap-1.5 text-xs font-bold text-orange hover:underline">
+        <Link to="/reglages" className="flex items-center gap-1.5 text-xs font-bold text-orange-fonce hover:underline">
           <span className="h-2 w-2 rounded-full bg-ambre" aria-hidden />
           {t('layout.state.plugin')}
         </Link>
@@ -1220,8 +1214,3 @@ export function SettingsWithoutCareer() {
   );
 }
 
-/** Date de jeu de l'en-tête de l'accueil : seul composant redessiné quand la date avance pendant la partie. */
-function ShownDate({ snapshot, fmt }: { snapshot: { gameDate: string; club: string }; fmt: Intl.DateTimeFormat }) {
-  const now = useCareerStore((s) => s.sync.now);
-  return <span className="inline-block first-letter:uppercase">{fmt.format(new Date(shownGameDate(snapshot, now) ?? snapshot.gameDate))}</span>;
-}

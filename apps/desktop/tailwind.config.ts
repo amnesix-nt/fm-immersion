@@ -25,10 +25,13 @@ export default {
         xs: ['0.8125rem', { lineHeight: '1.125rem' }],
       },
       fontFamily: {
-        display: ['"Fraunces Variable"', 'Georgia', 'serif'],
-        sans: ['"Nunito Variable"', 'system-ui', 'sans-serif'],
-        // Titres « tableau de bord » (préparation du match) : la police du logo, condensée (OFL).
-        cond: ['"Barlow Condensed"', '"Arial Narrow"', 'sans-serif'],
+        // Thème « Feuille de match » (12/12/2026) : une seule famille, IBM Plex (OFL). Condensée pour le texte et les
+        // titres, mono pour les chiffres et les étiquettes, serif italique pour la voix de l'adjoint.
+        display: ['"IBM Plex Sans Condensed"', '"Arial Narrow"', 'sans-serif'],
+        sans: ['"IBM Plex Sans Condensed"', '"Arial Narrow"', 'system-ui', 'sans-serif'],
+        cond: ['"IBM Plex Sans Condensed"', '"Arial Narrow"', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'Consolas', 'monospace'],
+        serif: ['"IBM Plex Serif"', 'Georgia', 'serif'],
       },
     },
   },
