@@ -1861,7 +1861,7 @@
       "send": {
         "button": "Envoyer la semaine à FM27",
         "help": "Plus besoin de recopier les séances : avec FM27 ouvert sur ta partie, l'appli pose la semaine dans le jeu. Pense à sauvegarder ensuite.",
-        "waiting": "Programme prêt, FM27 va le poser dans ta partie…",
+        "waiting": "Programme prêt, FM27 va le poser dans ta partie (plugin FM27 0.7.0 et jeu ouvert). Sinon, charge-le toi-même : Entraînement, Calendrier, puis « {{name}} » dans « Priorité du calendrier ».",
         "step": "FM27 : {{message}}…",
         "placed": "C'est posé dans FM27 : « {{name}} » est le programme de la semaine. Sauvegarde ta partie pour le garder.",
         "noAnswer": "Programme prêt, mais FM27 n'a pas répondu (jeu fermé, ou plugin FM27 antérieur à 0.7.0). Charge-le toi-même : Entraînement, Calendrier, puis « {{name}} » dans « Priorité du calendrier ».",

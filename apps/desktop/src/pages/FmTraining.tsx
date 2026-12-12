@@ -933,7 +933,7 @@ function SendToFm({ folder, monday, days }: { folder: string; monday: string; da
         </button>
         <span className="text-brun">{t('fm.train.send.help')}</span>
       </div>
-      {shown?.ok && waiting && <p className="mt-2 text-canard">{answer ? t('fm.train.send.step', { message: answer.message }) : t('fm.train.send.waiting')}</p>}
+      {shown?.ok && waiting && <p className="mt-2 text-canard">{answer ? t('fm.train.send.step', { message: answer.message }) : t('fm.train.send.waiting', { name })}</p>}
       {answer?.status === 'ok' && <p className="mt-2 font-bold text-canard">{t('fm.train.send.placed', { name, message: answer.message })}</p>}
       {answer?.status === 'error' && <p className="mt-2 font-bold text-corail">{t('fm.train.send.placeError', { message: answer.message, name })}</p>}
       {silent && <p className="mt-2 font-bold text-canard">{t('fm.train.send.noAnswer', { name })}</p>}
