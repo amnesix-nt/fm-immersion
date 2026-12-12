@@ -457,10 +457,19 @@ export function FmSave({ page }: { page?: 'home' | 'settings' }) {
                       </>
                     ) : (
                       <>
-                        <ViewHeader view={view} part={PARTS[view].includes(current) ? current : view} />
-                        {/* Le Mercato ouvre sur sa propre priorité en grand : la boîte de l'adjoint y ferait doublon. */}
-                        {(PARTS[view].includes(current) ? current : view) !== 'mercato' && <AssistantSays page={view} saveId={saveId} go={go} />}
-                        <PageParts page={view} current={current} go={go} render={part} />
+                        <PageParts
+                          page={view}
+                          current={current}
+                          go={go}
+                          render={part}
+                          head={
+                            <>
+                              <ViewHeader view={view} part={PARTS[view].includes(current) ? current : view} />
+                              {/* Le Mercato ouvre sur sa propre priorité en grand : la boîte de l'adjoint y ferait doublon. */}
+                              {(PARTS[view].includes(current) ? current : view) !== 'mercato' && <AssistantSays page={view} saveId={saveId} go={go} />}
+                            </>
+                          }
+                        />
                       </>
                     )}
                     {sheet && (
@@ -680,86 +689,59 @@ export function NextStep({ step, club }: { step: 'career' | 'plugin' | 'save' | 
 }
 
 /**
- * Parties d'un écran : au plus trois onglets visibles (les plus utiles), le reste dans le menu « Plus ».
- * Une partie ouverte depuis « Plus » s'affiche comme quatrième pastille, pour savoir où l'on est.
+ * Dossier (identité « Feuille de match », 12/12/2026) : toutes les parties de l'écran dans un sommaire à gauche,
+ * d'un seul clic, sans menu « Plus » ; les plus utiles en tête, le reste sous un filet. La partie ouverte à droite,
+ * avec son en-tête et la boîte de l'adjoint.
  */
-function PageParts({ page, current, go, render }: { page: ClubPage; current: string; go: (v: string) => void; render: (v: string) => ReactNode }) {
+function PageParts({ page, current, go, render, head }: { page: ClubPage; current: string; go: (v: string) => void; render: (v: string) => ReactNode; head: ReactNode }) {
   const { t } = useTranslation();
   const parts = PARTS[page];
   const active = parts.includes(current) ? current : parts[0]!;
   const all = TABS[page].flat();
   const main = all.filter((v) => MAIN_TABS[page].includes(v));
   const more = moreTabs(page);
-  const [open, setOpen] = useState(false);
-  const menu = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menu.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [open]);
-  const pill = (v: string) => (
-    <button
-      key={v}
-      type="button"
-      role="tab"
-      aria-selected={v === active}
-      onClick={() => go(v)}
-      className={`tab ${v === active ? 'tab-on' : ''}`}
-    >
-      {t(`fm.tabNames.${v}`)}
-    </button>
+  const order = [...main, ...more];
+  const entry = (v: string) => (
+    <li key={v}>
+      <button
+        type="button"
+        aria-current={v === active ? 'page' : undefined}
+        onClick={() => go(v)}
+        className={`flex w-full items-baseline gap-2 border-l-2 py-1 pl-2.5 pr-1 text-left text-[0.95rem] leading-snug ${
+          v === active ? 'border-canard font-bold text-canard' : 'border-transparent text-canard/70 hover:border-canard/30 hover:text-canard'
+        }`}
+      >
+        <span className="font-mono text-[0.7rem] tabular-nums text-brun">{String(order.indexOf(v) + 1).padStart(2, '0')}</span>
+        <span className={v === active ? 'feuille-hl' : ''}>{t(`fm.tabNames.${v}`)}</span>
+      </button>
+    </li>
   );
   return (
-    <>
-      {/* Compétitions : ses parties sont déjà les écrans de la barre du haut, pas de seconde rangée d'onglets. */}
-      {all.length > 1 && page !== 'results' && (
-        <div className="sticky top-[6.25rem] z-30 mb-4 flex flex-wrap items-end gap-1 border-b border-canard/10 bg-creme pt-1" role="tablist" aria-label={t('fm.onThisPage')}>
-          {main.map(pill)}
-          {more.includes(active) && pill(active)}
-          {more.length > 0 && (
-            <div ref={menu} className="relative">
-              <button
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-                className="tab"
-              >
-                {t('fm.tabsMore')} ▾
-              </button>
-              {open && (
-                <div role="menu" className="absolute left-0 top-full z-40 mt-1 min-w-[13rem] rounded-lg bg-white p-1 shadow-lg ring-1 ring-canard/10">
-                  {more.map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setOpen(false);
-                        go(v);
-                      }}
-                      className={`block w-full rounded-md px-3 py-1.5 text-left text-sm ${v === active ? 'bg-orange-clair font-bold' : 'hover:bg-creme'}`}
-                    >
-                      {t(`fm.tabNames.${v}`)}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+    <div className="flex items-start gap-8">
+      {all.length > 1 && (
+        <nav aria-label={t('fm.onThisPage')} className="sticky top-[6.75rem] hidden w-48 shrink-0 lg:block">
+          <p className="feuille-label mb-2 border-b-2 border-canard pb-1">{t('sheet.toc')}</p>
+          <ul>{main.map(entry)}</ul>
+          {more.length > 0 && <ul className="mt-2 border-t border-canard/20 pt-2">{more.map(entry)}</ul>}
+        </nav>
       )}
-      <section key={active} role={all.length > 1 ? 'tabpanel' : undefined}>
-        <HelpHost>{render(active)}</HelpHost>
-      </section>
-    </>
+      <div className="min-w-0 flex-1">
+        {/* Fenêtre étroite (mode compagnon) : le sommaire devient une liste déroulante. */}
+        {all.length > 1 && (
+          <select className="input mb-3 w-full lg:hidden" aria-label={t('fm.onThisPage')} value={active} onChange={(e) => go(e.target.value)}>
+            {all.map((v) => (
+              <option key={v} value={v}>
+                {t(`fm.tabNames.${v}`)}
+              </option>
+            ))}
+          </select>
+        )}
+        {head}
+        <section key={active}>
+          <HelpHost>{render(active)}</HelpHost>
+        </section>
+      </div>
+    </div>
   );
 }
 
