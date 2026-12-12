@@ -7459,6 +7459,7 @@
     "condition": "Condition",
     "sharpness": "Sharpness",
     "back": "Fit in time",
+    "toc": "Contents",
     "decide": "To decide",
     "decideCount": "{{shown}} of {{total}}, most pressing first",
     "urgency": {

@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.1.263",
+    "date": "2026-12-12",
+    "fr": [
+      "Effectif, Tactique, Mercato et Résultats : toutes leurs pages sont listées dans un sommaire à gauche, à un clic, sans menu « Plus ».",
+      "L'Effectif et la préparation de match passent au papier de la Feuille de match : liste plus lisible, fiche du joueur à droite, terrain clair avec les montées en flèches."
+    ],
+    "en": [
+      "Squad, Tactics, Transfers and Results: all their pages are listed in a contents column on the left, one click away, with no “More” menu.",
+      "The Squad and match preparation move to the Team sheet paper look: an easier list, the player card on the right, a light pitch with forward runs as arrows."
+    ]
+  },
+  {
     "version": "0.1.262",
     "date": "2026-12-12",
     "fr": [

@@ -7459,6 +7459,7 @@
     "condition": "Condition",
     "sharpness": "Affûtage",
     "back": "Rétablis à temps",
+    "toc": "Sommaire",
     "decide": "À trancher",
     "decideCount": "{{shown}} sur {{total}}, les plus pressées",
     "urgency": {

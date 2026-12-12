@@ -497,14 +497,14 @@ function FmTacticView({ snap, players, folder, gameFormation, lineup, lineupStat
                 xi={
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="text-left text-xs uppercase tracking-wider text-white/50">
-                        <th className="pb-2 pr-2 font-bold">{t('fm.tac.xi.pos')}</th>
-                        <th className="pb-2 pr-3 font-bold">{t('fm.tac.xi.player')}</th>
-                        <th className="pb-2 pr-3 font-bold">{t('fm.tac.phase.ip')}</th>
-                        <th className="pb-2 font-bold">{t('fm.tac.phase.oop')}</th>
+                      <tr className="feuille-label border-b border-canard text-left">
+                        <th className="pb-1.5 pr-2 font-normal">{t('fm.tac.xi.pos')}</th>
+                        <th className="pb-1.5 pr-3 font-normal">{t('fm.tac.xi.player')}</th>
+                        <th className="pb-1.5 pr-3 font-normal">{t('fm.tac.phase.ip')}</th>
+                        <th className="pb-1.5 font-normal">{t('fm.tac.phase.oop')}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/10">
+                    <tbody className="divide-y divide-canard/10">
                       {rows.map((i) => {
                         const sl = plan.slots[i]!;
                         const p = sl.player;
@@ -512,21 +512,21 @@ function FmTacticView({ snap, players, folder, gameFormation, lineup, lineupStat
                         const swap = team === 'A' ? swapAt.get(i) : undefined;
                         const fitOf = (ph: Phase) => (p ? (ph === 'ip' ? engine.roleFit(p, sl.ip, 'ip', sl.pos) : oopFit(engine, p, sl.oop, sl.pos, sl.posOOP)) : null);
                         return (
-                          <tr key={i} className={hover === i ? 'bg-white/10' : ''} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
+                          <tr key={i} className={hover === i ? 'bg-canard/[0.04]' : ''} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
                             <td className="py-2 pr-2">
-                              <span className="inline-block rounded ring-1 ring-white/40"><PosBadge pos={sl.pos} /></span>
+                              <span className="inline-block rounded ring-1 ring-canard/20"><PosBadge pos={sl.pos} /></span>
                             </td>
                             <td className="whitespace-nowrap py-2 pr-3">
-                              <span className="mr-2 inline-block w-6 text-right font-cond text-lg font-bold text-orange">{num ?? ''}</span>
-                              <span className="font-bold text-white">{p ? <PlayerLink player={p} /> : t('fm.tac.nobody')}</span>
-                              {p?.team && <span className="ml-2 text-xs text-orange">{t('fm.tac.fromTeam', { team: p.team })}</span>}
-                              {swap && <span className="ml-2 rounded-sm bg-orange px-1.5 font-cond text-xs font-bold text-canard">→ {swap}</span>}
+                              <span className="mr-2 inline-block w-6 text-right font-bold tabular-nums text-canard">{num ?? ''}</span>
+                              <span className="font-bold">{p ? <PlayerLink player={p} /> : t('fm.tac.nobody')}</span>
+                              {p?.team && <span className="ml-2 text-xs text-orange-fonce">{t('fm.tac.fromTeam', { team: p.team })}</span>}
+                              {swap && <span className="ml-2 feuille-hl px-1 text-xs font-bold">→ {swap}</span>}
                             </td>
                             {(['ip', 'oop'] as const).map((ph) => (
-                              <td key={ph} className="py-2 pr-3 text-white/85">
-                                {ph === 'oop' && sl.posOOP && sl.posOOP !== sl.pos && <span className="mr-1.5 inline-block rounded ring-1 ring-white/40"><PosBadge pos={sl.posOOP} /></span>}
+                              <td key={ph} className="py-2 pr-3 text-brun">
+                                {ph === 'oop' && sl.posOOP && sl.posOOP !== sl.pos && <span className="mr-1.5 inline-block rounded ring-1 ring-canard/20"><PosBadge pos={sl.posOOP} /></span>}
                                 {roleName(ph === 'ip' ? sl.ip : sl.oop, ph)}
-                                {p && <span className="ml-1.5 font-cond font-bold text-orange">{note(fitOf(ph))}</span>}
+                                {p && <span className="ml-1.5 font-bold tabular-nums text-orange-fonce">{note(fitOf(ph))}</span>}
                               </td>
                             ))}
                           </tr>
@@ -537,26 +537,26 @@ function FmTacticView({ snap, players, folder, gameFormation, lineup, lineupStat
                 }
                 bench={
                   bench.length ? (
-                    <ul className="divide-y divide-white/10">
+                    <ul className="divide-y divide-canard/10">
                       {bench.map(({ player: b, covers }) => (
                         <li key={b.id} className="flex items-center gap-3 py-2">
-                          <span className="w-6 shrink-0 text-right font-cond text-lg font-bold text-orange">{numbers.get(b.id) ?? ''}</span>
+                          <span className="w-6 shrink-0 text-right font-bold tabular-nums text-canard">{numbers.get(b.id) ?? ''}</span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-bold text-white">
+                            <span className="block truncate font-bold">
                               <PlayerLink player={b} />
                             </span>
                             <span className="flex flex-wrap gap-1 pt-0.5">
                               {covers.map((pos, k) => (
-                                <span key={k} className="inline-block rounded ring-1 ring-white/40"><PosBadge pos={pos} /></span>
+                                <span key={k} className="inline-block rounded ring-1 ring-canard/20"><PosBadge pos={pos} /></span>
                               ))}
                             </span>
                           </span>
-                          {team === 'A' && [...swapAt.values()].includes(b.name) && <span className="shrink-0 rounded-sm bg-orange px-1.5 font-cond text-xs font-bold text-canard">{t('fm.prep.toStart')}</span>}
+                          {team === 'A' && [...swapAt.values()].includes(b.name) && <span className="shrink-0 feuille-hl px-1 text-xs font-bold">{t('fm.prep.toStart')}</span>}
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-sm text-white/70">{t('fm.prep.noBench')}</p>
+                    <p className="text-sm text-brun">{t('fm.prep.noBench')}</p>
                   )
                 }
                 side={
