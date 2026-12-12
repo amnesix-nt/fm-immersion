@@ -86,6 +86,8 @@ namespace Il2CppSystem.Collections.Generic
     {
         public List(IntPtr pointer) : base(pointer) { }
         public List() : base(IntPtr.Zero) => throw null;
+        public int Count => throw null;
+        public void Add(T item) => throw null;
         public Enumerator GetEnumerator() => throw null;
 
         public sealed class Enumerator : ValueType
@@ -100,6 +102,8 @@ namespace Il2CppSystem.Collections.Generic
     {
         public Dictionary(IntPtr pointer) : base(pointer) { }
         public Dictionary() : base(IntPtr.Zero) => throw null;
+        public TValue this[TKey key] { get => throw null; set => throw null; }
+        public bool ContainsKey(TKey key) => throw null;
         public Enumerator GetEnumerator() => throw null;
 
         public sealed class Enumerator : ValueType

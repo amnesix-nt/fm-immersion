@@ -1,6 +1,9 @@
 import { roleCeiling, snapshotWinterBreak,
   fm27ScheduleDays,
   fm27ScheduleName,
+  fm27TrainingRequest,
+  parseFm27TrainingAnswer,
+  type Fm27TrainingAnswer,
   CLUB_STATUSES,
   CONDITION_LEVELS,
   PART_TIME_DAYS,
@@ -71,7 +74,7 @@ import { roleCeiling, snapshotWinterBreak,
 } from '@fm-immersion/module-fm';
 import { projectStyle } from '@fm-immersion/module-fm';
 import { invoke } from '@tauri-apps/api/core';
-import { useContext, useMemo, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { SeasonWeekKind } from '@fm-immersion/module-fm';
 import { useTranslation } from 'react-i18next';
 import { readScoped, useFmSaveScope, writeScoped } from '../lib/save-store';
@@ -863,26 +866,77 @@ const TE_TEST = [
  * « Comprendre » : ce que le moteur fait vraiment de l'entraînement, appliqué à l'effectif du joueur. Les chiffres
  * viennent des bancs d'essai de la communauté (aucune formule officielle).
  */
-/** Écrit la semaine conseillée dans le dossier « schedules » de FM27 ; le joueur la charge lui-même dans le jeu. */
+/**
+ * Écrit la semaine conseillée dans le dossier « schedules » de FM27, puis demande au plugin (0.7.0) de la poser dans le
+ * jeu : import du programme et assignation à la semaine. Sans réponse du plugin (jeu fermé, plugin plus ancien), le
+ * joueur la charge lui-même comme avant.
+ */
 function SendToFm({ folder, monday, days }: { folder: string; monday: string; days: number[][] }) {
   const { t } = useTranslation();
   const name = fm27ScheduleName(monday);
-  const [state, setState] = useState<{ key: string; ok: boolean; error?: string } | null>(null);
+  const [state, setState] = useState<{ key: string; ok: boolean; error?: string; request?: string } | null>(null);
+  const [answer, setAnswer] = useState<Fm27TrainingAnswer | null>(null);
+  const [waiting, setWaiting] = useState(false);
   const key = `${monday}|${JSON.stringify(days)}`;
   const shown = state?.key === key ? state : null;
-  const send = () =>
-    invoke<string>('fm_write_schedule', { folder, name, description: t('fm.train.send.description'), days })
-      .then(() => setState({ key, ok: true }))
-      .catch((e) => setState({ key, ok: false, error: String(e) }));
+  const send = async () => {
+    setAnswer(null);
+    try {
+      await invoke<string>('fm_write_schedule', { folder, name, description: t('fm.train.send.description'), days });
+      const json = fm27TrainingRequest(monday, new Date().toISOString());
+      await invoke('fm_write_training', { folder, json });
+      setState({ key, ok: true, request: JSON.parse(json).key });
+    } catch (e) {
+      setState({ key, ok: false, error: String(e) });
+    }
+  };
+  // Suit le compte rendu du plugin pendant deux minutes au plus.
+  const request = shown?.request;
+  useEffect(() => {
+    if (!request || !folder) return;
+    let stop = false;
+    let tries = 0;
+    setWaiting(true);
+    const tick = async () => {
+      if (stop) return;
+      try {
+        const raw = await invoke<string | null>('fm_read_training_answer', { folder });
+        const a = raw ? parseFm27TrainingAnswer(raw, request) : null;
+        if (a && !stop) setAnswer(a);
+        if (a && a.status !== 'pending') {
+          setWaiting(false);
+          await invoke('fm_write_training', { folder, json: null }).catch(() => undefined);
+          return;
+        }
+      } catch (e) {
+        console.warn('Entraînement FM27 :', e);
+      }
+      if (++tries >= 40) {
+        // Pas de réponse : la demande est retirée, pour que le plugin ne pose pas la semaine plus tard sans prévenir.
+        setWaiting(false);
+        await invoke('fm_write_training', { folder, json: null }).catch(() => undefined);
+        return;
+      }
+      setTimeout(tick, 3000);
+    };
+    void tick();
+    return () => {
+      stop = true;
+    };
+  }, [request, folder]);
+  const silent = shown?.ok && !waiting && !answer;
   return (
     <div className="mt-3 rounded-xl bg-orange-clair/50 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn-primary text-sm" onClick={send} disabled={!folder}>
+        <button type="button" className="btn-primary text-sm" onClick={() => void send()} disabled={!folder || waiting}>
           {t('fm.train.send.button')}
         </button>
         <span className="text-brun">{t('fm.train.send.help')}</span>
       </div>
-      {shown?.ok && <p className="mt-2 font-bold text-canard">{t('fm.train.send.done', { name })}</p>}
+      {shown?.ok && waiting && <p className="mt-2 text-canard">{answer ? t('fm.train.send.step', { message: answer.message }) : t('fm.train.send.waiting', { name })}</p>}
+      {answer?.status === 'ok' && <p className="mt-2 font-bold text-canard">{t('fm.train.send.placed', { name, message: answer.message })}</p>}
+      {answer?.status === 'error' && <p className="mt-2 font-bold text-corail">{t('fm.train.send.placeError', { message: answer.message, name })}</p>}
+      {silent && <p className="mt-2 font-bold text-canard">{t('fm.train.send.noAnswer', { name })}</p>}
       {shown && !shown.ok && <p className="mt-2 font-bold text-corail">{t('fm.train.send.error', { error: shown.error })}</p>}
     </div>
   );

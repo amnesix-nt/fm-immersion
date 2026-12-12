@@ -1860,8 +1860,12 @@
       "busyIntensity": "{{count}} matchs cette semaine : pas de double intensité. Elle fait un peu plus progresser mais blesse plus, et la récupération manque déjà. Elle revient la semaine prochaine si le calendrier s'allège.",
       "send": {
         "button": "Envoyer la semaine à FM27",
-        "help": "Plus besoin de recopier les séances : l'appli prépare le programme, tu le charges dans le jeu.",
-        "done": "C'est prêt. Dans FM27 : Entraînement, Calendrier, puis dans « Priorité du calendrier » choisis « {{name}} ». Le jeu garde tes matchs et retire la préparation de match des semaines sans match.",
+        "help": "Plus besoin de recopier les séances : avec FM27 ouvert sur ta partie, l'appli pose la semaine dans le jeu. Pense à sauvegarder ensuite.",
+        "waiting": "Programme prêt, FM27 va le poser dans ta partie (plugin FM27 0.7.0 et jeu ouvert). Sinon, charge-le toi-même : Entraînement, Calendrier, puis « {{name}} » dans « Priorité du calendrier ».",
+        "step": "FM27 : {{message}}…",
+        "placed": "C'est posé dans FM27 : « {{name}} » est le programme de la semaine. Sauvegarde ta partie pour le garder.",
+        "noAnswer": "Programme prêt, mais FM27 n'a pas répondu (jeu fermé, ou plugin FM27 antérieur à 0.7.0). Charge-le toi-même : Entraînement, Calendrier, puis « {{name}} » dans « Priorité du calendrier ».",
+        "placeError": "FM27 n'a pas pu poser la semaine ({{message}}). Tu peux la charger toi-même : Entraînement, Calendrier, puis « {{name}} » dans « Priorité du calendrier ».",
         "error": "Envoi impossible : {{error}}",
         "description": "Semaine conseillée par FM Immersion."
       }

@@ -115,6 +115,8 @@ pub fn run() {
             fm::fm_write_coach_photo,
             fm::fm_write_press,
             fm::fm_write_today,
+            fm::fm_write_training,
+            fm::fm_read_training_answer,
             fm_schedule::fm_write_schedule,
             fm::fm_read_press_answer,
             facepack::fm_face,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTrainingWeek, FM27_SESSION_CODE, fm27ScheduleDays, fm27ScheduleName, SESSIONS, type SessionId } from '../src';
+import { buildTrainingWeek, FM27_SESSION_CODE, fm27ScheduleDays, fm27ScheduleName, fm27TrainingRequest, parseFm27TrainingAnswer, SESSIONS, type SessionId } from '../src';
 
 const VALID = (c: number) => (c >= 0 && c <= 7) || (c >= 100 && c <= 108) || (c >= 200 && c <= 203) || (c >= 300 && c <= 304) || c === 400 || c === 401 || c === 500;
 
@@ -21,5 +21,21 @@ describe('programme d’équipe pour FM27', () => {
 
   it('nom du programme : lundi de la semaine', () => {
     expect(fm27ScheduleName('2026-09-28')).toBe('FM Immersion - 28/09');
+  });
+
+  it('demande de pose au plugin : programme, lundi et clé propre au clic', () => {
+    const a = JSON.parse(fm27TrainingRequest('2027-02-15', '2026-12-12T12:00:00Z'));
+    expect(a).toMatchObject({ format: 'fmi-entrainement/1', schedule: 'FM Immersion - 15/02', monday: '2027-02-15' });
+    const b = JSON.parse(fm27TrainingRequest('2027-02-15', '2026-12-12T12:05:00Z'));
+    expect(b.key).not.toBe(a.key);
+  });
+
+  it('compte rendu du plugin : seulement celui de la demande en cours', () => {
+    const week = Array.from({ length: 28 }, (_, i) => `t${i}`);
+    const raw = JSON.stringify({ format: 'fmi-entrainement-reponse/1', key: 'k1', status: 'ok', step: 'vérification', message: 'posé', weekBefore: week, weekAfter: null, plugin: '0.7.0' });
+    expect(parseFm27TrainingAnswer(raw, 'k1')).toMatchObject({ status: 'ok', message: 'posé', weekBefore: week, weekAfter: null, plugin: '0.7.0' });
+    expect(parseFm27TrainingAnswer(raw, 'k2')).toBeNull();
+    expect(parseFm27TrainingAnswer(raw.replace('"ok"', '"bizarre"'), 'k1')).toBeNull();
+    expect(parseFm27TrainingAnswer('pas du json', 'k1')).toBeNull();
   });
 });

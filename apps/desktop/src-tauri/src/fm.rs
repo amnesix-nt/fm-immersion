@@ -227,6 +227,16 @@ pub fn write_today(folder: &Path, json: Option<&str>) -> Result<(), PressFileErr
     write_overlay(folder, TODAY_FILE, "fmi-aujourdhui/1", json)
 }
 
+/// Semaine d'entraînement à poser dans FM27 (plugin 0.7.0) : le programme déjà écrit dans `schedules` et son lundi.
+pub const TRAINING_FILE: &str = "fmimmersion-entrainement.json";
+/// Compte rendu de la pose, écrit par le plugin.
+pub const TRAINING_ANSWER_FILE: &str = "fmimmersion-entrainement-reponse.json";
+
+/// Dépose (ou retire) la demande de pose de la semaine d'entraînement, mêmes garde-fous que la conférence.
+pub fn write_training(folder: &Path, json: Option<&str>) -> Result<(), PressFileError> {
+    write_overlay(folder, TRAINING_FILE, "fmi-entrainement/1", json)
+}
+
 /// Fichier à nom fixe lu par le plugin : JSON borné, au bon format, écrit de façon atomique, seulement s'il a changé.
 fn write_overlay(folder: &Path, file: &str, format: &str, json: Option<&str>) -> Result<(), PressFileError> {
     if !folder.is_absolute() || !folder.is_dir() {
@@ -260,6 +270,22 @@ fn write_overlay(folder: &Path, file: &str, format: &str, json: Option<&str>) ->
 #[tauri::command]
 pub fn fm_write_today(folder: String, json: Option<String>) -> Result<(), PressFileError> {
     write_today(Path::new(&folder), json.as_deref())
+}
+
+/// Demande au plugin de poser la semaine d'entraînement dans FM27 (sur clic du joueur).
+#[tauri::command]
+pub fn fm_write_training(folder: String, json: Option<String>) -> Result<(), PressFileError> {
+    write_training(Path::new(&folder), json.as_deref())
+}
+
+/// Compte rendu de la pose écrit par le plugin (`fmimmersion-entrainement-reponse.json`), ou rien.
+#[tauri::command]
+pub fn fm_read_training_answer(folder: String) -> Result<Option<String>, FmError> {
+    match read_fixed(Path::new(&folder), TRAINING_ANSWER_FILE) {
+        Ok(s) => Ok(Some(s)),
+        Err(FmError::NotFound) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 #[tauri::command]
@@ -456,6 +482,22 @@ mod tests {
         write_coach_photo(&dir, None).unwrap();
         assert!(!dir.join(COACH_PHOTO_FILE).exists());
         write_coach_photo(&dir, None).unwrap(); // déjà retirée : pas d'erreur
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn ecrit_la_demande_de_pose_de_l_entrainement() {
+        let dir = std::env::temp_dir().join(format!("fmi-entrainement-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let json = r#"{"format":"fmi-entrainement/1","key":"2027-02-15|FM Immersion - 15/02","schedule":"FM Immersion - 15/02","monday":"2027-02-15"}"#;
+        write_training(&dir, Some(json)).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join(TRAINING_FILE)).unwrap(), json);
+        assert!(matches!(write_training(&dir, Some(r#"{"format":"fmi-presse/1"}"#)), Err(PressFileError::BadJson(_))));
+        assert!(fm_read_training_answer(dir.to_string_lossy().into_owned()).unwrap().is_none());
+        std::fs::write(dir.join(TRAINING_ANSWER_FILE), r#"{"status":"ok"}"#).unwrap();
+        assert_eq!(fm_read_training_answer(dir.to_string_lossy().into_owned()).unwrap().as_deref(), Some(r#"{"status":"ok"}"#));
+        write_training(&dir, None).unwrap();
+        assert!(!dir.join(TRAINING_FILE).exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -141,6 +141,15 @@ public class FmBindingReader : IGameReader
         return d == null || d.StartsWith("1900") ? null : d;
     }
 
+    // 0.7.0 : semaine d'entraînement en cours de l'équipe première, telle que le jeu l'affiche (28 textes : pour chaque
+    // jour, son nom puis ses trois séances ; chemin validé le 17/11/2026). null sans réponse.
+    public static string[]? CurrentWeekTraining()
+    {
+        var reqs = Enumerable.Range(0, 28).Select(i => new Req(null, Team + "/TeamTraining/CurrentWeekTraining/#" + i.ToString(CultureInfo.InvariantCulture))).ToArray();
+        var r = Batch.Run(reqs, 4000);
+        return r.All(v => v == null) ? null : r.Select(v => v as string ?? "").ToArray();
+    }
+
     // --- Match en direct (0.5.0) ---
 
     // Vrai pendant un match du manager humain (match en direct ou résultat rapide), null si le jeu ne répond pas.

@@ -4,7 +4,8 @@ Plugin **BepInEx 6 (Unity IL2CPP)** pour Football Manager 27, en **lecture seule
 le club et le prochain match via le système de bindings de l'interface du jeu, puis écrit
 `archivix-snapshot.json` (format `archivix/1`) que le module `fm` de FM Immersion importe.
 
-- Jamais d'écriture dans la mémoire du jeu ni dans les sauvegardes, jamais d'action de jeu (`SendEvent`, `ActionID`).
+- Jamais d'écriture dans la mémoire du jeu ni dans les sauvegardes. Une seule action de jeu depuis 0.7.0, sur clic du
+  joueur dans FM Immersion : poser la semaine d'entraînement d'équipe (voir plus bas, réglage `PoserEntrainement`).
 - Un instantané au chargement d'une partie, puis à chaque nouveau jour de jeu (au plus tard toutes les 60 s).
 - `archivix-status.json` (date de jeu et club) suit le jeu toutes les 10 s depuis 0.5.3 : un instantané complet prend
   1 à 2 minutes et garde la date de son début, FM Immersion affiche donc la date de ce fichier quand elle est plus récente.
@@ -263,3 +264,29 @@ ouvert : le changement arrive une dizaine de secondes après avoir quitté cet �
 rédigés) dans le dossier du plugin ; le plugin le relit toutes les 5 s et l'affiche à droite de l'écran, par-dessus le jeu,
 quand le joueur appuie sur **F7** (jamais d'ouverture automatique). Même technique que la conférence (panneau UI Toolkit à
 nous, ordre juste sous la conférence), rien n'est envoyé au jeu. Clé `AujourdhuiEnJeu` (oui par défaut) pour le couper.
+
+**0.7.0** : pose de la semaine d'entraînement d'équipe et écoute des actions (`src/TrainingPlacer.cs`, `src/ActionListener.cs`).
+- Quand le joueur clique sur « Envoyer la semaine à FM27 » (écran Entraînement), FM Immersion écrit le programme dans
+  `schedules` puis dépose `<Dossier>\fmimmersion-entrainement.json` (`fmi-entrainement/1` : `key`, `schedule`, `monday`).
+  Le plugin le relit toutes les 5 s, attend une partie chargée hors match et hors lecture complète, puis fait ce que fait
+  le joueur : import du fichier dans les « Programmes personnalisés » (événement envoyé à l'application avec la ligne du
+  fichier prise dans `AddOnsList`, contextes `SelectedSaveMethod` et `AddOnType=SCHEDULE_TYPE_HANDLER`), puis assignation
+  au lundi demandé dans le calendrier de l'équipe première (`GameCurrentManager/TrainingCalendar{team}`, catégorie de
+  type 7, ligne de `TrainingSchedules`, état « contrôle humain accepté » qui évite la fenêtre de responsabilité). La
+  semaine en cours est relue avant et après (`TeamTraining/CurrentWeekTraining`). Compte rendu dans
+  `<Dossier>\fmimmersion-entrainement-reponse.json` (`fmi-entrainement-reponse/1` : `status` pending/ok/error, `step`,
+  `message`, `weekBefore`/`weekAfter`), affiché par l'appli. Semaine en cours et deux suivantes seulement ; le joueur
+  sauvegarde lui-même. Sans réponse en 2 minutes, l'appli retire la demande (rien n'est posé plus tard sans prévenir).
+- Méthode reprise de **L'Adjoint 27** (alexjvsoftware, licence MIT, https://github.com/alexjvsoftware/L-Adjoint-27,
+  `Explorer/Phase10Apply.cs`, `TrainingControlOverride.cs`) et réécrite : identifiants des deux événements, clés hachées
+  des paquets, contournement de la fenêtre de responsabilité. Aucun fichier de L'Adjoint 27 n'est copié.
+- Types du jeu absents des modèles de compilation (`GameDate`, `GameInteropSubsystem`, `DynamicReference`, création
+  générique d'une valeur) : pris par réflexion, pour qu'un changement du jeu donne un message d'erreur et non un plantage.
+- `EcouteActions` (coupé par défaut) : outil d'étude. Chaque événement que l'interface envoie au jeu est noté dans
+  `<Dossier>\archivix-actions.jsonl` (nom, cible, paquet détaillé avec les noms des propriétés), 3 000 lignes au plus par
+  lancement. Seul crochet du plugin (`EventSubsystem.SendEvent`, en lecture). But : relever ce que le jeu reçoit quand le
+  joueur choisit un titulaire ou change l'entraînement individuel d'un joueur, pour automatiser ensuite le onze et
+  l'entraînement individuel de la même façon.
+- **Non encore essayé en jeu** : à compiler sur le PC avec les vraies DLL d'interop (les signatures des nouveaux membres
+  des modèles, `TypedValue.Create(string)`, indexeur et `ContainsKey` de `Dictionary`, `Count` et `Add` de `List`, y sont
+  vérifiées), puis essai sur une copie de sauvegarde.

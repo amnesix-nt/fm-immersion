@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.1.258",
+    "date": "2026-12-12",
+    "fr": [
+      "Entraînement : « Envoyer la semaine à FM27 » pose maintenant la semaine directement dans ta partie, FM27 ouvert, avec le plugin FM27 0.7.0. Plus besoin de la choisir dans le calendrier du jeu : pense juste à sauvegarder."
+    ],
+    "en": [
+      "Training: \"Send the week to FM27\" now puts the week straight into your save, with FM27 open and the FM27 plugin 0.7.0. No need to pick it in the game's calendar any more: just remember to save."
+    ]
+  },
+  {
     "version": "0.1.257",
     "date": "2026-12-09",
     "fr": [
