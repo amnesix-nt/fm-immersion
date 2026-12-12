@@ -406,7 +406,7 @@ function LatestNews({ snap, players, entries }: { snap: FmSnapshot; players: FmP
   const { t } = useTranslation();
   const last = useMemo(() => officialResults(entries).filter((r) => r.matches === 1).at(-1) ?? null, [entries]);
   const injured = useMemo(() => homeOverview(players, snap.gameDate).alerts.filter((a) => a.kind === 'injured').map((a) => a.player), [players, snap.gameDate]);
-  const issue = useMemo(() => gazetteIssues(entries).at(-1) ?? null, [entries]);
+  const issue = useMemo(() => gazetteIssues(entries)[0] ?? null, [entries]);
   const une = issue ? (issue.written?.title || storyText(t, issue.club, issue.headline).title) : null;
   if (!last && !issue && !injured.length) return null;
   return (
