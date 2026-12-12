@@ -1,4 +1,6 @@
+import { calcSessions } from './training-calc';
 import type { EffArea } from './project';
+import { isFriendly } from './rules';
 
 /**
  * Planning d'entraînement hebdomadaire de FM27, d'après la méthode « Freedom » publiée sur FM Scout
@@ -111,7 +113,7 @@ export interface TrainingDay {
 }
 
 /** Raisons d'une séance du programme FM Immersion. */
-export type WhyId = 'press' | 'weak' | 'top' | 'rotate' | 'grow' | 'devBlock' | 'noCondition' | 'indiv' | 'prep' | 'recover' | 'fullRest' | 'congested' | 'restDay';
+export type WhyId = 'press' | 'weak' | 'top' | 'rotate' | 'calc' | 'grow' | 'devBlock' | 'noCondition' | 'indiv' | 'prep' | 'recover' | 'fullRest' | 'congested' | 'restDay';
 
 export interface TrainingWeek {
   /** Code de la méthode : P1, T3, A2-1… */
@@ -163,7 +165,14 @@ export interface TrainingInput {
   teOverall?: number | null;
   /** Équipe de jeunes : le but est la progression, deux séances tactiques par semaine au plus. */
   youth?: boolean;
+  /**
+   * Semaine de prépa du plan (fiches « Prépa saison » du joueur, 12/12/2026) : 1 et 2 grosse prépa, 3 à 6 prépa avec
+   * amicaux. Calculée par `trainingWeekAt` d'après le premier match officiel ; absente hors prépa.
+   */
+  prepWeek?: PrepWeek;
 }
+
+export type PrepWeek = 1 | 2 | 3 | 4 | 5 | 6;
 
 /** Méthodes de planning de saison. La présaison, le bloc tactique et la trêve restent ceux de la méthode Freedom. */
 export const TRAINING_METHODS = ['coach', 'metaAdapt', 'meta', 'freedom', 'harvestgreen'] as const;
@@ -374,6 +383,9 @@ function cycler<T>(list: T[]) {
 export function buildTrainingWeek(input: TrainingInput): TrainingWeek {
   const { phase, week, monday } = input;
   const method = input.method ?? DEFAULT_METHOD;
+  if (method === 'coach' && input.youth && phase !== 'R') return buildYouthPlanWeek(input);
+  if (method === 'coach' && input.prepWeek) return input.trainingDays ? buildPartTimePlanWeek(input, true) : buildPrepPlanWeek(input, input.prepWeek);
+  if (method === 'coach' && input.trainingDays && (phase === 'A' || phase === 'B' || phase === 'C')) return buildPartTimePlanWeek(input, false);
   if (method === 'coach' && (phase === 'A' || phase === 'B' || phase === 'C')) return buildCoachWeek(input);
   if (isMeta(method) && (phase === 'A' || phase === 'B' || phase === 'C')) return buildMetaWeek(input);
   if (method === 'harvestgreen' && (phase === 'A' || phase === 'B' || phase === 'C')) return buildHarvestWeek(input);
@@ -611,7 +623,9 @@ export function tacticalMode(te: number | null | undefined): TacticalMode {
   if (te == null || !Number.isFinite(te)) return 'unknown';
   return te < TE_LEARN_BELOW ? 'learn' : te < TE_KEEP_FROM ? 'build' : 'keep';
 }
-/** Séances tactiques visées par semaine selon le régime (la place disponible peut en laisser moins). */
+/** Séances tactiques par semaine de saison du plan (programme « Recommandé » du calculateur). */
+export const PLAN_SEASON_TACTICAL = 6;
+/** Séances tactiques visées par semaine selon le régime (ancien programme, gardé pour l'explication de la jauge). */
 export const TACTICAL_TARGET: Record<TacticalMode, number> = { learn: 6, build: 4, keep: 2, unknown: 3 };
 /** Équipes de jeunes : la progression d'abord. */
 export const YOUTH_TACTICAL = 2;
@@ -625,7 +639,7 @@ export const FULL_REST_MIN_FREE_DAYS = 3;
 
 /** Une explication de la semaine, libellée dans fm.train.lesson.<id>. */
 export interface WeekLesson {
-  id: 'mode' | 'modeUnknown' | 'fullRest' | 'devBlock' | 'devShort' | 'tacticalShort' | 'rotation' | 'pressTrap' | 'prep' | 'recover' | 'congested' | 'noMatch' | 'partTime';
+  id: 'mode' | 'modeUnknown' | 'fullRest' | 'devBlock' | 'devShort' | 'tacticalShort' | 'rotation' | 'pressTrap' | 'calc' | 'prepBig' | 'prepFriendlies' | 'partTimePlan' | 'youthPlan' | 'prep' | 'recover' | 'congested' | 'noMatch' | 'partTime';
   params?: Record<string, string | number>;
 }
 
@@ -708,30 +722,26 @@ function buildCoachWeek(input: TrainingInput): TrainingWeek {
 
   // Combien de séances tactiques et de développement : on garde toujours un peu de progression.
   const minDev = slots >= 4 ? 2 : slots >= 2 ? 1 : 0;
-  const target = input.youth ? YOUTH_TACTICAL : TACTICAL_TARGET[mode];
-  const tacticalCount = Math.max(0, Math.min(target, slots - minDev));
-  const devCount = Math.min(DEV_TARGET + (matchDays.size === 0 ? 1 : 0), slots - tacticalCount);
+  // Plan de saison du joueur (fiche « Plan final », 12/12/2026) : 6 séances tactiques par semaine toute la saison, la
+  // prépa a fait le gros du travail ; au-delà, presque rien de plus.
+  const target = input.youth ? YOUTH_TACTICAL : PLAN_SEASON_TACTICAL;
+  // Séances tactiques qui doivent passer dans les deux premiers créneaux (le troisième n'en prend qu'une par jour).
+  const tactical2 = Math.max(0, Math.min(target, work.length * 3) - work.length);
+  const devCount = Math.max(Math.min(minDev, slots), Math.min(DEV_TARGET + (matchDays.size === 0 ? 1 : 0), slots - tactical2));
+  // Le troisième créneau de la journée prend les séances tactiques qui ne tiennent pas dans les deux premiers (le plan
+  // du joueur remplit les trois créneaux de FM27).
+  const tacticalCount = Math.max(0, Math.min(target, work.length * 3 - devCount));
 
-  // Séances tactiques : 2 Pièges du pressing, zones faibles du jeu, zone n° 1 du style, puis la rotation de la semaine.
-  const weak = input.weakAreas ?? [];
-  const priorities = input.priorities ?? [];
-  const top = priorities[0] ?? null;
-  const tactical: { s: SessionId; why: WhyId }[] = [];
-  const used = new Set<EffArea>();
-  const add = (a: EffArea, why: WhyId) => {
-    if (tactical.length >= tacticalCount || used.has(a)) return;
-    used.add(a);
-    tactical.push({ s: a, why });
-  };
-  // Deux séances tactiques ou moins : un seul Piège du pressing, l'autre séance pour une zone (sinon rien ne tourne).
-  for (let i = 0; i < Math.min(PRESSING_TRAP_SESSIONS, tacticalCount <= 2 ? 1 : tacticalCount); i++) tactical.push({ s: 'pressingTrap', why: 'press' });
-  used.add('pressingTrap');
-  for (const a of weak) add(a, 'weak');
-  if (top) add(top, 'top');
-  for (const a of priorities) add(a, 'top');
-  for (const a of rotationAreas(week)) add(a, 'rotate');
-  // Les deux Pièges du pressing sur deux jours différents : on intercale une autre zone entre eux.
-  if (tactical.length >= 3 && tactical[1]!.s === 'pressingTrap') tactical.splice(1, 0, tactical.splice(2, 1)[0]!);
+  // Séances tactiques : la répartition du calculateur d'efficacité tactique (training-calc.ts) pour le nombre de
+  // séances que la semaine permet ; piège et hauteur d'abord. Les zones faibles du jeu et la zone n° 1 du style ne
+  // décident plus : d'après les tests, une séance sur les autres zones ne rapporte presque rien.
+  const tactical: { s: SessionId; why: WhyId }[] = calcSessions(tacticalCount).map((a) => ({ s: a, why: a === 'pressingTrap' ? 'press' : 'calc' }));
+  // Deux séances de la même zone sur deux jours différents : on intercale une autre zone entre elles.
+  for (let i = 1; i < tactical.length; i++) {
+    if (tactical[i]!.s !== tactical[i - 1]!.s) continue;
+    const j = tactical.findIndex((x, k) => k > i && x.s !== tactical[i]!.s);
+    if (j > 0) tactical.splice(i, 0, tactical.splice(j, 1)[0]!);
+  }
 
   // Développement : physique d'abord (loin du match), ballon ensuite ; semaine sans match : Développement individuel.
   const att = ATTACK_BY_STYLE[input.style ?? ''] ?? 'attackingBalanced';
@@ -766,6 +776,17 @@ function buildCoachWeek(input: TrainingInput): TrainingWeek {
     return { date: addDays(monday, d), weekday: d, kind, sessions, why };
   });
 
+  // Séances tactiques restantes : troisième créneau des jours de travail, en partant du plus proche du match.
+  // Jamais deux fois la même séance le même jour.
+  while (queue.length) {
+    const t = queue.shift()!;
+    const free = [...days].reverse().filter((x) => x.kind === 'dev' && !x.sessions[2]);
+    const day = free.find((x) => !x.sessions.includes(t.s)) ?? free[0];
+    if (!day) break;
+    day.sessions[2] = t.s;
+    day.why![2] = t.why;
+  }
+
   // Jamais de condition physique à deux jours d'un match : échange avec une séance avec ballon de la semaine.
   const heavy = (s: SessionId | null) => s === 'conditioning' || s === 'heavyConditioning';
   for (const day of days) {
@@ -784,11 +805,141 @@ function buildCoachWeek(input: TrainingInput): TrainingWeek {
   if (devCount >= 2) lessons.push({ id: 'devBlock', params: { count: devCount } });
   else lessons.push({ id: 'devShort', params: { count: devCount } });
   if (tacticalCount < target) lessons.push({ id: 'tacticalShort', params: { count: tacticalCount, target } });
-  if (tactical.filter((x) => x.s === 'pressingTrap').length >= 2) lessons.push({ id: 'pressTrap' });
-  if (tactical.some((x) => x.why === 'rotate')) lessons.push({ id: 'rotation' });
+  if (tacticalCount > 0) lessons.push({ id: 'calc', params: { count: tacticalCount } });
   if (kinds.includes('prep')) lessons.push({ id: 'prep' });
   if (kinds.includes('recovery')) lessons.push({ id: 'recover' });
   return { code: `${phase}${week}-${variant}`, phase, week, variant, theme: null, congested, days, mode, lessons };
+}
+
+/* ---------- Plan du joueur (fiches du 12/12/2026) ---------- */
+
+type Slots = [SessionId | null, SessionId | null, SessionId | null];
+type PlanDay = Slots | 'rest' | 'match';
+
+/**
+ * Prépa des équipes pro, du lundi au dimanche (fiches « Grosse prépa » et « Prépa avec amicaux ») :
+ * semaines 1 et 2 à 16 puis 14 séances tactiques (piège et hauteur chaque jour), amical le dimanche ; semaines 3 à 6
+ * à 8 séances, amicaux mercredi et dimanche, repos complet le lendemain de chaque match.
+ */
+const PREP_BIG: PlanDay[] = [
+  ['pressingTrap', 'lineOfEngagement', 'recovery'],
+  ['pressingTrap', 'lineOfEngagement', 'inPossessionShape'],
+  ['pressingTrap', 'lineOfEngagement', 'chanceCreation'],
+  ['pressingTrap', 'lineOfEngagement', 'inPossessionShape'],
+  ['pressingTrap', 'lineOfEngagement', 'conditioning'],
+  ['inPossessionShape', 'chanceCreation', 'buildUpStrategy'],
+  'match',
+];
+const PREP_FRIENDLIES: PlanDay[] = [
+  'rest',
+  ['pressingTrap', 'lineOfEngagement', 'inPossessionShape'],
+  'match',
+  'rest',
+  ['pressingTrap', 'lineOfEngagement', 'chanceCreation'],
+  ['pressingTrap', 'lineOfEngagement', 'conditioning'],
+  'match',
+];
+
+function prepTemplate(week: PrepWeek): PlanDay[] {
+  if (week >= 3) return PREP_FRIENDLIES;
+  return week === 2 ? ['rest', ...PREP_BIG.slice(1)] : PREP_BIG;
+}
+
+const planWhy = (s: SessionId | null): WhyId | null =>
+  !s ? null : s === 'pressingTrap' ? 'press' : SESSIONS[s] === 'tactical' ? 'calc' : s === 'rest' ? 'restDay' : 'devBlock';
+
+/**
+ * Pose un modèle de semaine sur le vrai calendrier : un jour de match du jeu devient match, le lendemain repos complet,
+ * un jour de match prévu par le modèle sans match réel devient repos.
+ */
+function applyPlan(input: TrainingInput, template: PlanDay[], off?: Set<number>): TrainingDay[] {
+  const matchDays = new Set(input.matchDays.filter((d) => d >= 0 && d <= 6));
+  return template.map((t, d) => {
+    const date = addDays(input.monday, d);
+    if (matchDays.has(d)) return { date, weekday: d, kind: 'match', sessions: ['match', null, null], why: [null, null, null] };
+    if (d === 0 ? input.matchBeforeMonday : matchDays.has(d - 1)) return { date, weekday: d, kind: 'recovery', sessions: ['rest', 'rest', 'rest'], why: ['recover', 'recover', 'recover'] };
+    if (off?.has(d)) return { date, weekday: d, kind: 'off', sessions: [null, null, null], why: [null, null, null] };
+    if (t === 'rest' || t === 'match') return { date, weekday: d, kind: 'rest', sessions: ['rest', 'rest', 'rest'], why: ['fullRest', 'fullRest', 'fullRest'] };
+    return { date, weekday: d, kind: 'dev', sessions: [...t] as Slots, why: t.map(planWhy) as TrainingDay['why'] };
+  });
+}
+
+/** Semaine à 3 matchs ou plus (fiche « Périodes spéciales ») : repos complet entre les matchs. */
+function congestedPlan(input: TrainingInput, days: TrainingDay[]): TrainingDay[] {
+  return days.map((x) => (x.kind === 'match' || x.kind === 'off' ? x : { ...x, kind: 'recovery', sessions: ['rest', 'rest', null], why: ['congested', 'congested', null] }));
+}
+
+function planWeek(input: TrainingInput, code: string, days: TrainingDay[], lessons: WeekLesson[]): TrainingWeek {
+  const matches = days.filter((d) => d.kind === 'match').length;
+  const congested = matches >= CONGESTED_MATCHES;
+  const variant = Math.min(2, matches) as 0 | 1 | 2;
+  const final = congested ? congestedPlan(input, days) : days;
+  return { code, phase: input.phase, week: input.week, variant, theme: null, congested, days: final, mode: tacticalMode(input.teOverall), lessons: congested ? [{ id: 'congested', params: { count: matches } }] : lessons };
+}
+
+const tacticalCount = (days: TrainingDay[]) => days.reduce((n, d) => n + d.sessions.filter((s) => s && SESSIONS[s] === 'tactical').length, 0);
+
+function buildPrepPlanWeek(input: TrainingInput, week: PrepWeek): TrainingWeek {
+  const days = applyPlan(input, prepTemplate(week));
+  return planWeek(input, `PREP${week}`, days, [{ id: week >= 3 ? 'prepFriendlies' : 'prepBig', params: { week, count: tacticalCount(days) } }]);
+}
+
+/**
+ * Semi-pro et amateur (fiche « Semi-pro / amateur ») : trois jours d'entraînement (mardi, jeudi et samedi dans la
+ * fiche, ici les trois premiers jours choisis), 9 créneaux. Prépa : piège et hauteur chaque jour, plus création,
+ * condition physique, organisation avec ballon. Saison : le jour du milieu devient travail offensif, défensif et
+ * condition physique.
+ */
+function buildPartTimePlanWeek(input: TrainingInput, prep: boolean): TrainingWeek {
+  const train = [...new Set(input.trainingDays!)].filter((d) => d >= 0 && d <= 6).sort((a, b) => a - b);
+  const att = ATTACK_BY_STYLE[input.style ?? ''] ?? 'attackingBalanced';
+  const def = DEFENCE_BY_STYLE[input.style ?? ''] ?? 'defendingBalanced';
+  const a: Slots = ['pressingTrap', 'lineOfEngagement', 'chanceCreation'];
+  const b: Slots = prep ? ['pressingTrap', 'lineOfEngagement', 'conditioning'] : [att, def, 'conditioning'];
+  const c: Slots = ['pressingTrap', 'lineOfEngagement', 'inPossessionShape'];
+  const order = train.length >= 3 ? [a, b, c] : train.length === 2 ? [a, c] : [a];
+  const template: PlanDay[] = Array.from({ length: 7 }, () => 'rest');
+  train.slice(0, 3).forEach((d, i) => (template[d] = order[i]!));
+  const off = new Set(Array.from({ length: 7 }, (_, d) => d).filter((d) => !train.slice(0, 3).includes(d)));
+  const days = applyPlan(input, template, off);
+  return planWeek(input, prep ? `PREP-SEMI${input.prepWeek ?? ''}` : `SEMI-${input.phase}${input.week}`, days, [{ id: 'partTimePlan', params: { count: tacticalCount(days), days: train.length } }]);
+}
+
+/**
+ * Jeunes (fiche « Hors-série : les jeunes ») : un programme simple, les bons jeunes jouent en prêt ou en équipe
+ * première. Mercredi repos puis transition (presser, progresser), jeudi théorie offensive, transition (restreindre) et
+ * condition physique, repos les autres jours.
+ */
+function buildYouthPlanWeek(input: TrainingInput): TrainingWeek {
+  const template: PlanDay[] = ['rest', 'rest', ['rest', 'transitionPress', 'transitionProgress'], ['theoryAttacking', 'transitionRestrict', 'conditioning'], 'rest', 'rest', 'rest'];
+  const days = applyPlan(input, template);
+  return planWeek(input, `JEUNES-${input.phase}${input.week}`, days, [{ id: 'youthPlan' }]);
+}
+
+/**
+ * Semaine de prépa du plan d'après le calendrier : 4 à 6 semaines avant le premier match officiel. Prépa de 6 semaines :
+ * 1 à 6 ; de 5 : on saute la 2 ; de 4 : on saute la 1 et la 2. La durée vient de l'écart avec le dernier match officiel
+ * (6 si on ne le connaît pas). Sans calendrier, la présaison de l'appli (4 semaines) prend les semaines 3 à 6.
+ */
+export function prepWeekAt(monday: string, fixtures: unknown, phase: TrainingPhase, week: CycleWeek): PrepWeek | undefined {
+  const list = (Array.isArray(fixtures) ? (fixtures as { date?: unknown; competition?: unknown }[]) : [])
+    .filter((f) => typeof f.date === 'string' && !isFriendly(typeof f.competition === 'string' ? f.competition : ''))
+    .map((f) => mondayOf((f.date as string).slice(0, 10)))
+    .sort();
+  const next = list.find((d) => d > monday);
+  const last = [...list].reverse().find((d) => d < monday);
+  const weeks = (from: string, to: string) => Math.round((utc(to).getTime() - utc(from).getTime()) / (7 * DAY));
+  if (next) {
+    const until = weeks(monday, next);
+    if (list.includes(monday) || until > 6) return undefined;
+    const gap = last ? weeks(last, next) - 1 : 6;
+    if (gap < 4 && last) return undefined;
+    const len = Math.min(6, gap);
+    const seq: PrepWeek[] = len >= 6 ? [1, 2, 3, 4, 5, 6] : len === 5 ? [1, 3, 4, 5, 6] : [3, 4, 5, 6];
+    const i = seq.length - until;
+    return i >= 0 ? seq[i] : undefined;
+  }
+  return phase === 'P' ? ([3, 4, 5, 6] as PrepWeek[])[week - 1] : undefined;
 }
 
 /**
@@ -1185,7 +1336,8 @@ export function trainingWeekAt(monday: string, o: WeekOptions): TrainingWeek {
   const cal = weekMatches(o.fixtures, monday);
   const seasonal = phase === 'A' || phase === 'B' || phase === 'C';
   const matchDays = hasCalendar ? cal.days : defaultMatchDays(phase, week, seasonal ? 1 : 0);
-  return buildTrainingWeek({ monday, phase, week, matchDays, matchBeforeMonday: hasCalendar && cal.before, trainingDays: o.trainingDays, priorities: o.priorities, style: o.style, method: o.method, weakAreas: o.weakAreas, gaugesKnown: o.gaugesKnown, teOverall: o.teOverall, youth: o.youth });
+  const prepWeek = o.youth ? undefined : prepWeekAt(monday, o.fixtures, phase, week);
+  return buildTrainingWeek({ monday, phase, week, matchDays, matchBeforeMonday: hasCalendar && cal.before, trainingDays: o.trainingDays, priorities: o.priorities, style: o.style, method: o.method, weakAreas: o.weakAreas, gaugesKnown: o.gaugesKnown, teOverall: o.teOverall, youth: o.youth, prepWeek });
 }
 
 /** Ce qui demande une action côté entraînement : joueurs en manque de rythme (l'intensité, le jeu la règle). */

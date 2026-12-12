@@ -67,6 +67,9 @@ extraite avec son historique ; Simloom garde Planet Zoo 2 et Transport Fever 3.
   et répond dans `fmimmersion-entrainement-reponse.json`. Seule action de jeu du plugin ; le joueur sauvegarde lui-même. Case « Poser la semaine
   toute seule » (par carrière, coupée par défaut, `src/lib/training-auto.ts`, `AutoTrainingPlacer` monté dans `FmSave`) : semaine en cours et
   suivante à chaque date de jeu, reposées sous un nouveau nom (« (2) ») si leur contenu change.
+  Plan du joueur (fiches du 12/12/2026, `modules/fm/src/training.ts` et `training-calc.ts`) : prépa de 4 à 6 semaines avant le
+  premier match officiel (`prepWeekAt`, grosse prépa puis prépa avec amicaux), 6 séances tactiques par semaine en saison réparties
+  par le calculateur d'efficacité tactique (piège et hauteur d'abord, troisième créneau utilisé), semaines à part semi-pro/amateur et jeunes.
 - **Suivi des sauvegardes** (écran `/sauvegardes`, `src/lib/save-files.ts`) : nom, taille et date des `.fm` du dossier
   `games`, lien à une carrière, alertes. **Copies de secours** (`src-tauri/src/save_backup.rs`, `src/lib/save-backup.ts`),
   coupées par défaut : copie du `.fm` dans `fm-immersion-secours\<nom>\` à côté de `games`. Jamais d'écriture dans `games` :

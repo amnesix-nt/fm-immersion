@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageStage, focusAdvice, growthOutlook, roleAdvice, tacticalMode, teamAppsOf, TACTICAL_TARGET, coachFocus, HARVEST_FOCUS, SESSION_YIELD, TEAM_INTENSITY, isMeta, teamIntensityFor, metaBlocks, autoPhase, breakPhase, upcomingWeeks, seasonWeeks, nextPreseason, seasonWeekKind, weekWorkload, buildTrainingWeek, currentTrainingWeek, trainingAlerts, defaultMatchDays, individualAdvice, individualFocus, mentoringGroups, mondayOf, nearestPreset, personalityTone, sessionCategory, setupStatus, weekMatches } from '../src';
+import { ageStage, focusAdvice, growthOutlook, roleAdvice, tacticalMode, teamAppsOf, coachFocus, HARVEST_FOCUS, SESSION_YIELD, TEAM_INTENSITY, isMeta, teamIntensityFor, metaBlocks, autoPhase, breakPhase, upcomingWeeks, seasonWeeks, nextPreseason, seasonWeekKind, weekWorkload, buildTrainingWeek, PLAN_SEASON_TACTICAL, prepWeekAt, currentTrainingWeek, trainingAlerts, defaultMatchDays, individualAdvice, individualFocus, mentoringGroups, mondayOf, nearestPreset, personalityTone, sessionCategory, setupStatus, weekMatches } from '../src';
 
 const MONDAY = '2026-08-31';
 
@@ -386,7 +386,7 @@ describe('méthode Méta adaptée', () => {
   it('la semaine suit les priorités, la méthode stricte non', () => {
     const base = { monday: '2026-11-09', phase: 'B' as const, week: 1 as const, matchDays: [5], priorities: ['outOfPossessionShape' as const] };
     const all = (w: ReturnType<typeof buildTrainingWeek>) => w.days.flatMap((d) => d.sessions);
-    expect(all(buildTrainingWeek(base))).toContain('outOfPossessionShape');
+    expect(all(buildTrainingWeek({ ...base, method: 'metaAdapt' }))).toContain('outOfPossessionShape');
     expect(all(buildTrainingWeek({ ...base, method: 'meta' }))).not.toContain('outOfPossessionShape');
   });
 });
@@ -440,45 +440,34 @@ describe('programme FM Immersion (méthode par défaut)', () => {
     expect(w.days[0]!.sessions).toEqual(['rest', 'rest', null]);
     expect(w.days[0]!.why).toEqual(['fullRest', 'fullRest', null]);
     // Développement regroupé le premier jour de travail.
-    expect(w.days[1]!.sessions).toEqual(['conditioning', 'attackingPatient', null]);
-    // Jauge non lue : 3 séances tactiques, les deux pièges sur deux jours différents.
-    expect(w.days[2]!.sessions.slice(0, 2)).toEqual(['defendingEngaged', 'pressingTrap']);
-    expect(w.days[3]!.sessions.slice(0, 2)).toEqual(['buildUpStrategy', 'pressingTrap']);
+    expect(w.days[1]!.sessions.slice(0, 2)).toEqual(['conditioning', 'attackingPatient']);
+    // Plan du joueur : 6 séances tactiques (piège ×2, hauteur, organisation avec ballon, création, construction), le
+    // troisième créneau sert, jamais deux fois la même séance le même jour.
+    const tactical = w.days.flatMap((d) => d.sessions.filter((s) => s && sessionCategory(s) === 'tactical'));
+    expect(tactical.sort()).toEqual(['buildUpStrategy', 'chanceCreation', 'inPossessionShape', 'lineOfEngagement', 'pressingTrap', 'pressingTrap']);
+    for (const d of w.days) expect(new Set(d.sessions.filter((s) => s && s !== 'rest')).size).toBe(d.sessions.filter((s) => s && s !== 'rest').length);
     expect(w.days[4]!.sessions).toEqual(['ballProgression', 'rest', null]);
     // Lendemain de match : repos complet.
     expect(w.days[6]!.sessions).toEqual(['rest', 'rest', null]);
-    expect(w.lessons!.map((l) => l.id)).toEqual(['modeUnknown', 'fullRest', 'devBlock', 'pressTrap', 'prep', 'recover']);
+    expect(w.lessons!.map((l) => l.id)).toEqual(['modeUnknown', 'fullRest', 'devBlock', 'calc', 'prep', 'recover']);
   });
 
-  it('l’efficacité tactique règle le nombre de séances tactiques', () => {
+  it('six séances tactiques par semaine de saison, quel que soit le niveau de compréhension (plan du joueur)', () => {
     const count = (te: number | null) => {
       const w = buildTrainingWeek({ monday: MONDAY, phase: 'B', week: 2, matchDays: [], priorities: ['buildUpStrategy'], weakAreas: ['pressingIntensity'], teOverall: te });
       return w.days.flatMap((d) => d.sessions.filter((s) => s && sessionCategory(s) === 'tactical')).length;
     };
     expect(tacticalMode(20)).toBe('learn');
-    expect(tacticalMode(47)).toBe('build');
     expect(tacticalMode(50)).toBe('keep');
-    expect(tacticalMode(85)).toBe('keep');
     expect(tacticalMode(null)).toBe('unknown');
-    expect(count(20)).toBe(TACTICAL_TARGET.learn);
-    expect(count(47)).toBe(TACTICAL_TARGET.build);
-    expect(count(90)).toBe(TACTICAL_TARGET.keep);
+    for (const te of [20, 47, 90, null]) expect(count(te)).toBe(PLAN_SEASON_TACTICAL);
   });
 
-  it('régime apprentissage : zones faibles du jeu d’abord ; la place manque, la semaine le dit', () => {
-    const w = buildTrainingWeek({ monday: MONDAY, phase: 'A', week: 2, matchDays: [5], priorities: ['buildUpStrategy'], weakAreas: ['pressingIntensity', 'lineOfEngagement'], teOverall: 20 });
+  it('semaine à deux matchs : la place manque, piège et hauteur d’abord, la semaine le dit', () => {
+    const w = buildTrainingWeek({ monday: MONDAY, phase: 'A', week: 3, matchDays: [2, 5], teOverall: 47 });
     const tactical = w.days.flatMap((d) => d.sessions.filter((s) => s && sessionCategory(s) === 'tactical'));
-    expect(tactical.sort()).toEqual(['lineOfEngagement', 'pressingIntensity', 'pressingTrap', 'pressingTrap']);
-    expect(w.lessons!.find((l) => l.id === 'mode')!.params).toEqual({ te: 20, mode: 'learn', count: 4 });
+    expect(tactical).toEqual(['pressingTrap', 'lineOfEngagement']);
     expect(w.lessons!.some((l) => l.id === 'tacticalShort')).toBe(true);
-  });
-
-  it('régime entretien : rotation des autres zones d’une semaine à l’autre', () => {
-    const zones = (week: 1 | 2) =>
-      buildTrainingWeek({ monday: MONDAY, phase: 'B', week, matchDays: [], teOverall: 90, weakAreas: [] })
-        .days.flatMap((d) => d.sessions.filter((s) => s && s !== 'pressingTrap' && sessionCategory(s) === 'tactical'));
-    expect(zones(1)).toHaveLength(1);
-    expect(zones(1)).not.toEqual(zones(2));
   });
 
   it('jamais de condition physique à deux jours d’un match ; semaine sans match : deux jours de repos complet et Développement individuel', () => {
@@ -542,5 +531,58 @@ describe('intensité de l’équipe selon la semaine', () => {
   it('pas de double intensité dans une semaine à deux matchs', () => {
     expect(teamIntensityFor(undefined, 1).good).toBe('double');
     expect(teamIntensityFor(undefined, 2)).toEqual({ veryPoor: 'noWork', poor: 'half', fair: 'normal', good: 'normal', excellent: 'normal' });
+  });
+});
+
+describe('plan d’entraînement du joueur (fiches du 12/12/2026)', () => {
+  it('prépa pro : grosse prépa (16 puis 14 séances tactiques), puis prépa avec amicaux (8)', () => {
+    const tac = (w: ReturnType<typeof buildTrainingWeek>) => w.days.flatMap((d) => d.sessions.filter((s) => s && sessionCategory(s) === 'tactical')).length;
+    const w1 = buildTrainingWeek({ monday: MONDAY, phase: 'P', week: 1, matchDays: [6], prepWeek: 1 });
+    expect(tac(w1)).toBe(16);
+    expect(w1.days[0]!.sessions).toEqual(['pressingTrap', 'lineOfEngagement', 'recovery']);
+    const w2 = buildTrainingWeek({ monday: MONDAY, phase: 'P', week: 2, matchDays: [6], prepWeek: 2, matchBeforeMonday: true });
+    expect(tac(w2)).toBe(14);
+    expect(w2.days[0]!.kind).toBe('recovery');
+    const w3 = buildTrainingWeek({ monday: MONDAY, phase: 'P', week: 3, matchDays: [2, 6], prepWeek: 3 });
+    expect(tac(w3)).toBe(8);
+    expect(w3.days[3]!.sessions).toEqual(['rest', 'rest', 'rest']);
+    expect(w3.lessons!.map((l) => l.id)).toEqual(['prepFriendlies']);
+  });
+
+  it('semaine de prépa d’après le premier match officiel : 6, 5 ou 4 semaines', () => {
+    const fx = (dates: [string, string][]) => dates.map(([date, competition]) => ({ date, competition }));
+    // Premier match officiel le samedi 19/12 (lundi 14/12), dernier le 31/10 : prépa de 6 semaines.
+    const six = fx([['2026-10-31', 'Ligue'], ['2026-12-19', 'Ligue'], ['2026-12-06', 'Match amical']]);
+    expect(prepWeekAt('2026-11-02', six, 'A', 1)).toBe(1);
+    expect(prepWeekAt('2026-11-09', six, 'A', 1)).toBe(2);
+    expect(prepWeekAt('2026-12-07', six, 'A', 1)).toBe(6);
+    expect(prepWeekAt('2026-10-26', six, 'A', 1)).toBeUndefined();
+    // Écart de 5 semaines : on saute la 2 ; de 4 : on saute la 1 et la 2.
+    const five = fx([['2026-11-07', 'Ligue'], ['2026-12-19', 'Ligue']]);
+    expect(prepWeekAt('2026-11-16', five, 'A', 1)).toBe(3);
+    expect(prepWeekAt('2026-11-09', five, 'A', 1)).toBe(1);
+    const four = fx([['2026-11-14', 'Ligue'], ['2026-12-19', 'Ligue']]);
+    expect(prepWeekAt('2026-11-16', four, 'A', 1)).toBe(3);
+    // En pleine saison : pas de prépa.
+    expect(prepWeekAt('2026-11-16', fx([['2026-11-14', 'Ligue'], ['2026-11-21', 'Ligue']]), 'A', 1)).toBeUndefined();
+    // Sans calendrier : la présaison de l'appli prend les semaines 3 à 6.
+    expect(prepWeekAt('2026-07-06', [], 'P', 1)).toBe(3);
+  });
+
+  it('semi-pro : trois jours, piège et hauteur deux fois, le jour du milieu ballon et physique en saison', () => {
+    const w = buildTrainingWeek({ monday: MONDAY, phase: 'A', week: 3, matchDays: [6], trainingDays: [1, 3, 5] });
+    expect(w.days[1]!.sessions).toEqual(['pressingTrap', 'lineOfEngagement', 'chanceCreation']);
+    expect(w.days[3]!.sessions).toEqual(['attackingBalanced', 'defendingBalanced', 'conditioning']);
+    expect(w.days[5]!.sessions).toEqual(['pressingTrap', 'lineOfEngagement', 'inPossessionShape']);
+    expect(w.days[0]!.kind).toBe('off');
+    const prep = buildTrainingWeek({ monday: MONDAY, phase: 'P', week: 3, matchDays: [6], trainingDays: [1, 3, 5], prepWeek: 3 });
+    expect(prep.days[3]!.sessions).toEqual(['pressingTrap', 'lineOfEngagement', 'conditioning']);
+  });
+
+  it('jeunes : mercredi et jeudi seulement', () => {
+    const w = buildTrainingWeek({ monday: MONDAY, phase: 'A', week: 1, matchDays: [5], youth: true });
+    expect(w.days[2]!.sessions).toEqual(['rest', 'transitionPress', 'transitionProgress']);
+    expect(w.days[3]!.sessions).toEqual(['theoryAttacking', 'transitionRestrict', 'conditioning']);
+    expect(w.days.filter((d) => d.kind === 'dev')).toHaveLength(2);
   });
 });

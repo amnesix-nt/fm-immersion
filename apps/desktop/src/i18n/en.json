@@ -1602,7 +1602,8 @@
         "restDay": "rest: freshness pays off in matches",
         "rotate": "effectiveness: area worked in rotation, what is learned fades",
         "devBlock": "development: sessions grouped on this day",
-        "fullRest": "full rest: no training injury risk that day"
+        "fullRest": "full rest: no training injury risk that day",
+        "calc": "tactical familiarity: plan session, split by the calculator"
       },
       "coach": {
         "title": "Your assistant, on training",
@@ -1714,7 +1715,12 @@
         "congested_other": "{{count}} matches in seven days: full rest between matches, results come before development.",
         "noMatch": "No match: this is the week development can come first, with an extra Individual Development session.",
         "partTime_one": "Your club only trains {{count}} day: every session counts, the last one before the match is preparation.",
-        "partTime_other": "Your club only trains {{count}} days: every session counts, the last one before the match is preparation."
+        "partTime_other": "Your club only trains {{count}} days: every session counts, the last one before the match is preparation.",
+        "calc": "{{count}} tactical sessions split like the tactical familiarity calculator: Pressing Trap and Line of Engagement first, then In Possession Shape, Chance Creation and Build-Up. The other areas barely pay off.",
+        "prepBig": "Heavy pre-season, week {{week}}: {{count}} tactical sessions, Pressing Trap and Line of Engagement every day. Few matches: this is the time to load the tactic.",
+        "prepFriendlies": "Pre-season with friendlies, week {{week}}: {{count}} tactical sessions and full rest the day after each match. The friendlies bring sharpness, we keep what was learnt.",
+        "partTimePlan": "Semi-pro or amateur: three training days, every slot counts. Pressing Trap and Line of Engagement twice, {{count}} tactical sessions in all.",
+        "youthPlan": "Youth: a simple programme, two days. The best youngsters play on loan or with the first team."
       },
       "outlook": {
         "col": "Can improve",

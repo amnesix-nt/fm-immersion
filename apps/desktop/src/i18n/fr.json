@@ -1602,7 +1602,8 @@
         "restDay": "repos : la fraîcheur rapporte en match",
         "rotate": "efficacité : zone travaillée à tour de rôle, ce qui est appris s'efface",
         "devBlock": "progression : séances regroupées sur ce jour",
-        "fullRest": "repos complet : aucun risque de blessure à l'entraînement ce jour-là"
+        "fullRest": "repos complet : aucun risque de blessure à l'entraînement ce jour-là",
+        "calc": "efficacité tactique : séance du plan, répartie par le calculateur"
       },
       "coach": {
         "title": "Ton adjoint, côté entraînement",
@@ -1714,7 +1715,12 @@
         "congested_other": "{{count}} matchs en sept jours : repos complet entre les matchs, les résultats priment sur la progression.",
         "noMatch": "Pas de match : c'est la semaine où la progression peut passer devant, avec une séance de Développement individuel en plus.",
         "partTime_one": "Ton club ne s'entraîne qu'{{count}} jour : chaque séance compte, la dernière avant le match sert de préparation.",
-        "partTime_other": "Ton club ne s'entraîne que {{count}} jours : chaque séance compte, la dernière avant le match sert de préparation."
+        "partTime_other": "Ton club ne s'entraîne que {{count}} jours : chaque séance compte, la dernière avant le match sert de préparation.",
+        "calc": "{{count}} séances tactiques réparties comme le calculateur d'efficacité tactique : le Piège du pressing et la Hauteur du pressing d'abord, puis l'organisation avec ballon, la création d'occasions et la construction. Les autres zones ne rapportent presque rien.",
+        "prepBig": "Grosse prépa, semaine {{week}} : {{count}} séances tactiques, le Piège et la Hauteur du pressing chaque jour. Peu de matchs, c'est le moment de charger la tactique.",
+        "prepFriendlies": "Prépa avec amicaux, semaine {{week}} : {{count}} séances tactiques et repos complet le lendemain de chaque match. Les amicaux donnent le rythme, on garde l'acquis.",
+        "partTimePlan": "Semi-pro ou amateur : trois jours d'entraînement, chaque créneau compte. Piège et Hauteur du pressing deux fois, {{count}} séances tactiques en tout.",
+        "youthPlan": "Jeunes : un programme simple, deux jours. Les meilleurs jeunes jouent en prêt ou en équipe première."
       },
       "outlook": {
         "col": "Peut progresser",
