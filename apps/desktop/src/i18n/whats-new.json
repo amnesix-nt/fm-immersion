@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.1.265",
+    "date": "2026-12-12",
+    "fr": [
+      "Entraînement : « Envoyer la semaine à FM27 » nomme maintenant le programme « FM Immersion - 13-11 », que le jeu retrouve sans erreur."
+    ],
+    "en": [
+      "Training: “Send the week to FM27” now names the schedule “FM Immersion - 13-11”, which the game finds without errors."
+    ]
+  },
+  {
     "version": "0.1.264",
     "date": "2026-12-12",
     "fr": [

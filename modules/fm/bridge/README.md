@@ -295,3 +295,7 @@ nous, ordre juste sous la conférence), rien n'est envoyé au jeu. Clé `Aujourd
 événements que l'interface peut envoyer au jeu (nom = numéro, énumération `InteropEventIDs`), en lecture seule. Le relevé
 `archivix-actions.jsonl` note aussi le type de chaque valeur. But : retrouver les événements du onze de départ et de
 l'entraînement individuel sans avoir à les deviner.
+
+**0.7.2** : la pose de la semaine compare le nom du fichier du dossier `schedules` sans « .fmf » seulement (avant, un point
+dans le nom, comme « 13.11 », était pris pour une extension et le programme n'était pas trouvé). Essai en jeu du 12/12/2026 :
+compile avec les vraies DLL, la pose échouait seulement sur ce nom.
