@@ -209,7 +209,7 @@ pub fn write_schedule(plugin_folder: &Path, name: &str, desc: &str, days: &[Vec<
 }
 
 /// Écrit la semaine conseillée dans `schedules` ; le joueur la charge dans FM27.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_write_schedule(folder: String, name: String, description: String, days: Vec<Vec<u16>>) -> Result<String, ScheduleError> {
     write_schedule(Path::new(&folder), &name, &description, &days).map(|p| p.to_string_lossy().into_owned())
 }

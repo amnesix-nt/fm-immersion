@@ -76,9 +76,14 @@ pub fn logo_bytes(plugin_folder: &Path, id: &str, refresh: bool) -> Option<Vec<u
 }
 
 /// Logo du club `id` (identifiant unique FM27) trouvé dans un pack de logos, en octets ; vide s'il n'y en a pas.
+/// Hors du fil principal, comme les visages : l'index des logos parcourt tout le dossier `graphics`.
 #[tauri::command]
-pub fn fm_club_logo(folder: String, id: String, refresh: Option<bool>) -> tauri::ipc::Response {
-    tauri::ipc::Response::new(logo_bytes(Path::new(&folder), &id, refresh.unwrap_or(false)).unwrap_or_default())
+pub async fn fm_club_logo(folder: String, id: String, refresh: Option<bool>) -> tauri::ipc::Response {
+    let bytes = tauri::async_runtime::spawn_blocking(move || logo_bytes(Path::new(&folder), &id, refresh.unwrap_or(false)))
+        .await
+        .ok()
+        .flatten();
+    tauri::ipc::Response::new(bytes.unwrap_or_default())
 }
 
 #[cfg(test)]

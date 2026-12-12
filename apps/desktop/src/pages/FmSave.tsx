@@ -96,6 +96,44 @@ const LINES: Line[] = ['GB', 'DEF', 'MIL', 'ATT'];
 const pageLabel = (t: (k: string, o?: Record<string, unknown>) => string, v: string) => t(`fm.pages.${v}`, { defaultValue: t(`fm.views.${v}`) });
 
 /**
+ * Effectif lu d'un instantané (sous contrat, équipe première présente, réserve), gardé par instantané : les listes
+ * restent les mêmes d'un écran à l'autre, donc les calculs mis en cache sur les joueurs (classement des tactiques,
+ * conseils) servent à nouveau au lieu d'être refaits à chaque clic (300 à 600 ms chacun). Listes partagées : ne pas
+ * les modifier.
+ */
+interface Squad {
+  contracted: FmPlayer[];
+  players: FmPlayer[];
+  reserve: FmPlayer[];
+}
+const NO_SQUAD: Squad = { contracted: [], players: [], reserve: [] };
+const SQUADS = new WeakMap<object, Squad>();
+function squadOf(data: FmSnapshot): Squad {
+  const hit = SQUADS.get(data);
+  if (hit) return hit;
+  const contracted = withStaffOpinion(withAbilities(withExtended(squadSnapshot(data))).players.map(normalizePlayer));
+  const out = loanedOutIds(data);
+  const present = contracted.filter((p) => !p.team && !out.has(p.id));
+  const squad: Squad = {
+    contracted,
+    // Un blessé rétabli d'ici le prochain match compte pour les compos de ce match.
+    players: forNextMatch(present, nextMatchInDays(data)),
+    // Réserve et jeunes présents au club : appelés par les compos quand l'équipe première ne couvre pas un poste.
+    reserve: contracted.filter((p) => p.team && !out.has(p.id)),
+  };
+  SQUADS.set(data, squad);
+  return squad;
+}
+
+/** Équipe première d'un jour de l'historique, gardée par instantané (l'historique ne change que d'un jour à la fois). */
+const FIRST_TEAM = new WeakMap<object, FmPlayer[]>();
+function firstTeamOf(data: FmSnapshot): FmPlayer[] {
+  let out = FIRST_TEAM.get(data);
+  if (!out) FIRST_TEAM.set(data, (out = withAbilities(firstTeamSnapshot(squadSnapshot(data))).players.map(normalizePlayer)));
+  return out;
+}
+
+/**
  * Carrière suivie, vue par écran : « Aujourd'hui » (`page="home"`), un écran du club (`/club/:view`, la partie
  * demandée d'un écran regroupé) ou « Plugin et réglages » (`page="settings"`). La lecture du plugin tourne pour
  * toute l'appli (`useFmSync`) ; ici, on affiche.
@@ -156,23 +194,12 @@ export function FmSave({ page }: { page?: 'home' | 'settings' }) {
   // Effectif sous contrat (hors essais) : salaires, contrats, finances. Les joueurs prêtés ailleurs et ceux de la
   // réserve ou des jeunes (`team`) n'entrent pas dans les compos ni l'analyse : `players` est l'équipe première
   // présente au club.
-  const contracted = useMemo(() => (snapshot ? withStaffOpinion(withAbilities(withExtended(squadSnapshot(snapshot.data))).players.map(normalizePlayer)) : []), [snapshot]);
-  const players = useMemo(() => {
-    const out = snapshot ? loanedOutIds(snapshot.data) : new Set<string>();
-    const present = contracted.filter((p) => !p.team && !out.has(p.id));
-    // Un blessé rétabli d'ici le prochain match compte pour les compos de ce match.
-    return snapshot ? forNextMatch(present, nextMatchInDays(snapshot.data)) : present;
-  }, [snapshot, contracted]);
-  // Réserve et jeunes présents au club : appelés par les compos quand l'équipe première ne couvre pas un poste.
-  const reserve = useMemo(() => {
-    const out = snapshot ? loanedOutIds(snapshot.data) : new Set<string>();
-    return contracted.filter((p) => p.team && !out.has(p.id));
-  }, [snapshot, contracted]);
+  const { contracted, players, reserve } = useMemo(() => (snapshot ? squadOf(snapshot.data) : NO_SQUAD), [snapshot]);
   const history = useMemo<SquadAt[]>(
     () =>
       (all ?? []).map((h) => ({
         gameDate: h.gameDate,
-        players: withAbilities(firstTeamSnapshot(squadSnapshot(h.data as FmSnapshot))).players.map(normalizePlayer),
+        players: firstTeamOf(h.data as FmSnapshot),
       })),
     [all],
   );

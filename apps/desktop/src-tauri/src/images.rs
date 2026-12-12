@@ -35,7 +35,7 @@ pub fn free_path_ext(dir: &Path, name: &str, ext: &str) -> PathBuf {
 }
 
 /// Enregistre une image PNG dessinée par l'appli et renvoie son chemin complet.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn image_save(app: tauri::AppHandle, name: String, png: Vec<u8>) -> Result<String, String> {
     if png.len() > 20 * 1024 * 1024 || !png.starts_with(&PNG_MAGIC) {
         return Err("image PNG invalide".into());
@@ -54,7 +54,7 @@ pub fn image_save(app: tauri::AppHandle, name: String, png: Vec<u8>) -> Result<S
 
 /// Enregistre un certificat de défi (JSON au format `fm-immersion-defi/1`) dans Documents\\FM Immersion\\Défis et
 /// renvoie son chemin. Rien n'est envoyé : le joueur le partage où il veut.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn certificate_save(app: tauri::AppHandle, name: String, certificate: String) -> Result<String, String> {
     let ok = certificate.len() <= 8 * 1024 * 1024
         && serde_json::from_str::<serde_json::Value>(&certificate)

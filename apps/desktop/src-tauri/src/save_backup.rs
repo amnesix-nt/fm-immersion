@@ -126,7 +126,7 @@ fn games_of(folder: &str) -> Result<PathBuf, BackupError> {
 }
 
 /// Copies de secours d'une sauvegarde (`folder` = dossier du plugin, `games` est à côté).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_backup_list(folder: String, name: String) -> Result<Vec<BackupFile>, BackupError> {
     list(&games_of(&folder)?, &name)
 }
@@ -140,7 +140,7 @@ pub async fn fm_backup_make(folder: String, name: String, label: String, keep: u
 }
 
 /// Ouvre le dossier des copies d'une sauvegarde dans l'Explorateur (créé s'il n'existe pas encore).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fm_backup_open(folder: String, name: String) -> Result<(), BackupError> {
     let stem = check_name(&name)?;
     let dir = backup_dir(&games_of(&folder)?, stem).ok_or(BackupError::InvalidFolder)?;

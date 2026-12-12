@@ -100,10 +100,15 @@ pub(crate) fn paths(app: &tauri::AppHandle, game: &Path, workshop: Option<&str>)
     Some(Paths::new(game, cache, docs.join("FM27-Photoreal-Backup")).with_known(known))
 }
 
+/// Hors du fil principal : l'état lit le catalogue du jeu et les fichiers du pack sur le disque.
 #[tauri::command]
-pub fn faces_status(app: tauri::AppHandle, game_dir: String, workshop_dir: Option<String>) -> FacesStatus {
-    let game = PathBuf::from(&game_dir);
-    status_with(&game, paths(&app, &game, workshop_dir.as_deref()).as_ref())
+pub async fn faces_status(app: tauri::AppHandle, game_dir: String, workshop_dir: Option<String>) -> Result<FacesStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let game = PathBuf::from(&game_dir);
+        status_with(&game, paths(&app, &game, workshop_dir.as_deref()).as_ref())
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 fn now_iso() -> String {
@@ -162,12 +167,12 @@ pub async fn faces_uninstall(app: tauri::AppHandle, game_dir: String, workshop_d
     .map_err(|e| PackError::Check(e.to_string()))?
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn faces_progress(workshop_dir: String) -> faces_progress::Progress {
     faces_progress::read(Path::new(&workshop_dir))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn faces_default_workshop() -> Option<String> {
     faces_progress::default_workshop().map(|p| p.display().to_string())
 }
@@ -248,13 +253,13 @@ pub fn ageswap_status(game: &Path) -> AgeSwapStatus {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn faces_ageswap_status(game_dir: String) -> AgeSwapStatus {
     ageswap_status(Path::new(&game_dir))
 }
 
 /// Active ou coupe le remplacement par âge. Pris en compte au prochain lancement de FM27.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn faces_ageswap_set(game_dir: String, enabled: bool) -> Result<AgeSwapStatus, String> {
     let game = PathBuf::from(&game_dir);
     if !ageswap_dll(&game).is_file() {
