@@ -1864,6 +1864,7 @@
         "waiting": "Schedule ready, FM27 is about to put it into your save (FM27 plugin 0.7.0 and game open). Otherwise load it yourself: Training, Calendar, then « {{name}} » in the calendar priority list.",
         "step": "FM27: {{message}}…",
         "placed": "Done in FM27: « {{name}} » is this week's schedule. Save your game to keep it.",
+        "auto": "Set the week on its own: every new game week, the current and next weeks are put into FM27 (game open, FM27 plugin 0.7.0). Remember to save.",
         "noAnswer": "Schedule ready, but FM27 did not answer (game closed, or FM27 plugin older than 0.7.0). Load it yourself: Training, Calendar, then « {{name}} » in the calendar priority list.",
         "placeError": "FM27 could not set the week ({{message}}). You can load it yourself: Training, Calendar, then « {{name}} » in the calendar priority list.",
         "error": "Could not send: {{error}}",

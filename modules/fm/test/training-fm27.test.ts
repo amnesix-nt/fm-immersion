@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTrainingWeek, FM27_SESSION_CODE, fm27ScheduleDays, fm27ScheduleName, fm27TrainingRequest, parseFm27TrainingAnswer, SESSIONS, type SessionId } from '../src';
+import { buildTrainingWeek, FM27_SESSION_CODE, fm27ScheduleDays, fm27ScheduleName, fm27TrainingRequest, fm27WeeksToPlace, fm27PlacementName, parseFm27TrainingAnswer, SESSIONS, type SessionId } from '../src';
 
 const VALID = (c: number) => (c >= 0 && c <= 7) || (c >= 100 && c <= 108) || (c >= 200 && c <= 203) || (c >= 300 && c <= 304) || c === 400 || c === 401 || c === 500;
 
@@ -37,5 +37,23 @@ describe('programme d’équipe pour FM27', () => {
     expect(parseFm27TrainingAnswer(raw, 'k2')).toBeNull();
     expect(parseFm27TrainingAnswer(raw.replace('"ok"', '"bizarre"'), 'k1')).toBeNull();
     expect(parseFm27TrainingAnswer('pas du json', 'k1')).toBeNull();
+  });
+
+  it('semaines à poser : jamais posées ou changées, avec un nouveau nom si le contenu a changé', () => {
+    const a = [[300, 300, 300]];
+    const b = [[300, 500, 300]];
+    const placed = { '2027-02-15': { days: JSON.stringify(a), name: 'FM Immersion - 15/02' } };
+    expect(fm27PlacementName('2027-02-15', a, placed['2027-02-15'])).toBe('FM Immersion - 15/02');
+    expect(fm27PlacementName('2027-02-15', b, placed['2027-02-15'])).toBe('FM Immersion - 15/02 (2)');
+    expect(fm27PlacementName('2027-02-15', a, { days: JSON.stringify(b), name: 'FM Immersion - 15/02 (2)' })).toBe('FM Immersion - 15/02 (3)');
+    const todo = fm27WeeksToPlace(
+      [
+        { monday: '2027-02-15', days: a },
+        { monday: '2027-02-22', days: b },
+      ],
+      placed,
+    );
+    expect(todo).toEqual([{ monday: '2027-02-22', days: b, name: 'FM Immersion - 22/02' }]);
+    expect(fm27WeeksToPlace([{ monday: '2027-02-15', days: b }], placed)[0]!.name).toBe('FM Immersion - 15/02 (2)');
   });
 });

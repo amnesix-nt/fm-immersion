@@ -1,8 +1,7 @@
 import { roleCeiling, snapshotWinterBreak,
   fm27ScheduleDays,
   fm27ScheduleName,
-  fm27TrainingRequest,
-  parseFm27TrainingAnswer,
+  upcomingWeeks,
   type Fm27TrainingAnswer,
   CLUB_STATUSES,
   CONDITION_LEVELS,
@@ -78,6 +77,8 @@ import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { SeasonWeekKind } from '@fm-immersion/module-fm';
 import { useTranslation } from 'react-i18next';
 import { readScoped, useFmSaveScope, writeScoped } from '../lib/save-store';
+import { useCareer } from '../lib/career';
+import { placeMissingWeeks, placeWeek, placementName, useAutoTraining } from '../lib/training-auto';
 import { ReserveContext, useTacticEngine } from './FmTactic';
 import { Chips, CompatTag, Fit, Panel, Pos, Tag, useCoach, useFormat, useNames, More, PlayerLink, SectionTabs } from './FmUi';
 
@@ -259,6 +260,40 @@ export function useIndividualSetups(engine: TacticEngine, players: FmPlayer[], f
 /** Semaine d'entraînement type (méthode « Freedom » de FM Scout) adaptée au calendrier et au style visé. */
 const INTENSITY_TONE: Record<IndividualIntensity, 'good' | 'info' | 'warn' | 'bad'> = { team: 'info', noWork: 'bad', rest: 'warn', half: 'warn', normal: 'info', double: 'good' };
 
+/**
+ * Entrées du programme d'équipe (calendrier, style visé, efficacité tactique, priorités) : les mêmes pour l'écran
+ * Entraînement et pour la pose automatique dans FM27 (`useAutoTrainingPlacement`), pour que la semaine posée soit
+ * exactement celle affichée (sans les réglages faits à la main sur l'écran).
+ */
+export function useTrainingWeekInputs(snap: FmSnapshot, players: FmPlayer[], folder: string) {
+  const { engine } = useTacticEngine(folder, players);
+  const [coach] = useCoach();
+  const seasonStart = coach.seasonStart ?? 8;
+  const clubStatus: ClubStatus = coach.clubStatus ?? 'pro';
+  const trainingDays = clubStatus === 'pro' ? undefined : coach.trainingDays ?? PART_TIME_DAYS;
+  const winterBreak = coach.winterBreak === undefined ? snapshotWinterBreak(snap) : coach.winterBreak;
+  const fixtures = useMemo(() => snapshotFixtures(snap), [snap]);
+  // Calendrier complet lu par le plugin (toute la saison) : une semaine sans match connu n'a pas de match.
+  const calendarComplete = useMemo(() => calendarFixtures(snap).length > 0, [snap]);
+  const style = projectStyle(engine, coach);
+  // Zones à travailler : la n° 1 du style visé, puis les zones les moins comprises d'après le jeu, puis le reste du style.
+  const styleAreas = style ? trainingFor(style) : [];
+  const gauges = effectiveness(snap);
+  const weakest = gauges?.weakest ?? [];
+  const gaugesKnown = !!gauges;
+  // Efficacité tactique globale : elle règle le nombre de séances tactiques de la semaine.
+  const teOverall = gauges?.overall?.mid ?? null;
+  // Puis ce que montrent les matchs (centre de données : passes ratées, pressing inefficace…).
+  const fromMatches = useMemo(() => statsBoard(players, matchStats(snap)).areas, [players, snap]);
+  const priorities = [...new Set<EffArea>([...styleAreas.slice(0, 1), ...weakest, ...fromMatches, ...styleAreas])];
+  const weekOptions = useMemo(
+    () => ({ gameDate: snap.gameDate, fixtures, seasonStart, winterBreak, trainingDays, priorities, style: style?.id, method: DEFAULT_METHOD, weakAreas: weakest, gaugesKnown, teOverall, calendarComplete }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [snap.gameDate, fixtures, calendarComplete, seasonStart, winterBreak?.from, winterBreak?.to, trainingDays?.join(), priorities.join(), style?.id, weakest.join(), gaugesKnown, teOverall],
+  );
+  return { fixtures, calendarComplete, style, styleAreas, weakest, gaugesKnown, teOverall, priorities, weekOptions };
+}
+
 export function FmTraining({ snap, players, folder, history = [] }: { snap: FmSnapshot; players: FmPlayer[]; folder: string; history?: SquadAt[] }) {
   const { t, i18n } = useTranslation();
   const f = useFormat();
@@ -283,33 +318,18 @@ export function FmTraining({ snap, players, folder, history = [] }: { snap: FmSn
   const auto = autoPhase(monday, seasonStart, winterBreak);
   const phase = phaseOverride ?? auto.phase;
   const week = weekOverride ?? (phaseOverride && phaseOverride !== auto.phase ? 1 : auto.week);
-  const fixtures = useMemo(() => snapshotFixtures(snap), [snap]);
-  // Calendrier complet lu par le plugin (toute la saison) : une semaine sans match connu n'a pas de match.
-  const calendarComplete = useMemo(() => calendarFixtures(snap).length > 0, [snap]);
+  const w = useTrainingWeekInputs(snap, players, folder);
+  const { fixtures, calendarComplete, style, styleAreas, weakest, gaugesKnown, teOverall, priorities, weekOptions } = w;
   // Au-delà du dernier match connu du calendrier, on revient aux jours cochés.
   const hasCalendar = calendarComplete || fixtures.some((f) => f.date >= monday);
   const cal = useMemo(() => weekMatches(fixtures, monday), [fixtures, monday]);
   const matchDays = manualDays ?? (hasCalendar ? cal.days : defaultMatchDays(phase, week, phase === 'A' || phase === 'B' || phase === 'C' ? 1 : 0));
   const before = eve ?? (hasCalendar ? cal.before : false);
 
-  const style = projectStyle(engine, coach);
-  // Zones à travailler : la n° 1 du style visé, puis les zones les moins comprises d'après le jeu, puis le reste du style.
-  const styleAreas = style ? trainingFor(style) : [];
-  const gauges = effectiveness(snap);
-  const weakest = gauges?.weakest ?? [];
-  const gaugesKnown = !!gauges;
-  // Efficacité tactique globale : elle règle le nombre de séances tactiques de la semaine.
-  const teOverall = gauges?.overall?.mid ?? null;
-  // Puis ce que montrent les matchs (centre de données : passes ratées, pressing inefficace…).
-  const fromMatches = useMemo(() => statsBoard(players, matchStats(snap)).areas, [players, snap]);
-  const priorities = [...new Set<EffArea>([...styleAreas.slice(0, 1), ...weakest, ...fromMatches, ...styleAreas])];
   const names = useNames();
   const mentoring = useMemo(() => mentoringGroups(players), [players]);
   const attr = (k: string) => t(`fm.attr.${k}`, { defaultValue: k });
-  const season = useMemo(
-    () => seasonWeeks({ gameDate: snap.gameDate, fixtures, seasonStart, winterBreak, trainingDays, priorities, style: style?.id, method, weakAreas: weakest, gaugesKnown, teOverall, calendarComplete }),
-    [snap.gameDate, fixtures, calendarComplete, seasonStart, winterBreak?.from, winterBreak?.to, trainingDays?.join(), priorities.join(), style?.id, method, weakest.join(), gaugesKnown, teOverall],
-  );
+  const season = useMemo(() => seasonWeeks(weekOptions), [weekOptions]);
   // Dernière semaine qu'on peut ouvrir avec les flèches : la fin de la saison calculée, au moins trois mois.
   const lastMonday = season.at(-1)?.monday;
   const maxOffset = Math.max(12, lastMonday ? Math.round((Date.parse(lastMonday) - Date.parse(mondayOf(snap.gameDate))) / (7 * 86_400_000)) : 0);
@@ -869,62 +889,31 @@ const TE_TEST = [
 /**
  * Écrit la semaine conseillée dans le dossier « schedules » de FM27, puis demande au plugin (0.7.0) de la poser dans le
  * jeu : import du programme et assignation à la semaine. Sans réponse du plugin (jeu fermé, plugin plus ancien), le
- * joueur la charge lui-même comme avant.
+ * joueur la charge lui-même comme avant. La case « toute seule » fait la même chose à chaque nouvelle semaine.
  */
 function SendToFm({ folder, monday, days }: { folder: string; monday: string; days: number[][] }) {
   const { t } = useTranslation();
-  const name = fm27ScheduleName(monday);
-  const [state, setState] = useState<{ key: string; ok: boolean; error?: string; request?: string } | null>(null);
+  const { saveId } = useCareer();
+  const [auto, setAuto] = useAutoTraining(saveId);
+  const [name, setName] = useState(() => placementName(saveId, monday, days));
+  const [state, setState] = useState<{ key: string; phase: 'waiting' | 'done' | 'silent' | 'failed'; error?: string } | null>(null);
   const [answer, setAnswer] = useState<Fm27TrainingAnswer | null>(null);
-  const [waiting, setWaiting] = useState(false);
   const key = `${monday}|${JSON.stringify(days)}`;
   const shown = state?.key === key ? state : null;
+  const waiting = shown?.phase === 'waiting';
   const send = async () => {
+    const n = placementName(saveId, monday, days);
+    setName(n);
     setAnswer(null);
+    setState({ key, phase: 'waiting' });
     try {
-      await invoke<string>('fm_write_schedule', { folder, name, description: t('fm.train.send.description'), days });
-      const json = fm27TrainingRequest(monday, new Date().toISOString());
-      await invoke('fm_write_training', { folder, json });
-      setState({ key, ok: true, request: JSON.parse(json).key });
+      const a = await placeWeek({ saveId, folder, monday, days, description: t('fm.train.send.description'), onUpdate: setAnswer });
+      if (a) setAnswer(a);
+      setState({ key, phase: a ? 'done' : 'silent' });
     } catch (e) {
-      setState({ key, ok: false, error: String(e) });
+      setState({ key, phase: 'failed', error: String(e) });
     }
   };
-  // Suit le compte rendu du plugin pendant deux minutes au plus.
-  const request = shown?.request;
-  useEffect(() => {
-    if (!request || !folder) return;
-    let stop = false;
-    let tries = 0;
-    setWaiting(true);
-    const tick = async () => {
-      if (stop) return;
-      try {
-        const raw = await invoke<string | null>('fm_read_training_answer', { folder });
-        const a = raw ? parseFm27TrainingAnswer(raw, request) : null;
-        if (a && !stop) setAnswer(a);
-        if (a && a.status !== 'pending') {
-          setWaiting(false);
-          await invoke('fm_write_training', { folder, json: null }).catch(() => undefined);
-          return;
-        }
-      } catch (e) {
-        console.warn('Entraînement FM27 :', e);
-      }
-      if (++tries >= 40) {
-        // Pas de réponse : la demande est retirée, pour que le plugin ne pose pas la semaine plus tard sans prévenir.
-        setWaiting(false);
-        await invoke('fm_write_training', { folder, json: null }).catch(() => undefined);
-        return;
-      }
-      setTimeout(tick, 3000);
-    };
-    void tick();
-    return () => {
-      stop = true;
-    };
-  }, [request, folder]);
-  const silent = shown?.ok && !waiting && !answer;
   return (
     <div className="mt-3 rounded-xl bg-orange-clair/50 p-3 text-sm">
       <div className="flex flex-wrap items-center gap-3">
@@ -933,13 +922,38 @@ function SendToFm({ folder, monday, days }: { folder: string; monday: string; da
         </button>
         <span className="text-brun">{t('fm.train.send.help')}</span>
       </div>
-      {shown?.ok && waiting && <p className="mt-2 text-canard">{answer ? t('fm.train.send.step', { message: answer.message }) : t('fm.train.send.waiting', { name })}</p>}
-      {answer?.status === 'ok' && <p className="mt-2 font-bold text-canard">{t('fm.train.send.placed', { name, message: answer.message })}</p>}
-      {answer?.status === 'error' && <p className="mt-2 font-bold text-corail">{t('fm.train.send.placeError', { message: answer.message, name })}</p>}
-      {silent && <p className="mt-2 font-bold text-canard">{t('fm.train.send.noAnswer', { name })}</p>}
-      {shown && !shown.ok && <p className="mt-2 font-bold text-corail">{t('fm.train.send.error', { error: shown.error })}</p>}
+      <label className="mt-2 flex items-center gap-2 text-canard">
+        <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} disabled={!saveId} />
+        {t('fm.train.send.auto')}
+      </label>
+      {waiting && <p className="mt-2 text-canard">{answer ? t('fm.train.send.step', { message: answer.message }) : t('fm.train.send.waiting', { name })}</p>}
+      {!waiting && answer?.status === 'ok' && <p className="mt-2 font-bold text-canard">{t('fm.train.send.placed', { name, message: answer.message })}</p>}
+      {!waiting && answer?.status === 'error' && <p className="mt-2 font-bold text-corail">{t('fm.train.send.placeError', { message: answer.message, name })}</p>}
+      {shown?.phase === 'silent' && <p className="mt-2 font-bold text-canard">{t('fm.train.send.noAnswer', { name })}</p>}
+      {shown?.phase === 'failed' && <p className="mt-2 font-bold text-corail">{t('fm.train.send.error', { error: shown.error })}</p>}
     </div>
   );
+}
+
+/**
+ * Pose toute seule (réglage coché sur l'écran Entraînement) la semaine en cours et la suivante dans FM27, à chaque
+ * nouvelle date de jeu, quand elles n'y sont pas encore ou ont changé. Monté avec les écrans du club.
+ */
+export function AutoTrainingPlacer({ snap, players, folder }: { snap: FmSnapshot; players: FmPlayer[]; folder: string }) {
+  const { t } = useTranslation();
+  const { saveId } = useCareer();
+  const [auto] = useAutoTraining(saveId);
+  const { weekOptions } = useTrainingWeekInputs(snap, players, folder);
+  const weeks = useMemo(() => upcomingWeeks(weekOptions, 2).map((w) => ({ monday: w.monday, days: fm27ScheduleDays(w.plan) })), [weekOptions]);
+  const weeksKey = JSON.stringify(weeks);
+  useEffect(() => {
+    if (!auto || !folder || !saveId) return;
+    void placeMissingWeeks({ saveId, folder, gameDate: snap.gameDate, weeks, description: t('fm.train.send.description') }).catch((e) =>
+      console.warn('Entraînement posé tout seul :', e),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, folder, saveId, snap.gameDate, weeksKey]);
+  return null;
 }
 
 function LearnSection({ rows, teOverall }: { rows: SetupRow[]; teOverall: number | null }) {
