@@ -80,9 +80,9 @@ export function fm27ScheduleDays(week: Pick<TrainingWeek, 'days'>): number[][] {
   return out;
 }
 
-/** Nom du programme dans la liste du jeu : « FM Immersion - 27/09 » (lundi de la semaine). */
+/** Nom du programme dans la liste du jeu : « FM Immersion - 27.09 » (lundi de la semaine ; pas de « / », interdit dans un nom de fichier, que l'appli retirerait du fichier mais pas de la demande au plugin). */
 export function fm27ScheduleName(monday: string): string {
-  return `FM Immersion - ${monday.slice(8, 10)}/${monday.slice(5, 7)}`;
+  return `FM Immersion - ${monday.slice(8, 10)}.${monday.slice(5, 7)}`;
 }
 
 /**
@@ -139,7 +139,7 @@ export interface Fm27PlacedWeek {
 /**
  * Nom du programme à poser pour un lundi. Le jeu garde un programme importé sous son nom : si la semaine a changé
  * depuis la dernière pose (match ajouté, style changé), il faut un autre nom, sinon le jeu réassignerait l'ancien
- * contenu. « FM Immersion - 15/02 », puis « FM Immersion - 15/02 (2) », « (3) »…
+ * contenu. « FM Immersion - 15.02 », puis « FM Immersion - 15.02 (2) », « (3) »…
  */
 export function fm27PlacementName(monday: string, days: number[][], placed?: Fm27PlacedWeek): string {
   const base = fm27ScheduleName(monday);

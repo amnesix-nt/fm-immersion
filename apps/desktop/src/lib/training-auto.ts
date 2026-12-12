@@ -83,9 +83,11 @@ export async function placeWeek(o: {
 }): Promise<Fm27TrainingAnswer | null> {
   if (busy) return null;
   busy = true;
-  const name = placementName(o.saveId, o.monday, o.days);
+  let name = placementName(o.saveId, o.monday, o.days);
   try {
-    await invoke<string>('fm_write_schedule', { folder: o.folder, name, description: o.description, days: o.days });
+    const path = await invoke<string>('fm_write_schedule', { folder: o.folder, name, description: o.description, days: o.days });
+    // Le plugin cherche le fichier sous ce nom : on reprend celui réellement écrit (caractères interdits retirés).
+    name = path.split(/[\\/]/).pop()?.replace(/\.fmf$/i, '') || name;
     const json = fm27TrainingRequest(o.monday, new Date().toISOString(), name);
     const key = (JSON.parse(json) as { key: string }).key;
     await invoke('fm_write_training', { folder: o.folder, json });
