@@ -328,8 +328,10 @@ public sealed class Recrue
                     var rc = r.Tone == "info" ? Mute : ToneCol(r.Tone);
                     L.Add(B(tx, ty + gh - 1, GW, 1, new Color(1f, 1f, 1f, 0.045f)));
                     L.Add(B(tx, ty + gh / 2f - 4f, 8, 8, rc));
-                    L.Add(T(r.Label, tx + 16, ty, 150, gh, gfs - 1.5f, Soft));
-                    L.Add(T(r.Value, tx + 150, ty, GW - 150, gh, gfs - 1f, r.Tone == "info" ? Mute : White, r.Tone != "info", TextAnchor.MiddleRight));
+                    // Une valeur longue (« Observation nécessaire ») prend la place du libellé au lieu d'être coupée.
+                    var vw = Math.Clamp(r.Value.Length * 7.6f + 8f, GW - 150f, GW - 96f);
+                    L.Add(T(r.Label, tx + 16, ty, GW - vw - 18f, gh, gfs - 1.5f, Soft));
+                    L.Add(T(r.Value, tx + GW - vw, ty, vw, gh, r.Value.Length > 14 ? gfs - 2.5f : gfs - 1f, r.Tone == "info" ? Mute : White, r.Tone != "info", TextAnchor.MiddleRight));
                     ty += gh;
                 }
             }
