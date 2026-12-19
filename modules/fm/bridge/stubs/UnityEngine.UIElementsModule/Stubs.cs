@@ -122,6 +122,8 @@ namespace UnityEngine.UIElements
         public VisualElement() : base(IntPtr.Zero) => throw null;
         public PickingMode pickingMode { get => throw null; set => throw null; }
         public string name { get => throw null; set => throw null; }
+        public void AddToClassList(string className) => throw null;
+        public bool ClassListContains(string cls) => throw null;
         public Il2CppSystem.Object panel => throw null;
         public Rect worldBound => throw null;
         public IResolvedStyle resolvedStyle => throw null;

@@ -77,7 +77,7 @@ public class Plugin : BasePlugin
         SkinInGame = Config.Bind("Archivix", "SkinEnJeu", false,
             "Skin FM Immersion (expérimental) : repeint les écrans de FM27 en bleu nuit et ambre, en mémoire seulement (aucun fichier du jeu modifié). F9 remet le thème du jeu ou le skin. Ne change rien à la partie.").Value;
         AddComponent<MainThread>();
-        if (SkinInGame) AddComponent<SkinPalette>();
+        if (SkinInGame) { AddComponent<SkinPalette>(); AddComponent<SkinChrome>(); }
         if (TodayInGame) { AddComponent<TodayWindow>(); TodayWindow.StartWatcher(); }
         if (PressInGame) { AddComponent<PressWindow>(); PressWindow.StartWatcher(); }
         if (PlaceTraining) TrainingPlacer.StartWatcher();

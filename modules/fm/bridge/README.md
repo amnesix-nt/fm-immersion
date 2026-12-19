@@ -320,6 +320,10 @@ hors jeu) : `StyleSheet.colors`, `contentHash`, `MarkAsChanged()`, `VisualElemen
 `Object.GetInstanceID()`, `Keyboard.f9Key`. **Non encore essayé en jeu** : à vérifier, que les écrans déjà ouverts
 se repeignent bien (sinon, seuls les écrans ouverts ensuite le seront).
 
+**0.10.0, habillage** (`SkinChrome.cs`, avec `SkinEnJeu`) : les écrans du jeu prennent l'allure « Jour de match » par des
+styles posés sur leurs éléments, retrouvés par nom : barres du haut sans le dégradé du club (fond presque noir, filet
+ambre), fond des écrans bleu nuit, tuiles (`layout-block-base-container`) à angles vifs avec liseré ambre.
+
 **0.10.0** : accueil « Jour de match » (`Affiche.cs`, `TodayWindow.cs`), fondu dans l'interface du jeu, sans touche : une
 entrée « FM Immersion » est ajoutée en tête du menu principal de FM27 (`ManagingClubButtons`) et la page est une couche
 du document du jeu, au-dessus de `MenuBody`/`ReportBody`, avec la police de son menu ; un clic dans la barre de titre du

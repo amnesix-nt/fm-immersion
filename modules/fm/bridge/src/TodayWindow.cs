@@ -112,18 +112,11 @@ public class TodayWindow : MonoBehaviour
     void Attach()
     {
         if (_nav != null && _nav.panel != null && _layer != null && _layer.panel != null) return;
-        var docs = UnityCore::UnityEngine.Object.FindObjectsOfType<UIDocument>();
-        if (docs == null) return;
-        VisualElement? root = null;
-        foreach (var doc in docs)
-        {
-            var r = doc == null ? null : doc.rootVisualElement;
-            if (r != null && r.name == "MainUIDocument-container") { root = r; break; }
-        }
+        var root = GameUi.Root();
         if (root == null) return;
-        var title = Child(root, "MenuTitle");
-        var body = Child(root, "MenuBody");
-        var buttons = title == null ? null : Find(title, "ManagingClubButtons", 0);
+        var title = GameUi.Child(root, "MenuTitle");
+        var body = GameUi.Child(root, "MenuBody");
+        var buttons = title == null ? null : GameUi.Find(title, "ManagingClubButtons", 0);
         // Pas de club (sans emploi, menu de démarrage) : pas de menu, on attend.
         if (title == null || body == null || buttons == null) return;
 
@@ -138,7 +131,7 @@ public class TodayWindow : MonoBehaviour
         _navText.style.borderBottomWidth = 2;
         _navText.style.borderBottomColor = Affiche.Clear;
         // Même police et même taille que les entrées du jeu.
-        var sample = Find(buttons, "text", 0);
+        var sample = GameUi.Find(buttons, "text", 0);
         if (sample != null)
         {
             Affiche.FontSource = sample;
@@ -164,37 +157,10 @@ public class TodayWindow : MonoBehaviour
         _layer.style.top = body.worldBound.y;
         _layer.style.backgroundColor = Affiche.Night;
         _layer.style.display = DisplayStyle.None;
-        var report = Child(root, "ReportBody");
+        var report = GameUi.Child(root, "ReportBody");
         root.Insert(root.IndexOf(report ?? body) + 1, _layer);
         Plugin.Log.LogInfo("FM Immersion : entrée ajoutée au menu du jeu.");
         if (_open) Show(true);
-    }
-
-    static VisualElement? Child(VisualElement parent, string name)
-    {
-        var n = parent.childCount;
-        for (var i = 0; i < n; i++)
-        {
-            var c = parent[i];
-            if (c != null && c.name == name) return c;
-        }
-        return null;
-    }
-
-    /// <summary>Premier descendant de ce nom (parcours en profondeur, borné).</summary>
-    static VisualElement? Find(VisualElement e, string name, int depth)
-    {
-        if (depth > 40) return null;
-        var n = e.childCount;
-        for (var i = 0; i < n; i++)
-        {
-            var c = e[i];
-            if (c == null) continue;
-            if (c.name == name) return c;
-            var f = Find(c, name, depth + 1);
-            if (f != null) return f;
-        }
-        return null;
     }
 
     // ---------- construction ----------
