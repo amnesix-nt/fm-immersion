@@ -39,7 +39,7 @@ public sealed class Recrue
     
     VisualElement? _layer, _pill;
     RecruitData? _shown;
-    int _facesRev;
+    int _facesRev, _scoutRev;
     float _w, _h, _scanAt;
     bool _gameView, _stopped, _logged;
     int _errors;
@@ -68,7 +68,7 @@ public sealed class Recrue
         DropPill();
         var bb = body!.worldBound;
         var rb = root.worldBound;
-        var redraw = _layer == null || _layer.panel == null || !ReferenceEquals(_shown, d) || Math.Abs(bb.width - _w) > 1f || Math.Abs(bb.height - _h) > 1f || _facesRev != Faces.Revision;
+        var redraw = _layer == null || _layer.panel == null || !ReferenceEquals(_shown, d) || Math.Abs(bb.width - _w) > 1f || Math.Abs(bb.height - _h) > 1f || _facesRev != Faces.Revision || _scoutRev != GameScout.Rev;
         if (!redraw) return;
         if (Affiche.FontSource == null || Affiche.FontSource.panel == null)
         {
@@ -78,7 +78,7 @@ public sealed class Recrue
             if (sample != null) Affiche.FontSource = sample;
         }
         Detach();
-        _w = bb.width; _h = bb.height; _shown = d; _facesRev = Faces.Revision;
+        _w = bb.width; _h = bb.height; _shown = d; _facesRev = Faces.Revision; _scoutRev = GameScout.Rev;
         var layer = new VisualElement { name = "FMImmersionRecrue", pickingMode = PickingMode.Position };
         layer.style.position = Position.Absolute;
         layer.style.left = bb.x - rb.x; layer.style.top = bb.y - rb.y; layer.style.width = bb.width; layer.style.height = bb.height;
@@ -631,7 +631,39 @@ public sealed class Recrue
             wb.pickingMode = PickingMode.Position;
             if (watched) Border(wb, Sky);
             var pid = p.Id;
-            wb.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { RecruitChoices.ToggleWatch(pid); d.Trim(); Select(Math.Max(0, d.Players.FindIndex(z => z.Id == pid))); }));
+            wb.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ =>
+            {
+                RecruitChoices.ToggleWatch(pid);
+                if (RecruitChoices.Watched(pid)) GameScout.Ask(pid, d.Ui); else GameScout.Clear();
+                d.Trim(); Select(Math.Max(0, d.Players.FindIndex(z => z.Id == pid)));
+            }));
+            // Réponse des recruteurs du jeu : la question du jeu (avec son coût éventuel) puis oui ou non, ou le résultat.
+            if (GameScout.For == pid && GameScout.State != GameScout.Step.Idle)
+            {
+                var st = GameScout.State;
+                var col = st == GameScout.Step.Failed ? Red : st == GameScout.Step.Done ? Green : Sky;
+                var confirm = st == GameScout.Step.Confirm;
+                var sh = confirm ? 96f : 40f;
+                var sy = by - 54f - sh;
+                L.Add(B(RX, sy, RW, sh, panel));
+                L.Add(B(RX, sy, 3, sh, col));
+                var msg = T(GameScout.Text, RX + 12, sy + 4, RW - 20, confirm ? 56 : sh - 8, 10.5f, Ink, false, TextAnchor.UpperLeft);
+                msg.style.whiteSpace = WhiteSpace.Normal;
+                L.Add(msg);
+                if (confirm)
+                {
+                    var yw = 30f + GameScout.Yes.Length * 8.6f;
+                    var yb = T(GameScout.Yes.ToUpperInvariant(), RX + 12, sy + sh - 32, yw, 26, 11, Bg, true, TextAnchor.MiddleCenter, Sky);
+                    yb.pickingMode = PickingMode.Position;
+                    yb.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => GameScout.Confirm(d.Ui)));
+                    L.Add(yb);
+                    var nb = T(GameScout.No.ToUpperInvariant(), RX + 22 + yw, sy + sh - 32, 30f + GameScout.No.Length * 8.6f, 26, 11, Soft, true, TextAnchor.MiddleCenter, panel);
+                    nb.pickingMode = PickingMode.Position;
+                    Border(nb, Soft);
+                    nb.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => GameScout.Clear()));
+                    L.Add(nb);
+                }
+            }
             L.Add(wb);
             var rw = Math.Min(KR - RX - ww - 10f, 36f + d.Ui.Reject.Length * 8.6f);
             var rb = T(d.Ui.Reject.ToUpperInvariant(), RX + ww + 10f, by - 46, rw, 36, 12, Red, true, TextAnchor.MiddleCenter, panel);
@@ -1037,4 +1069,10 @@ sealed class RecruitUi
     public string Unwatch { get; init; } = "Ne plus observer";
     public string Watched { get; init; } = "À observer";
     public string Reject { get; init; } = "Rejeter";
+    public string ScoutReading { get; init; } = "Je demande aux recruteurs du jeu…";
+    public string ScoutSent { get; init; } = "Demande envoyée : les recruteurs du jeu l'observent.";
+    public string ScoutAlready { get; init; } = "Les recruteurs du jeu l'observent déjà.";
+    public string ScoutNotListed { get; init; } = "Pas dans ta sélection du jeu : ajoute-le à ta sélection pour le faire observer.";
+    public string ScoutUnavailable { get; init; } = "Le jeu ne propose pas de l'observer pour l'instant.";
+    public string ScoutFailed { get; init; } = "La demande n'a pas pu partir. Rien n'a changé dans ta partie.";
 }
