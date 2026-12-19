@@ -293,7 +293,9 @@ public sealed class Recrue
             var vl = T(l3.ToUpperInvariant(), tx0, cy + l1 + 30, 150, 13, 9.5f, mark, true);
             vl.style.letterSpacing = 1.1f * S;
             L.Add(vl);
-            if (l3 != q.Verdict) L.Add(T("· " + q.Verdict, tx0 + l3.Length * 6.6f + 12f, cy + l1 + 30, 120, 13, 9.5f, Soft));
+            var seen = RecruitChoices.Watched(q.Id);
+            if (seen) { L.Add(T("· " + d.Ui.Watched.ToUpperInvariant(), tx0 + l3.Length * 6.6f + 12f, cy + l1 + 30, 130, 13, 9.5f, Sky, true)); L.Add(B(3, cy, 3, CardH, Sky)); }
+            else if (l3 != q.Verdict) L.Add(T("· " + q.Verdict, tx0 + l3.Length * 6.6f + 12f, cy + l1 + 30, 120, 13, 9.5f, Soft));
             var big = q.Worth != null && q.Worth.Fit.Length > 0 ? q.Worth.Fit : q.Grade;
             if (big.Length > 0) L.Add(T(big, 300, cy + (CardH - 40f) / 2f, 60, 40, big.Length > 2 ? 19 : 26, mark, true, TextAnchor.MiddleCenter));
             // Le liseré de droite dit la fiabilité.
@@ -585,7 +587,7 @@ public sealed class Recrue
             ry2 += 30f;
             for (var i = 0; i < p.Identity.Count && i < 5; i++)
             {
-                if (ry2 + 40f > by - 120f) break;
+                if (ry2 + 40f > by - 166f) break;
                 var r = p.Identity[i];
                 var sc = r.Ok == true ? Green : r.Ok == false ? Red : Mute;
                 var st = T(r.Ok == true ? d.Ui.Yes : r.Ok == false ? d.Ui.No : "?", RX, ry2 + 7, 50, 24, 11, sc, true, TextAnchor.MiddleCenter);
@@ -599,7 +601,7 @@ public sealed class Recrue
             }
             ry2 += 16f;
         }
-        if (ry2 < by - 90f && (p.Price.Length > 0 || p.Money.Wage.Length > 0))
+        if (ry2 < by - 136f && (p.Price.Length > 0 || p.Money.Wage.Length > 0))
         {
             L.Add(C(d.Ui.Money, RX, ry2 + 4, RW, Amber));
             L.Add(B(RX, ry2 + 26, RW, 1, new Color(1f, 0.71f, 0.278f, 0.35f)));
@@ -617,6 +619,27 @@ public sealed class Recrue
                 }
             }
             if (p.Money.Wage.Length > 0) L.Add(T(p.Money.Wage, RX, ry2, RW, 22, 12.5f, Ink));
+        }
+        // Les deux choix du joueur (0.22.0), au-dessus des boutons de navigation : observer (il reste en tête de son
+        // poste, marqué) ou rejeter (il sort de la liste tout de suite, et l'appli l'écarte de ses cibles).
+        {
+            var watched = RecruitChoices.Watched(p.Id);
+            var wl = watched ? d.Ui.Unwatch : d.Ui.Watch;
+            var ww = 36f + wl.Length * 8.6f;
+            var wb = T(wl.ToUpperInvariant(), RX, by - 46, ww, 36, 12, watched ? Sky : Bg, true, TextAnchor.MiddleCenter, watched ? panel : Sky);
+            wb.style.letterSpacing = 1.2f * S;
+            wb.pickingMode = PickingMode.Position;
+            if (watched) Border(wb, Sky);
+            var pid = p.Id;
+            wb.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { RecruitChoices.ToggleWatch(pid); d.Trim(); Select(Math.Max(0, d.Players.FindIndex(z => z.Id == pid))); }));
+            L.Add(wb);
+            var rw = Math.Min(KR - RX - ww - 10f, 36f + d.Ui.Reject.Length * 8.6f);
+            var rb = T(d.Ui.Reject.ToUpperInvariant(), RX + ww + 10f, by - 46, rw, 36, 12, Red, true, TextAnchor.MiddleCenter, panel);
+            rb.style.letterSpacing = 1.2f * S;
+            rb.pickingMode = PickingMode.Position;
+            Border(rb, Red);
+            rb.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { var at = _sel; RecruitChoices.Reject(pid); d.Players.RemoveAll(z => z.Id == pid); Select(Math.Min(at, Math.Max(0, d.Players.Count - 1))); }));
+            L.Add(rb);
         }
         // Les deux boutons, en bas de la dernière colonne.
         var bx = RX;
@@ -723,6 +746,67 @@ public sealed class Recrue
     }
 }
 
+/// <summary>
+/// Les choix du joueur sur l'écran Recrutement (0.22.0) : joueurs rejetés et joueurs à observer, gardés dans
+/// « fmimmersion-recrutement-choix.json » du dossier du plugin. L'appli relit ce fichier et écarte les rejetés de ses
+/// cibles ; rien n'est envoyé au jeu, sa propre sélection ne change pas.
+/// </summary>
+static class RecruitChoices
+{
+    const string FileName = "fmimmersion-recrutement-choix.json";
+    static HashSet<string>? _rejected;
+    static HashSet<string> _watch = new();
+
+    sealed class Doc
+    {
+        public string Format { get; init; } = "";
+        public List<string> Rejected { get; init; } = new();
+        public List<string> Watch { get; init; } = new();
+    }
+
+    static void Load()
+    {
+        if (_rejected != null) return;
+        _rejected = new HashSet<string>();
+        try
+        {
+            var path = System.IO.Path.Combine(Plugin.DataDir, FileName);
+            if (!System.IO.File.Exists(path)) return;
+            var doc = System.Text.Json.JsonSerializer.Deserialize<Doc>(System.IO.File.ReadAllText(path), new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (doc == null || doc.Format != "fmi-recrutement-choix/1") return;
+            _rejected = new HashSet<string>(doc.Rejected.Take(200));
+            _watch = new HashSet<string>(doc.Watch.Take(200));
+        }
+        catch (Exception e) { Plugin.Log.LogWarning($"Recrutement : choix illisibles ({e.GetType().Name} {e.Message})."); }
+    }
+
+    static void Save()
+    {
+        try
+        {
+            var path = System.IO.Path.Combine(Plugin.DataDir, FileName);
+            var json = System.Text.Json.JsonSerializer.Serialize(new { format = "fmi-recrutement-choix/1", rejected = _rejected!.OrderBy(x => x).ToList(), watch = _watch.OrderBy(x => x).ToList() });
+            var tmp = path + ".tmp";
+            System.IO.File.WriteAllText(tmp, json, new System.Text.UTF8Encoding(false));
+            System.IO.File.Move(tmp, path, true);
+        }
+        catch (Exception e) { Plugin.Log.LogWarning($"Recrutement : choix non enregistrés ({e.GetType().Name} {e.Message})."); }
+    }
+
+    internal static bool Rejected(string id) { Load(); return _rejected!.Contains(id); }
+    internal static bool Watched(string id) { Load(); return _watch.Contains(id); }
+    internal static void Reject(string id) { Load(); if (id.Length == 0) return; _rejected!.Add(id); _watch.Remove(id); Save(); }
+    internal static void ToggleWatch(string id) { Load(); if (id.Length == 0) return; if (!_watch.Remove(id)) _watch.Add(id); Save(); }
+
+    /// <summary>Oublie les choix devenus inutiles : un rejeté que l'appli n'envoie plus est écarté chez elle aussi.</summary>
+    internal static void Sync(HashSet<string> present)
+    {
+        Load();
+        var n = _rejected!.RemoveWhere(x => !present.Contains(x)) + _watch.RemoveWhere(x => !present.Contains(x));
+        if (n > 0) Save();
+    }
+}
+
 sealed class RecruitData
 {
     public string Title { get; init; } = "";
@@ -739,6 +823,8 @@ sealed class RecruitData
     internal void Trim()
     {
         if (Culture.Count > 8) Culture.RemoveRange(8, Culture.Count - 8);
+        RecruitChoices.Sync(new HashSet<string>(Players.Select(p => p.Id)));
+        Players.RemoveAll(p => RecruitChoices.Rejected(p.Id));
         if (Players.Count > 20) Players.RemoveRange(20, Players.Count - 20);
         if (Needs != null && Needs.Items.Count > 11) Needs.Items.RemoveRange(11, Needs.Items.Count - 11);
         // La liste se lit par poste, du gardien à l'avant-centre ; dans un poste, l'ordre de l'appli (le plus utile d'abord).
@@ -746,7 +832,7 @@ sealed class RecruitData
         foreach (var p in Players)
             if (!order.ContainsKey(p.Pos))
                 order[p.Pos] = p.Pitch != null && p.Pitch.At >= 0 && p.Pitch.At < p.Pitch.Slots.Count ? -p.Pitch.Slots[p.Pitch.At].Y * 1000f + p.Pitch.Slots[p.Pitch.At].X : 1e9f;
-        var sorted = Players.OrderBy(p => order[p.Pos]).ThenBy(p => p.Pos, StringComparer.Ordinal).ToList();
+        var sorted = Players.OrderBy(p => order[p.Pos]).ThenBy(p => p.Pos, StringComparer.Ordinal).ThenBy(p => RecruitChoices.Watched(p.Id) ? 0 : 1).ToList();
         Players.Clear();
         Players.AddRange(sorted);
         foreach (var p in Players)
@@ -947,4 +1033,8 @@ sealed class RecruitUi
     public string Data { get; init; } = "Ses stats de match";
     public string Adjoint { get; init; } = "";
     public string Grade { get; init; } = "";
+    public string Watch { get; init; } = "Observer";
+    public string Unwatch { get; init; } = "Ne plus observer";
+    public string Watched { get; init; } = "À observer";
+    public string Reject { get; init; } = "Rejeter";
 }

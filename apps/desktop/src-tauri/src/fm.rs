@@ -294,6 +294,19 @@ pub fn fm_write_press(folder: String, json: Option<String>) -> Result<(), PressF
     write_press(Path::new(&folder), json.as_deref())
 }
 
+/// Choix faits dans FM27 sur l'écran Recrutement (plugin 0.22.0) : joueurs rejetés et joueurs à observer.
+pub const RECRUIT_CHOICES_FILE: &str = "fmimmersion-recrutement-choix.json";
+
+/// Choix de recrutement écrits par le plugin (`fmimmersion-recrutement-choix.json`), ou rien.
+#[tauri::command(async)]
+pub fn fm_read_recruit_choices(folder: String) -> Result<Option<String>, FmError> {
+    match read_fixed(Path::new(&folder), RECRUIT_CHOICES_FILE) {
+        Ok(s) => Ok(Some(s)),
+        Err(FmError::NotFound) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
 /// Réponses données dans FM27 (`fmimmersion-presse-reponse.json`), ou rien.
 #[tauri::command(async)]
 pub fn fm_read_press_answer(folder: String) -> Result<Option<String>, FmError> {

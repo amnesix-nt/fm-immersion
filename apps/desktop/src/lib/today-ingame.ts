@@ -1,5 +1,5 @@
 import { breakingNews, gazetteIssues, nextMatchOf, timelineOf, watchAlerts, type BreakingNews, type GazetteIssue, type NextMatch, type TargetRecord, type WatchSignal } from '@fm-immersion/module-fm';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invoke } from '@tauri-apps/api/core';
 import type { TFunction } from 'i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -68,7 +68,7 @@ export interface InGameToday {
   /** « Rentre-t-il chez nous ? » (plugin 0.14.0) : les joueurs suivis jugés pour le projet et l'identité du club, voir `recruit-ingame.ts`. */
   /** L'écran Effectif de FM27 : tout l'effectif en table, la donnée d'abord (plugin 0.16.0). */
   effectif?: { title: string; lead: string; cols: string[]; rows: (SquadRow & { face: string })[]; ui: { player: string; grade: string; strong: string; weak: string; game: string; back: string; starter: string; adjoint: string; legend: string } } | null;
-  recruit?: { title: string; lead: string; /** Couleur du club la plus vive (#RRGGBB), pour le halo derrière le joueur ; vide si elle n'est pas lue. */ tint: string; cultureTitle: string; culture: string[]; /** Les besoins du onze (plugin 0.21.0). */ needs?: { title: string; lead: string; none: string; items: RecruitNeed[] }; players: (RecruitLine & { face: string; overFace: string })[]; ui: { fits: string; identity: string; price: string; game: string; back: string; empty: string; duel: string; target: string; pitch: string; money: string; next: string; list: string; yes: string; no: string; adjoint: string; grade: string; trust: string; worth: string; kLevel: string; kWorth: string; kTrust: string; kIdentity: string; kProject: string; data: string; dataNone: string } } | null;
+  recruit?: { title: string; lead: string; /** Couleur du club la plus vive (#RRGGBB), pour le halo derrière le joueur ; vide si elle n'est pas lue. */ tint: string; cultureTitle: string; culture: string[]; /** Les besoins du onze (plugin 0.21.0). */ needs?: { title: string; lead: string; none: string; items: RecruitNeed[] }; players: (RecruitLine & { face: string; overFace: string })[]; ui: { fits: string; identity: string; price: string; game: string; back: string; empty: string; duel: string; target: string; pitch: string; money: string; next: string; list: string; yes: string; no: string; adjoint: string; grade: string; watch?: string; unwatch?: string; watched?: string; reject?: string; trust: string; worth: string; kLevel: string; kWorth: string; kTrust: string; kIdentity: string; kProject: string; data: string; dataNone: string } } | null;
   ui: {
     close: string;
     hint: string;
@@ -271,6 +271,10 @@ export function inGameToday(
             yes: t('ingameToday.recruit.stamp.yes'),
             no: t('ingameToday.recruit.stamp.no'),
             adjoint: t('ingameToday.recruit.adjoint'),
+            watch: t('ingameToday.recruit.choice.watch'),
+            unwatch: t('ingameToday.recruit.choice.unwatch'),
+            watched: t('ingameToday.recruit.choice.watched'),
+            reject: t('ingameToday.recruit.choice.reject'),
             trust: t('ingameToday.recruit.trust.title'),
             worth: t('ingameToday.recruit.worth.title'),
             kLevel: t('ingameToday.recruit.key.level'),
@@ -356,6 +360,18 @@ const NO_XI: XiLine[] = [];
 const NO_FACES: Record<string, string> = {};
 const NO_SCOUT: Omit<InGameScout, 'face'>[] = [];
 
+/** Identifiants des joueurs rejetés dans FM27, tels que la base les garde (sans le « t » des cibles). */
+export function rejectedIds(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const o = JSON.parse(raw) as { format?: unknown; rejected?: unknown };
+    if (o.format !== 'fmi-recrutement-choix/1' || !Array.isArray(o.rejected)) return [];
+    return [...new Set(o.rejected.flatMap((x) => (typeof x === 'string' && /^t?\d{1,12}$/.test(x) ? [x.replace(/^t/, '')] : [])))].slice(0, 200);
+  } catch {
+    return [];
+  }
+}
+
 export function useTodayInGame() {
   const { t, i18n } = useTranslation();
   const lang = i18n.resolvedLanguage;
@@ -391,6 +407,33 @@ export function useTodayInGame() {
   const { data: targetRows } = useQuery({ queryKey: ['fm', saveId, 'targets', scoutDate], queryFn: () => fmData.targets(saveId!), enabled: !!saveId && !!scoutDate });
   const scout = useMemo(() => (targetRows && scoutDate ? scoutPlayers(t, targetRows, scoutDate) : NO_SCOUT), [t, targetRows, scoutDate]);
   // « Le Temps » : la ligne de jours, le onze prévu en tête.
+  // Les joueurs rejetés dans FM27 (bouton « Rejeter » de l'écran Recrutement, plugin 0.22.0) sont écartés ici aussi.
+  const qc = useQueryClient();
+  const rowsRef = useRef(targetRows);
+  rowsRef.current = targetRows;
+  useEffect(() => {
+    if (!folder || !saveId) return;
+    let stop = false;
+    const tick = async () => {
+      try {
+        const raw = await invoke<string | null>('fm_read_recruit_choices', { folder });
+        const ids = rejectedIds(raw);
+        const live = new Set((rowsRef.current ?? []).filter((r) => !r.dismissed).map((r) => r.playerId));
+        const todo = ids.filter((id) => live.has(id));
+        if (stop || !todo.length) return;
+        for (const id of todo) await fmData.dismissTarget(saveId, id, true);
+        await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'fm' && q.queryKey.includes('targets') });
+      } catch (e) {
+        console.warn('Choix de recrutement de FM27 :', e);
+      }
+    };
+    void tick();
+    const h = setInterval(tick, 5000);
+    return () => {
+      stop = true;
+      clearInterval(h);
+    };
+  }, [folder, saveId, qc]);
   const recruitState = useCareerStore((s) => s.recruit);
   const recruit = saveId && recruitState.at.split('|')[0] === saveId ? recruitState : undefined;
   const squadState = useCareerStore((s) => s.squadTable);

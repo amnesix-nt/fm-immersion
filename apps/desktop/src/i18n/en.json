@@ -7939,6 +7939,12 @@
         "leadGood": "Strengthen first: {{pos}} ({{name}}, {{fit}}). Your best lead: {{target}}, {{gain}} on him.",
         "leadWeak": "Strengthen first: {{pos}} ({{name}}, {{fit}}). On your list, {{target}} is no better ({{gain}}): look elsewhere.",
         "leadEmpty": "Strengthen first: {{pos}} ({{name}}, {{fit}}). You follow nobody at this position."
+      },
+      "choice": {
+        "watch": "Watch",
+        "unwatch": "Stop watching",
+        "watched": "To watch",
+        "reject": "Reject"
       }
     },
     "effectif": {

@@ -7939,6 +7939,12 @@
         "leadGood": "À renforcer d'abord : {{pos}} ({{name}}, {{fit}}). Ta meilleure piste : {{target}}, {{gain}} sur lui.",
         "leadWeak": "À renforcer d'abord : {{pos}} ({{name}}, {{fit}}). Dans ta liste, {{target}} ne fait pas mieux ({{gain}}) : cherche ailleurs.",
         "leadEmpty": "À renforcer d'abord : {{pos}} ({{name}}, {{fit}}). Tu ne suis personne à ce poste."
+      },
+      "choice": {
+        "watch": "Observer",
+        "unwatch": "Ne plus observer",
+        "watched": "À observer",
+        "reject": "Rejeter"
       }
     },
     "effectif": {

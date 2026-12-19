@@ -3,7 +3,7 @@ import i18next from 'i18next';
 import { describe, expect, it } from 'vitest';
 import en from '../src/i18n/en.json';
 import fr from '../src/i18n/fr.json';
-import { inGameToday } from '../src/lib/today-ingame';
+import { inGameToday, rejectedIds } from '../src/lib/today-ingame';
 
 const story = (title: string) => ({ kind: 'custom', params: { title } }) as unknown as GazetteIssue['headline'];
 
@@ -90,5 +90,14 @@ describe('panneau « Aujourd’hui » dans FM27', () => {
     expect(d.poster?.them?.name).toBe('Tolu');
     expect(d.poster?.them?.face).toBe('');
     expect(d.ui.tabs.home).toBe('Jour de match');
+  });
+});
+
+describe('choix de recrutement faits dans FM27', () => {
+  it('ne garde que des identifiants de joueurs, sans le « t » des cibles', () => {
+    expect(rejectedIds('{"format":"fmi-recrutement-choix/1","rejected":["t123","456","t123","x","../a"],"watch":["t9"]}')).toEqual(['123', '456']);
+    expect(rejectedIds('{"format":"autre","rejected":["t1"]}')).toEqual([]);
+    expect(rejectedIds('pas du json')).toEqual([]);
+    expect(rejectedIds(null)).toEqual([]);
   });
 });

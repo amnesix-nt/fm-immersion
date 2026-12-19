@@ -119,6 +119,7 @@ pub fn run() {
             fm::fm_read_training_answer,
             fm_schedule::fm_write_schedule,
             fm::fm_read_press_answer,
+            fm::fm_read_recruit_choices,
             facepack::fm_face,
             facepack::fm_face_path,
             club_logo::fm_club_logo,
