@@ -38,6 +38,7 @@ import { useTodoDone } from './FmTacticAdvice';
 import { fitPct, PlayerLink, useCoach } from './FmUi';
 import { fmData } from '../lib/data';
 import { recruitLines } from '../lib/recruit-ingame';
+import { squadRows } from '../lib/squad-ingame';
 
 /*
  * Feuille du jour (thème « Feuille de match », 12/12/2026) : l'écran d'ouverture répond à « qu'est-ce que je fais
@@ -203,6 +204,21 @@ export function FmSheet({
     return JSON.stringify({ culture, items: recruitLines(t, { engine, project, targets: storedTargets(targetRows, players), squad: players, culture, known, budget, lang: i18n.resolvedLanguage }) });
   }, [engine, players, coach, snap, targetRows, t, i18n.resolvedLanguage]);
   useEffect(() => setRecruit({ at: `${scope.saveId}|${snap.gameDate}`, ...JSON.parse(recruitJson) }), [recruitJson, scope.saveId, snap.gameDate, setRecruit]);
+
+  // L'effectif en table pour l'écran Effectif de FM27 : stats de match colorées par ligne, note de projet.
+  const setSquadTable = useCareerStore((s) => s.setSquadTable);
+  const squadJson = useMemo(() => {
+    const own = players.filter((p) => !p.injury && Object.keys(p.attributes).length);
+    const numbers = new Map(
+      ((Array.isArray(snap.players) ? snap.players : []) as { id?: unknown; squadNumber?: unknown }[]).flatMap((r) =>
+        typeof r.squadNumber === 'number' && r.squadNumber > 0 ? [[String(r.id), r.squadNumber] as const] : [],
+      ),
+    );
+    const older = [...(entries ?? [])].sort((a, b) => b.gameDate.localeCompare(a.gameDate)).map((e) => e.data);
+    const starters = (plan?.slots ?? []).flatMap((sl) => (sl.player ? [String(sl.player.id)] : []));
+    return JSON.stringify(squadRows(t, { engine, project: buildProject(engine, own, coach), players, snapshots: [snap, ...older], starters, numbers, lang: i18n.resolvedLanguage }));
+  }, [engine, players, coach, snap, entries, plan, t, i18n.resolvedLanguage]);
+  useEffect(() => setSquadTable({ at: `${scope.saveId}|${snap.gameDate}`, rows: JSON.parse(squadJson) }), [squadJson, scope.saveId, snap.gameDate, setSquadTable]);
 
   return (
     <div className="-mx-6 -my-5 flex min-h-[calc(100vh-5.5rem)] flex-col xl:-mx-10">

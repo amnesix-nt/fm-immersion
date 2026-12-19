@@ -1,4 +1,5 @@
 import type { RecruitLine } from './recruit-ingame';
+import type { SquadRow } from './squad-ingame';
 import { useQuery } from '@tanstack/react-query';
 import { create } from 'zustand';
 import { savesData } from './data';
@@ -61,6 +62,9 @@ interface CareerState {
   /** « Rentre-t-il chez nous ? » : les joueurs suivis jugés pour le projet et l'identité du club, pour l'écran Recrutement de FM27. */
   recruit: { at: string; culture: string[]; items: RecruitLine[] };
   setRecruit: (recruit: { at: string; culture: string[]; items: RecruitLine[] }) => void;
+  /** L'effectif en table (stats de match, note de projet), calculé par la Feuille du jour pour l'écran Effectif de FM27. */
+  squadTable: { at: string; rows: SquadRow[] };
+  setSquadTable: (squadTable: { at: string; rows: SquadRow[] }) => void;
 }
 
 /** Un titulaire : son poste, son nom et le verdict de l'adjoint en quelques mots. */
@@ -102,7 +106,7 @@ export const useCareerStore = create<CareerState>((set) => ({
     } catch {
       /* stockage indisponible : le choix n'est pas retenu */
     }
-    set({ saveId, sync: { free: null, other: null, bridgeOk: null, now: null }, todo: { at: '', views: [] }, brief: { at: '', items: [] }, xi: { at: '', items: [] }, recruit: { at: '', culture: [], items: [] } });
+    set({ saveId, sync: { free: null, other: null, bridgeOk: null, now: null }, todo: { at: '', views: [] }, brief: { at: '', items: [] }, xi: { at: '', items: [] }, recruit: { at: '', culture: [], items: [] }, squadTable: { at: '', rows: [] } });
   },
   sync: { free: null, other: null, bridgeOk: null, now: null },
   // La lecture du plugin repasse toutes les 5 s : sans changement réel, l'état garde la même référence, sinon tout écran
@@ -116,6 +120,8 @@ export const useCareerStore = create<CareerState>((set) => ({
   setXi: (xi) => set({ xi }),
   recruit: { at: '', culture: [], items: [] },
   setRecruit: (recruit) => set({ recruit }),
+  squadTable: { at: '', rows: [] },
+  setSquadTable: (squadTable) => set({ squadTable }),
 }));
 
 /**

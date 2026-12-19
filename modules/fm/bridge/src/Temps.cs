@@ -74,8 +74,8 @@ public class TempsWindow : MonoBehaviour
             var match = root == null ? null : GameUi.Child(root, "MenuBodyMatch");
             // La vue en lignes vit sous l'Effectif : l'écran du jeu d'abord, la vue sur clic de la pastille.
             var onSquad = screen != null && screen.name == "SquadScreen" && (match == null || match.childCount == 0);
-            if (!onSquad) { _open = false; Detach(); DropPill(); return; }
-            if (!_open) { Detach(); Pill(root, body, true); return; }
+            if (!onSquad) { Open = false; Detach(); DropPill(); return; }
+            if (!Open) { Detach(); Pill(root, body, !Effectif.Covering); return; }
             DropPill();
             // Place : sous la barre du menu du jeu, par-dessus sa barre secondaire et le Portail.
             var title = GameUi.Child(root!, "MenuTitle");
@@ -226,7 +226,7 @@ public class TempsWindow : MonoBehaviour
             var b = Txt(label, gx, 5, bw, BarH - 10, 11, Ink, false, TextAnchor.MiddleCenter);
             Affiche.Border(b, new Color(1f, 1f, 1f, 0.22f), 1);
             b.pickingMode = PickingMode.Position;
-            b.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { _open = false; _scanAt = 0f; }));
+            b.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { Open = false; _scanAt = 0f; }));
             L.Add(b);
             gx -= 6f;
         }
@@ -540,7 +540,9 @@ public class TempsWindow : MonoBehaviour
 
     // ---------- passage vers un écran de FM27, et retour ----------
 
-    bool _away, _open;
+    bool _away;
+    /// <summary>La vue en lignes est-elle ouverte ? (Depuis l'Effectif : sa pastille, ou le bouton de la table.)</summary>
+    internal static bool Open;
     string? _goButton;
     string _goFrom = "";
     int _goStep;
@@ -628,7 +630,7 @@ public class TempsWindow : MonoBehaviour
         p.style.bottom = 40;
         p.style.backgroundColor = Amber;
         p.pickingMode = PickingMode.Position;
-        p.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { _open = true; _scanAt = 0f; }));
+        p.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { Open = true; _scanAt = 0f; }));
         root.Insert(Math.Min(root.IndexOf(body) + 1, root.childCount), p);
         _pill = p;
     }

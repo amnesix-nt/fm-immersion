@@ -12,6 +12,7 @@ import { breakingText } from './breaking-page';
 import { storyText } from './gazette-text';
 import { inGameTime, type InGameTime } from './time-ingame';
 import type { RecruitLine } from './recruit-ingame';
+import { SQUAD_COLS, type SquadRow } from './squad-ingame';
 
 /**
  * Accueil FM Immersion dans FM27 (skin « Jour de match », plugin 0.10.0) : FM Immersion dépose dans le dossier du plugin
@@ -65,6 +66,8 @@ export interface InGameToday {
   /** « Le Temps » (plugin 0.13.0) : la partie sur une ligne de jours, voir `time-ingame.ts`. Ignoré par les plugins plus anciens. */
   time?: InGameTime | null;
   /** « Rentre-t-il chez nous ? » (plugin 0.14.0) : les joueurs suivis jugés pour le projet et l'identité du club, voir `recruit-ingame.ts`. */
+  /** L'écran Effectif de FM27 : tout l'effectif en table, la donnée d'abord (plugin 0.16.0). */
+  effectif?: { title: string; lead: string; cols: string[]; rows: (SquadRow & { face: string })[]; ui: { player: string; grade: string; strong: string; weak: string; game: string; back: string; starter: string; adjoint: string; legend: string } } | null;
   recruit?: { title: string; lead: string; /** Couleur du club la plus vive (#RRGGBB), pour le halo derrière le joueur ; vide si elle n'est pas lue. */ tint: string; cultureTitle: string; culture: string[]; players: (RecruitLine & { face: string; overFace: string })[]; ui: { fits: string; identity: string; price: string; game: string; back: string; empty: string; duel: string; target: string; pitch: string; money: string; next: string; list: string; yes: string; no: string; adjoint: string; grade: string } } | null;
   ui: {
     close: string;
@@ -171,7 +174,7 @@ function posterBlock(t: TFunction, m: NextMatch | null, ourFace: string): InGame
 /** Le panneau tel que le plugin l'affiche, dans la langue du joueur. */
 export function inGameToday(
   t: TFunction,
-  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null; ourFace?: string; xi?: XiLine[]; faces?: Record<string, string>; scout?: Omit<InGameScout, 'face'>[]; time?: InGameTime | null; recruit?: { culture: string[]; items: RecruitLine[] }; tint?: string },
+  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null; ourFace?: string; xi?: XiLine[]; faces?: Record<string, string>; scout?: Omit<InGameScout, 'face'>[]; time?: InGameTime | null; recruit?: { culture: string[]; items: RecruitLine[] }; squadTable?: SquadRow[]; tint?: string },
   lang?: string,
 ): InGameToday {
   const { issue } = input;
@@ -223,6 +226,25 @@ export function inGameToday(
       ? { title: t('ingameToday.squad.title'), players: input.xi.slice(0, 11).map((x) => ({ pos: x.pos, name: x.name, line: x.line, tone: x.tone, face: input.faces?.[x.id] ?? '', num: x.num ?? 0 })) }
       : null,
     time: input.time ?? null,
+    effectif: input.squadTable?.length
+      ? {
+          title: t('ingameToday.effectif.title'),
+          lead: t('ingameToday.effectif.lead'),
+          cols: SQUAD_COLS.map((k) => t(`ingameToday.effectif.cols.${k}`)),
+          rows: input.squadTable.slice(0, 40).map((r) => ({ ...r, face: input.faces?.[r.id] ?? '' })),
+          ui: {
+            player: t('ingameToday.effectif.player'),
+            grade: t('ingameToday.effectif.grade'),
+            strong: t('ingameToday.effectif.strong'),
+            weak: t('ingameToday.effectif.weak'),
+            game: t('ingameToday.recruit.game'),
+            back: t('ingameToday.effectif.back'),
+            starter: t('ingameToday.effectif.starter'),
+            adjoint: t('ingameToday.recruit.adjoint'),
+            legend: t('ingameToday.effectif.legend'),
+          },
+        }
+      : null,
     scout: input.scout?.length ? { title: t('ingameToday.scout.title'), players: input.scout.map((p) => ({ ...p, face: input.faces?.[p.id] ?? '' })) } : null,
     recruit: input.recruit?.items.length
       ? {
@@ -361,9 +383,11 @@ export function useTodayInGame() {
   // « Le Temps » : la ligne de jours, le onze prévu en tête.
   const recruitState = useCareerStore((s) => s.recruit);
   const recruit = saveId && recruitState.at.split('|')[0] === saveId ? recruitState : undefined;
+  const squadState = useCareerStore((s) => s.squadTable);
+  const squadTable = saveId && squadState.at.split('|')[0] === saveId ? squadState.rows : undefined;
   const starters = useMemo(() => xi.map((x) => x.id), [xi]);
   const timeline = useMemo(() => timelineOf(history, { starters }), [history, starters]);
-  const xiIds = [...new Set([...xi.map((x) => x.id), ...scout.map((p) => p.id), ...(recruit?.items.flatMap((p) => (p.duel ? [p.id, p.duel.overId] : [p.id])) ?? []), ...(timeline?.players.map((p) => p.id) ?? [])])].join(',');
+  const xiIds = [...new Set([...xi.map((x) => x.id), ...(squadTable?.map((r) => r.id) ?? []), ...scout.map((p) => p.id), ...(recruit?.items.flatMap((p) => (p.duel ? [p.id, p.duel.overId] : [p.id])) ?? []), ...(timeline?.players.map((p) => p.id) ?? [])])].join(',');
   const [faces, setFaces] = useState<{ ids: string; paths: Record<string, string> }>({ ids: '', paths: {} });
   useEffect(() => {
     if (!folder || !xiIds) return;
@@ -395,9 +419,9 @@ export function useTodayInGame() {
   const json = useMemo(
     () =>
       ready
-        ? JSON.stringify(inGameToday(t, { saveId, gameDate, club: last?.data.club ?? issue?.club ?? '', brief: items, issue, breaking, match, ourFace, xi, faces: xiFaces, scout, time, recruit, tint: clubTint((last?.data as { custom?: { club?: unknown } } | undefined)?.custom?.club) }, lang), null, 1)
+        ? JSON.stringify(inGameToday(t, { saveId, gameDate, club: last?.data.club ?? issue?.club ?? '', brief: items, issue, breaking, match, ourFace, xi, faces: xiFaces, scout, time, recruit, squadTable, tint: clubTint((last?.data as { custom?: { club?: unknown } } | undefined)?.custom?.club) }, lang), null, 1)
         : undefined,
-    [ready, t, saveId, gameDate, last, issue, items, breaking, match, ourFace, xi, xiFaces, scout, time, recruit, lang],
+    [ready, t, saveId, gameDate, last, issue, items, breaking, match, ourFace, xi, xiFaces, scout, time, recruit, squadTable, lang],
   );
   const written = useRef<string | undefined>(undefined);
   useEffect(() => {

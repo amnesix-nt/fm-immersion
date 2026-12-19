@@ -878,6 +878,8 @@ sealed class TodayData
     [JsonPropertyName("time")] public TimeData? Temps { get; set; }
     /// <summary>« Rentre-t-il chez nous ? » (0.14.0, facultatif) : les joueurs suivis jugés pour le projet et l'identité du club.</summary>
     public RecruitData? Recruit { get; init; }
+    /// <summary>L'effectif en table (0.16.0), voir Effectif.cs.</summary>
+    public EffectifData? Effectif { get; init; }
     public TodayUi Ui { get; init; } = new();
 
     const int MaxItems = 8, MaxOthers = 3, MaxStories = 6, MaxBreaking = 5, MaxRows = 8;
@@ -896,6 +898,7 @@ sealed class TodayData
         if (d.Squad != null) Cap(d.Squad.Players, 11);
         if (d.Scout != null) Cap(d.Scout.Players, 10);
         d.Recruit?.Trim();
+        d.Effectif?.Trim();
         if (d.Temps != null && !d.Temps.Valid()) d.Temps = null;
         return d;
     }

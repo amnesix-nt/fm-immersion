@@ -7839,6 +7839,34 @@
       "list": "Your list",
       "grade": "Plan grade {{letter}}",
       "adjoint": "Your assistant"
+    },
+    "effectif": {
+      "title": "The squad",
+      "lead": "Each stat is compared with the players of the same line",
+      "player": "Player",
+      "grade": "Plan",
+      "strong": "His strengths in matches",
+      "weak": "His weaknesses in matches",
+      "back": "The squad in data",
+      "starter": "Starter",
+      "legend": "green: in the best quarter of his line · red: in the worst quarter",
+      "cols": {
+        "cond": "Fitness",
+        "sharp": "Sharpness",
+        "min": "Min",
+        "goals": "Goals",
+        "rating": "Rating",
+        "passPct": "Passes",
+        "progPass90": "Prog.",
+        "keyPass90": "Key",
+        "xgPer90": "xG",
+        "dribbles90": "Dribbles",
+        "press90": "Press.",
+        "tacklePct": "Tackles",
+        "interc90": "Interc.",
+        "headerPct": "Headers",
+        "possLost90": "Losses"
+      }
     }
   },
   "social": {
