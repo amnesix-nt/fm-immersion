@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.1.272",
+    "date": "2026-12-19",
+    "fr": [
+      "« Rentre-t-il chez nous ? » arrive dans FM27 : avec le plugin 0.14.0, l'écran Recrutement du jeu juge chaque joueur que tu suis. Tu vois s'il serait titulaire ou doublure dans ton projet de jeu, sa note de projet de A à E, ce qu'il respecte de l'identité du club voulue par ta direction, et son prix face à ton budget.",
+      "La barre du haut de FM27 est redessinée sur tous les écrans. Ouvre la Feuille du jour une fois pour envoyer les jugements au jeu ; F9 rend le jeu d'origine."
+    ],
+    "en": [
+      "\"Does he fit us?\" comes to FM27: with plugin 0.14.0, the game's Recruitment screen judges every player you follow. You see whether he would start or be a backup in your game plan, his plan grade from A to E, what he respects of the club identity your board wants, and his price against your budget.",
+      "FM27's top bar is redrawn on every screen. Open Today's sheet once to send the verdicts to the game; F9 brings back the original game."
+    ]
+  },
+  {
     "version": "0.1.271",
     "date": "2026-12-19",
     "fr": [

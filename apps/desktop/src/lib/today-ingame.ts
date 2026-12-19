@@ -11,6 +11,7 @@ import { useFmFolder } from './fm-sync';
 import { breakingText } from './breaking-page';
 import { storyText } from './gazette-text';
 import { inGameTime, type InGameTime } from './time-ingame';
+import type { RecruitLine } from './recruit-ingame';
 
 /**
  * Accueil FM Immersion dans FM27 (skin « Jour de match », plugin 0.10.0) : FM Immersion dépose dans le dossier du plugin
@@ -63,6 +64,8 @@ export interface InGameToday {
   scout: { title: string; players: InGameScout[] } | null;
   /** « Le Temps » (plugin 0.13.0) : la partie sur une ligne de jours, voir `time-ingame.ts`. Ignoré par les plugins plus anciens. */
   time?: InGameTime | null;
+  /** « Rentre-t-il chez nous ? » (plugin 0.14.0) : les joueurs suivis jugés pour le projet et l'identité du club, voir `recruit-ingame.ts`. */
+  recruit?: { title: string; lead: string; /** Couleur du club la plus vive (#RRGGBB), pour le halo derrière le joueur ; vide si elle n'est pas lue. */ tint: string; cultureTitle: string; culture: string[]; players: (RecruitLine & { face: string; overFace: string })[]; ui: { fits: string; identity: string; price: string; game: string; back: string; empty: string; duel: string; target: string; pitch: string; money: string; next: string; list: string; yes: string; no: string; adjoint: string; grade: string } } | null;
   ui: {
     close: string;
     hint: string;
@@ -83,6 +86,24 @@ export interface InGameFace {
   name: string;
   line: string;
   face: string;
+}
+
+/** La couleur la plus vive du club (`custom.club.couleur1..3`, « RGBA(0, 88, 152, 255) »), en #RRGGBB ; vide si rien n'est lu. */
+export function clubTint(club: unknown): string {
+  let best = '';
+  let bestSat = 0.15;
+  for (const k of ['couleur1', 'couleur2', 'couleur3']) {
+    const m = /(\d+)\D+(\d+)\D+(\d+)/.exec(String((club as Record<string, unknown> | null | undefined)?.[k] ?? ''));
+    if (!m) continue;
+    const [r, g, b] = [Number(m[1]), Number(m[2]), Number(m[3])].map((v) => Math.min(255, v)) as [number, number, number];
+    const max = Math.max(r, g, b);
+    const sat = max ? (max - Math.min(r, g, b)) / max : 0;
+    if (sat > bestSat && max > 60) {
+      bestSat = sat;
+      best = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    }
+  }
+  return best;
 }
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
@@ -150,7 +171,7 @@ function posterBlock(t: TFunction, m: NextMatch | null, ourFace: string): InGame
 /** Le panneau tel que le plugin l'affiche, dans la langue du joueur. */
 export function inGameToday(
   t: TFunction,
-  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null; ourFace?: string; xi?: XiLine[]; faces?: Record<string, string>; scout?: Omit<InGameScout, 'face'>[]; time?: InGameTime | null },
+  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null; ourFace?: string; xi?: XiLine[]; faces?: Record<string, string>; scout?: Omit<InGameScout, 'face'>[]; time?: InGameTime | null; recruit?: { culture: string[]; items: RecruitLine[] }; tint?: string },
   lang?: string,
 ): InGameToday {
   const { issue } = input;
@@ -203,6 +224,34 @@ export function inGameToday(
       : null,
     time: input.time ?? null,
     scout: input.scout?.length ? { title: t('ingameToday.scout.title'), players: input.scout.map((p) => ({ ...p, face: input.faces?.[p.id] ?? '' })) } : null,
+    recruit: input.recruit?.items.length
+      ? {
+          title: t('ingameToday.recruit.title'),
+          lead: t('ingameToday.recruit.lead'),
+          tint: input.tint ?? '',
+          cultureTitle: t('ingameToday.recruit.culture'),
+          culture: input.recruit.culture,
+          players: input.recruit.items.map((p) => ({ ...p, face: input.faces?.[p.id] ?? '', overFace: (p.duel && input.faces?.[p.duel.overId]) || '' })),
+          ui: {
+            fits: t('ingameToday.recruit.col.fits'),
+            identity: t('ingameToday.recruit.col.identity'),
+            price: t('ingameToday.recruit.col.price'),
+            game: t('ingameToday.recruit.game'),
+            back: t('ingameToday.recruit.back'),
+            empty: t('ingameToday.recruit.empty'),
+            duel: t('ingameToday.recruit.duel.title'),
+            target: t('ingameToday.recruit.duel.target'),
+            pitch: t('ingameToday.recruit.pitch'),
+            money: t('ingameToday.recruit.money.title'),
+            next: t('ingameToday.recruit.next'),
+            list: t('ingameToday.recruit.list'),
+            yes: t('ingameToday.recruit.stamp.yes'),
+            no: t('ingameToday.recruit.stamp.no'),
+            adjoint: t('ingameToday.recruit.adjoint'),
+            grade: t('ingameToday.recruit.grade', { letter: '{0}' }),
+          },
+        }
+      : null,
     ui: {
       close: t('ingameToday.close'),
       hint: t('ingameToday.hint'),
@@ -310,9 +359,11 @@ export function useTodayInGame() {
   const { data: targetRows } = useQuery({ queryKey: ['fm', saveId, 'targets', scoutDate], queryFn: () => fmData.targets(saveId!), enabled: !!saveId && !!scoutDate });
   const scout = useMemo(() => (targetRows && scoutDate ? scoutPlayers(t, targetRows, scoutDate) : NO_SCOUT), [t, targetRows, scoutDate]);
   // « Le Temps » : la ligne de jours, le onze prévu en tête.
+  const recruitState = useCareerStore((s) => s.recruit);
+  const recruit = saveId && recruitState.at.split('|')[0] === saveId ? recruitState : undefined;
   const starters = useMemo(() => xi.map((x) => x.id), [xi]);
   const timeline = useMemo(() => timelineOf(history, { starters }), [history, starters]);
-  const xiIds = [...new Set([...xi.map((x) => x.id), ...scout.map((p) => p.id), ...(timeline?.players.map((p) => p.id) ?? [])])].join(',');
+  const xiIds = [...new Set([...xi.map((x) => x.id), ...scout.map((p) => p.id), ...(recruit?.items.flatMap((p) => (p.duel ? [p.id, p.duel.overId] : [p.id])) ?? []), ...(timeline?.players.map((p) => p.id) ?? [])])].join(',');
   const [faces, setFaces] = useState<{ ids: string; paths: Record<string, string> }>({ ids: '', paths: {} });
   useEffect(() => {
     if (!folder || !xiIds) return;
@@ -343,9 +394,9 @@ export function useTodayInGame() {
   const json = useMemo(
     () =>
       ready
-        ? JSON.stringify(inGameToday(t, { saveId, gameDate, club: last?.data.club ?? issue?.club ?? '', brief: items, issue, breaking, match, ourFace, xi, faces: xiFaces, scout, time }, lang), null, 1)
+        ? JSON.stringify(inGameToday(t, { saveId, gameDate, club: last?.data.club ?? issue?.club ?? '', brief: items, issue, breaking, match, ourFace, xi, faces: xiFaces, scout, time, recruit, tint: clubTint((last?.data as { custom?: { club?: unknown } } | undefined)?.custom?.club) }, lang), null, 1)
         : undefined,
-    [ready, t, saveId, gameDate, last, issue, items, breaking, match, ourFace, xi, xiFaces, scout, time, lang],
+    [ready, t, saveId, gameDate, last, issue, items, breaking, match, ourFace, xi, xiFaces, scout, time, recruit, lang],
   );
   const written = useRef<string | undefined>(undefined);
   useEffect(() => {

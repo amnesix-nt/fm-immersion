@@ -7778,7 +7778,68 @@
       "ourScorer": "Our top scorer",
       "theirScorer": "Their top scorer"
     },
-    "gazetteEmpty": "No gazette for this save yet."
+    "gazetteEmpty": "No gazette for this save yet.",
+    "recruit": {
+      "title": "Does he fit us?",
+      "lead": "Every player you follow, judged against your game plan and the club's identity.",
+      "culture": "The club's identity",
+      "col": {
+        "fits": "Made for our game?",
+        "identity": "Club identity",
+        "price": "Price"
+      },
+      "game": "Game screen",
+      "back": "Does he fit us?",
+      "empty": "No followed players yet. Add players to your shortlist in the game.",
+      "overBudget": "{{v}}, over budget",
+      "verdict": {
+        "starter": "Starter",
+        "backup": "Backup",
+        "none": "Adds nothing",
+        "unknown": "To assess"
+      },
+      "line": {
+        "starter": "Starter at {{pos}}: {{fit}}/20 in the plan's role, {{gain}} on {{over}}.",
+        "starterFree": "Starter at {{pos}}: {{fit}}/20, the slot has no starter.",
+        "backup": "Backup at {{pos}}: {{fit}}/20, ahead of {{over}}.",
+        "backupFree": "Backup at {{pos}}: {{fit}}/20, the slot has none.",
+        "none": "{{fit}}/20 at {{pos}}, {{gain}} against {{over}}: he changes nothing.",
+        "noneFree": "{{fit}}/20 at {{pos}}: he changes nothing.",
+        "noPosition": "No position in your shape suits him.",
+        "unknown": "Not known well enough: scout him before judging."
+      },
+      "duel": {
+        "title": "The duel for the slot",
+        "starter": "your starter",
+        "backup": "your backup",
+        "target": "the target",
+        "summary": "{{over}} wins on {{lost}} qualities, he wins on {{won}}. The clearest gap: {{attr}} ({{a}} against {{b}}).",
+        "even": "{{won}} qualities for him, {{lost}} against: nothing really separates them."
+      },
+      "chip": {
+        "contract": "Contract {{year}}",
+        "knowledge": "Scouts: {{text}}"
+      },
+      "money": {
+        "title": "Money",
+        "budget": "of a {{v}} budget",
+        "wage": "Wage {{v}} a month"
+      },
+      "pitch": "His place in your eleven",
+      "note": {
+        "age": "he is {{n}}",
+        "nationality": "he is {{nat}}",
+        "other": "not checked yet"
+      },
+      "stamp": {
+        "yes": "YES",
+        "no": "NO"
+      },
+      "next": "Next player",
+      "list": "Your list",
+      "grade": "Plan grade {{letter}}",
+      "adjoint": "Your assistant"
+    }
   },
   "social": {
     "title": "The Feed",
