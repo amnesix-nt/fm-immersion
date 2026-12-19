@@ -73,7 +73,7 @@ public class SkinChrome : MonoBehaviour
         }
     }
 
-    static readonly string[] Zones = { "MenuBody", "ReportBody", "CardBody", "Card", "MenuBodyMatch" };
+    static readonly string[] Zones = { "MenuBody", "ReportBody", "CardBody", "Card", "MenuBodyMatch", "MenuTitle" };
 
     /// <summary>L'écran du moment : le premier élément visible de chaque zone du jeu (écran, rapport, fiche).</summary>
     static string ScreenKey(VisualElement root)
@@ -174,6 +174,8 @@ public class SkinChrome : MonoBehaviour
             if (name == "GridLayoutElementContent") Grid(c);
             else if (name == "Heading") Heading(c);
             else if (name == "ScrollView_Headers") TableHead(c);
+            else if (name == "CommentaryBar") Commentary(c);
+            else if (name == "scorebar") ScoreBar(c);
             else Controls(c, name, st, w, h);
             var rad = st.borderTopLeftRadius;
             if (rad >= 2f && rad <= 9.5f && Math.Min(w, h) > rad * 2.6f && !c.ClassListContains(Done))
@@ -261,6 +263,26 @@ public class SkinChrome : MonoBehaviour
         head.style.backgroundColor = Direct.Blue;
         head.style.borderBottomWidth = 2;
         head.style.borderBottomColor = Direct.BlueHi;
+    }
+
+    // Pendant le match (relevé OverviewPrototype) : la barre de commentaire devient un synthé de direct (noir, angles
+    // vifs, repère rouge à gauche, filet blanc dessous) et le score est souligné de rouge antenne.
+    void Commentary(VisualElement bar)
+    {
+        if (bar.ClassListContains(Done)) return;
+        bar.AddToClassList(Done);
+        bar.style.backgroundColor = new Color(0f, 0f, 0f, 0.86f);
+        Affiche.Round(bar, 0);
+        Affiche.Border(bar, Affiche.Clear, 0);
+        bar.style.borderLeftWidth = 8; bar.style.borderLeftColor = Direct.Red;
+        bar.style.borderBottomWidth = 2; bar.style.borderBottomColor = Direct.White;
+    }
+
+    void ScoreBar(VisualElement bar)
+    {
+        if (bar.ClassListContains(Done)) return;
+        bar.AddToClassList(Done);
+        bar.style.borderBottomWidth = 3; bar.style.borderBottomColor = Direct.Red;
     }
 
     static void Controls(VisualElement c, string name, IResolvedStyle st, float w, float h)
