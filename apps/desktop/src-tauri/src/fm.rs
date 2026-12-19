@@ -216,7 +216,7 @@ impl Serialize for PressFileError {
 /// Écrit (ou retire, `json` vide) la conférence du moment dans le dossier du plugin. Rien n'est réécrit si le
 /// contenu n'a pas changé (le plugin ne rouvre pas la fenêtre pour rien).
 pub fn write_press(folder: &Path, json: Option<&str>) -> Result<(), PressFileError> {
-    write_overlay(folder, PRESS_FILE, "fmi-presse/1", json)
+    write_overlay(folder, PRESS_FILE, &["fmi-presse/1"], json)
 }
 
 /// Panneau « Aujourd'hui » affiché dans FM27 (plugin 0.6.5) : briefing de l'adjoint et une de la gazette.
@@ -224,7 +224,8 @@ pub const TODAY_FILE: &str = "fmimmersion-aujourdhui.json";
 
 /// Écrit (ou retire) le panneau « Aujourd'hui » pour le plugin, mêmes garde-fous que la conférence.
 pub fn write_today(folder: &Path, json: Option<&str>) -> Result<(), PressFileError> {
-    write_overlay(folder, TODAY_FILE, "fmi-aujourdhui/1", json)
+    // Le format /2 (onglets, affiche, onze) est celui qu'écrit l'appli depuis la 0.1.266 ; /1 reste accepté.
+    write_overlay(folder, TODAY_FILE, &["fmi-aujourdhui/2", "fmi-aujourdhui/1"], json)
 }
 
 /// Semaine d'entraînement à poser dans FM27 (plugin 0.7.0) : le programme déjà écrit dans `schedules` et son lundi.
@@ -234,11 +235,11 @@ pub const TRAINING_ANSWER_FILE: &str = "fmimmersion-entrainement-reponse.json";
 
 /// Dépose (ou retire) la demande de pose de la semaine d'entraînement, mêmes garde-fous que la conférence.
 pub fn write_training(folder: &Path, json: Option<&str>) -> Result<(), PressFileError> {
-    write_overlay(folder, TRAINING_FILE, "fmi-entrainement/1", json)
+    write_overlay(folder, TRAINING_FILE, &["fmi-entrainement/1"], json)
 }
 
 /// Fichier à nom fixe lu par le plugin : JSON borné, au bon format, écrit de façon atomique, seulement s'il a changé.
-fn write_overlay(folder: &Path, file: &str, format: &str, json: Option<&str>) -> Result<(), PressFileError> {
+fn write_overlay(folder: &Path, file: &str, formats: &[&str], json: Option<&str>) -> Result<(), PressFileError> {
     if !folder.is_absolute() || !folder.is_dir() {
         return Err(PressFileError::InvalidFolder);
     }
@@ -253,7 +254,7 @@ fn write_overlay(folder: &Path, file: &str, format: &str, json: Option<&str>) ->
                 return Err(PressFileError::TooLarge);
             }
             let v: serde_json::Value = serde_json::from_str(text).map_err(|e| PressFileError::BadJson(e.to_string()))?;
-            if v.get("format").and_then(|f| f.as_str()) != Some(format) {
+            if !v.get("format").and_then(|f| f.as_str()).is_some_and(|f| formats.contains(&f)) {
                 return Err(PressFileError::BadJson("format".into()));
             }
             if std::fs::read_to_string(&path).map(|old| old == text).unwrap_or(false) {
@@ -506,6 +507,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("fmi-aujourdhui-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let json = r#"{"format":"fmi-aujourdhui/1","key":"s|2026-08-01"}"#;
+        write_today(&dir, Some(json)).unwrap();
+        // Le format /2, celui que l'appli écrit vraiment, doit passer (refusé de la 0.1.266 à la 0.1.269).
+        write_today(&dir, Some(r#"{"format":"fmi-aujourdhui/2","key":"s|2026-08-02"}"#)).unwrap();
         write_today(&dir, Some(json)).unwrap();
         assert_eq!(std::fs::read_to_string(dir.join(TODAY_FILE)).unwrap(), json);
         assert!(!dir.join(PRESS_FILE).exists());
