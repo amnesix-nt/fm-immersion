@@ -143,6 +143,7 @@ namespace UnityEngine.UIElements
         public VisualElement this[int index] => throw null;
         public void Insert(int index, VisualElement element) => throw null;
         public int IndexOf(VisualElement element) => throw null;
+        public VisualElement parent => throw null;
         public void RemoveFromHierarchy() => throw null;
         public void RegisterCallback<TEventType>(EventCallback<TEventType> callback, TrickleDown useTrickleDown) where TEventType : EventBase => throw null;
         public IStyle style => throw null;
