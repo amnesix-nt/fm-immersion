@@ -7854,6 +7854,43 @@
           "risky": "Risqué",
           "blind": "Trop peu connu"
         }
+      },
+      "worth": {
+        "title": "Est-ce un bon coup ?",
+        "rank": "Dans ton rôle",
+        "rankValue": "{{rank}}ᵉ sur {{total}} au poste",
+        "xi": "Face à ton onze",
+        "xiValue": "{{gap}} sur la moyenne ({{avg}})",
+        "price": "Son prix",
+        "priceValue": "{{v}} pour un niveau à {{fair}}",
+        "age": "Son âge",
+        "ageValue": {
+          "rising": "{{n}} ans · va progresser",
+          "growing": "{{n}} ans · progresse encore",
+          "prime": "{{n}} ans · à son meilleur âge",
+          "late": "{{n}} ans · peu de revente",
+          "old": "{{n}} ans · fin de carrière"
+        },
+        "verdict": {
+          "unknown": "À juger",
+          "noBetter": "Pas mieux que les tiens",
+          "underrated": "Sous-coté",
+          "pricey": "Cher pour son niveau",
+          "good": "Bon joueur pour toi",
+          "level": "Niveau de ton groupe"
+        }
+      },
+      "key": {
+        "level": "Niveau",
+        "worth": "Valeur",
+        "trust": "Fiabilité",
+        "identity": "Identité",
+        "project": "Projet"
+      },
+      "data": {
+        "title": "Ses stats de match",
+        "minutes": "{{n}} min cette saison",
+        "none": "Pas encore lues : elles arrivent au prochain jour de jeu."
       }
     },
     "effectif": {

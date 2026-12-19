@@ -68,12 +68,54 @@ public class Ecrans : MonoBehaviour
                 Load(dll);
             }
         }
+        // 0.19.0 : « sonde.demande » (liste JSON de { path, item, prop }, { type } ou { q }) fait écrire « sonde.reponse.json »,
+        // par la même sonde en lecture seule que l'API locale du plugin : pour trouver une donnée du jeu sans le relancer.
+        var probe = Path.Combine(dir, "sonde.demande");
+        if (File.Exists(probe))
+        {
+            var t = File.GetLastWriteTimeUtc(probe);
+            if (t != _probed && !_probing)
+            {
+                _probed = t; _probing = true;
+                System.Threading.Tasks.Task.Run(() => { try { Sonde(probe, Path.Combine(dir, "sonde.reponse.json")); } catch (Exception e) { Plugin.Log.LogWarning("Sonde : " + e.Message); } finally { _probing = false; } });
+            }
+        }
         var ask = Path.Combine(dir, "capture.demande");
         if (File.Exists(ask))
         {
             var t = File.GetLastWriteTimeUtc(ask);
             if (t != _asked) { _asked = t; _shotAt = Time.unscaledTime + 0.3f; }
         }
+    }
+
+    DateTime _probed;
+    volatile bool _probing;
+
+    static void Sonde(string askFile, string answerFile)
+    {
+        var opts = new System.Text.Json.JsonSerializerOptions { WriteIndented = true };
+        var answers = new System.Collections.Generic.List<object>();
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(askFile));
+        foreach (var e in doc.RootElement.EnumerateArray().Take(200))
+        {
+            string? S(string k) => e.TryGetProperty(k, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+            object answer;
+            try
+            {
+                if (S("type") is { } type) answer = Probe.RefProps(type);
+                else if (S("q") is { } q) answer = Probe.Properties(q);
+                else if (TacticsScreen.IsOpen() != false) answer = new { error = "Écran Tactique ouvert (ou état inconnu) : sonde refusée" };
+                else
+                {
+                    int? item = e.TryGetProperty("item", out var it) && it.ValueKind == System.Text.Json.JsonValueKind.Number ? it.GetInt32() : null;
+                    answer = Probe.Path(S("path") ?? "game.GameCurrentManagerClubTeam", item, S("prop"));
+                }
+            }
+            catch (Exception ex) { answer = new { error = ex.Message }; }
+            answers.Add(new { ask = e.Clone(), answer });
+        }
+        File.WriteAllText(answerFile, System.Text.Json.JsonSerializer.Serialize(answers, opts));
+        Plugin.Log.LogInfo($"Écrans : sonde, {answers.Count} réponse(s) (sonde.reponse.json).");
     }
 
     void Load(string dll)
