@@ -67,6 +67,28 @@ public static class Vues
                 catch (Exception e) { Plugin.Log.LogWarning($"Vues : blocs illisibles ({e.GetType().Name} {e.Message})."); }
             }
         }
+        // Essai local : « ouvre.demande » (nom d'un bouton du menu du jeu, puis la méthode de clic) ouvre cet écran,
+        // pour regarder une vue sans que le joueur ait à cliquer. Seulement dans le dossier de test.
+        if (_tick % 30 == 0)
+        {
+            try
+            {
+                var f = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "fmimmersion-ecrans", "ouvre.demande");
+                if (System.IO.File.Exists(f))
+                {
+                    var ask = System.IO.File.ReadAllText(f).Trim().Split(',');
+                    System.IO.File.Delete(f);
+                    var root = GameUi.Root();
+                    var title = root == null ? null : GameUi.Child(root, "MenuTitle");
+                    var group = title == null ? null : GameUi.Find(title, "ManagingClubButtons", 0);
+                    var holder = group == null ? null : GameUi.Child(group, ask[0]);
+                    var target = holder == null ? null : GameUi.Find(holder, "buttons-button-navigation-default", 0) ?? holder;
+                    if (target == null) Plugin.Log.LogWarning($"Vues : bouton {ask[0]} introuvable.");
+                    else { Click.Send(target, ask.Length > 1 && int.TryParse(ask[1], out var m) ? m : 0); Plugin.Log.LogInfo($"Vues : clic d'essai sur {ask[0]}."); }
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Vues : ouverture d'essai impossible ({(e.InnerException ?? e).GetType().Name} {(e.InnerException ?? e).Message})."); }
+        }
         _recrue.Frame();
         _accueil.Frame();
         _effectif.Frame();

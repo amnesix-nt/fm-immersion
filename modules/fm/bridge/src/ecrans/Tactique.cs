@@ -212,18 +212,34 @@ public sealed class Tactique
         Recrue.Border(L[L.childCount - 1], Chalk);
         L.Add(B(BX + BW / 2f - 150, py + ph - 70, 300, 70, Clear));
         Recrue.Border(L[L.childCount - 1], Chalk);
-        const float Cw = 150f, Fs = 46f;
+        const float Cw = 150f, Fs = 52f;
+        // Le onze remplit le terrain : du joueur le plus haut au gardien.
+        float yMin = 100f, yMax = 0f;
+        foreach (var s in d.Slots) { yMin = Math.Min(yMin, s.Y); yMax = Math.Max(yMax, s.Y); }
+        var span = Math.Max(1f, yMax - yMin);
         foreach (var s in d.Slots)
         {
-            var cx = BX + 70f + (BW - 140f) * Math.Clamp(s.X, 0, 100) / 100f;
-            var cy = py + 40f + (ph - 110f) * Math.Clamp(s.Y, 0, 100) / 100f;
+            var cx = BX + 80f + (BW - 160f) * Math.Clamp(s.X, 0, 100) / 100f;
+            var cy = py + 44f + (ph - 118f) * (s.Y - yMin) / span;
             var c = Tone(s.Tone);
             L.Add(B(cx - Fs / 2f - 2, cy - Fs / 2f - 2, Fs + 4, Fs + 4, c));
-            L.Add(Face(s.Face, cx - Fs / 2f, cy - Fs / 2f, Fs));
+            var face = Face(s.Face, cx - Fs / 2f, cy - Fs / 2f, Fs);
+            if (s.Face.Length == 0 || Faces.Get(s.Face) == null)
+            {
+                // Sans photo dans le pack : ses initiales.
+                var wds = s.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var ini = wds.Length > 1 ? wds[0][..1] + wds[^1][..1] : s.Name[..Math.Min(2, s.Name.Length)];
+                face.Add(Recrue.Txt(ini.ToUpperInvariant(), 0, 0, Fs * S, Fs * S, Math.Max(8, (int)Math.Round(17 * S)), Soft, true, TextAnchor.MiddleCenter));
+            }
+            L.Add(face);
             if (s.Fit.Length > 0) L.Add(T(s.Fit, cx + Fs / 2f - 6, cy - Fs / 2f - 8, 32, 20, 12.5f, Bg, true, TextAnchor.MiddleCenter, c));
             var cut = s.Name.LastIndexOf(' ');
             L.Add(T((cut > 0 ? s.Name[(cut + 1)..] : s.Name).ToUpperInvariant(), cx - Cw / 2f, cy + Fs / 2f + 3, Cw, 18, 12.5f, White, true, TextAnchor.MiddleCenter));
-            L.Add(T(s.Note.Length > 0 ? s.Note : s.Role, cx - Cw / 2f - 10, cy + Fs / 2f + 20, Cw + 20, 16, 10.5f, s.Note.Length > 0 ? c : Soft, s.Note.Length > 0, TextAnchor.MiddleCenter));
+            // Sous le nom : l'alerte du poste, sinon son rôle avec ballon (le plus court des deux).
+            var slash = s.Role.IndexOf(" / ", StringComparison.Ordinal);
+            var role = slash > 0 ? s.Role[..slash] : s.Role;
+            if (role.Length > 26) role = role[..25] + "…";
+            L.Add(T(s.Note.Length > 0 ? s.Note : role, cx - Cw / 2f - 10, cy + Fs / 2f + 20, Cw + 20, 16, 10.5f, s.Note.Length > 0 ? c : Soft, s.Note.Length > 0, TextAnchor.MiddleCenter));
         }
         var gy = py + ph + 12f;
         L.Add(C(d.Ui.Gaps, BX, gy, BW, Amber));
