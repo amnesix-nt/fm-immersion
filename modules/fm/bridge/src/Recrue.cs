@@ -1,5 +1,6 @@
 extern alias UnityCore;
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using UnityCore::UnityEngine;
@@ -320,25 +321,51 @@ public class Recrue : MonoBehaviour
             L.Add(T(duel.Lost.ToString(), DX + 270, 60, 80, 76, 60, Sky, true, TextAnchor.MiddleLeft));
             var ry = 196f;
             const float BarW = 150f;
+            var rivals = d.Players.Where(q => !ReferenceEquals(q, p) && q.Pos == p.Pos).Take(6).ToList();
+            var rivalsH = rivals.Count > 0 ? 40f + rivals.Count * 34f : 0f;
+            var RH = Math.Clamp((H - ry - 76f - rivalsH) / Math.Max(1, duel.Rows.Count), 27f, 44f);
             foreach (var r in duel.Rows)
             {
                 L.Add(B(DX, ry, DW, 1, new Color(1f, 1f, 1f, 0.05f)));
                 var aw = r.A > r.B; var bw = r.B > r.A;
-                L.Add(T(r.A.ToString(), DX, ry, 28, 27, 16, aw ? White : bw ? Mute : Soft, true, TextAnchor.MiddleCenter));
-                L.Add(B(DX + 36, ry + 10, BarW, 7, Track));
+                L.Add(T(r.A.ToString(), DX, ry, 28, RH, 16, aw ? White : bw ? Mute : Soft, true, TextAnchor.MiddleCenter));
+                L.Add(B(DX + 36, ry + RH / 2f - 4f, BarW, 7, Track));
                 var fa = BarW * Math.Clamp(r.A, 0, 20) / 20f;
-                L.Add(B(DX + 36 + BarW - fa, ry + 10, fa, 7, aw ? Amber : Mute));
-                L.Add(T(r.Label, DX + 36 + BarW, ry, DW - 2 * (36 + BarW), 27, 11.5f, new Color(0.65f, 0.69f, 0.73f, 1f), false, TextAnchor.MiddleCenter));
-                L.Add(B(DX + DW - 36 - BarW, ry + 10, BarW, 7, Track));
-                L.Add(B(DX + DW - 36 - BarW, ry + 10, BarW * Math.Clamp(r.B, 0, 20) / 20f, 7, bw ? Sky : Mute));
-                L.Add(T(r.B.ToString(), DX + DW - 28, ry, 28, 27, 16, bw ? White : aw ? Mute : Soft, true, TextAnchor.MiddleCenter));
-                ry += 27f;
+                L.Add(B(DX + 36 + BarW - fa, ry + RH / 2f - 4f, fa, 7, aw ? Amber : Mute));
+                L.Add(T(r.Label, DX + 36 + BarW, ry, DW - 2 * (36 + BarW), RH, 12.5f, new Color(0.65f, 0.69f, 0.73f, 1f), false, TextAnchor.MiddleCenter));
+                L.Add(B(DX + DW - 36 - BarW, ry + RH / 2f - 4f, BarW, 7, Track));
+                L.Add(B(DX + DW - 36 - BarW, ry + RH / 2f - 4f, BarW * Math.Clamp(r.B, 0, 20) / 20f, 7, bw ? Sky : Mute));
+                L.Add(T(r.B.ToString(), DX + DW - 28, ry, 28, RH, 16, bw ? White : aw ? Mute : Soft, true, TextAnchor.MiddleCenter));
+                ry += RH;
             }
             L.Add(B(DX, ry + 12, 3, 44, tone));
             var sum = T(duel.Summary, DX + 14, ry + 12, DW - 14, 44, 12.5f, new Color(0.9f, 0.92f, 0.94f, 1f), false, TextAnchor.MiddleLeft, new Color(0.027f, 0.043f, 0.063f, 0.75f));
             sum.style.whiteSpace = WhiteSpace.Normal;
             sum.style.paddingLeft = 10 * S; sum.style.paddingRight = 10 * S;
             L.Add(sum);
+            // Les autres joueurs suivis au même poste : on compare sans changer d'écran.
+            if (rivals.Count > 0 && ry + 70f + rivalsH <= H)
+            {
+                ry += 72f;
+                L.Add(C(d.Ui.List + " · " + p.Pos, DX, ry, DW, Amber));
+                ry += 26f;
+                foreach (var q in rivals)
+                {
+                    var at = d.Players.IndexOf(q);
+                    var row = B(DX, ry, DW, 32, new Color(1f, 1f, 1f, 0.03f));
+                    row.pickingMode = PickingMode.Position;
+                    row.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => Select(at)));
+                    L.Add(row);
+                    var qc = ToneCol(q.Tone);
+                    L.Add(B(DX, ry, 3, 32, qc));
+                    L.Add(Face(q.Face, DX + 10, ry + 2, 28, Head));
+                    L.Add(T(q.Name, DX + 46, ry, 190, 32, 12.5f, White, true));
+                    L.Add(T(q.Verdict.ToUpperInvariant(), DX + 240, ry, 110, 32, 10.5f, qc, true));
+                    if (q.Duel != null) L.Add(T(q.Duel.Won + " – " + q.Duel.Lost, DX + 350, ry, 80, 32, 13, Ink, true, TextAnchor.MiddleCenter));
+                    if (q.Grade.Length > 0) L.Add(T(q.Grade, DX + DW - 44, ry, 36, 32, 20, qc, true, TextAnchor.MiddleCenter));
+                    ry += 34f;
+                }
+            }
         }
         else
         {
@@ -391,6 +418,29 @@ public class Recrue : MonoBehaviour
                 L.Add(T(r.Text, RX + 72, ry2 + 5, RW - 72, 18, 12, new Color(0.9f, 0.92f, 0.94f, 1f)));
                 L.Add(T(r.Note, RX + 72, ry2 + 23, RW - 72, 16, 11, Soft));
                 ry2 += 44f;
+            }
+            ry2 += 14f;
+        }
+        // Pourquoi cette note : les parts du jugement de l'adjoint, en barres sur 100.
+        var parts = p.Parts.Split('·').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+        if (parts.Count > 0 && ry2 < H - 60f - parts.Count * 30f)
+        {
+            L.Add(C(d.Ui.Adjoint + (p.Grade.Length > 0 ? " · " + d.Ui.Grade.Replace("{0}", p.Grade) : ""), RX, ry2, RW, Amber));
+            ry2 += 26f;
+            foreach (var part in parts)
+            {
+                var sp = part.LastIndexOf(' ');
+                var num = sp > 0 && float.TryParse(part[(sp + 1)..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : -1f;
+                var lbl = num >= 0 ? part[..sp] : part;
+                L.Add(T(lbl, RX, ry2, 190, 24, 12, Ink));
+                if (num >= 0)
+                {
+                    var bc = num >= 80f ? Green : num >= 60f ? Amber : Red;
+                    L.Add(B(RX + 196, ry2 + 9, RW - 250, 7, Track));
+                    L.Add(B(RX + 196, ry2 + 9, (RW - 250) * Math.Clamp(num, 0f, 100f) / 100f, 7, bc));
+                    L.Add(T(num.ToString("0"), RX + RW - 46, ry2, 46, 24, 15, White, true, TextAnchor.MiddleRight));
+                }
+                ry2 += 30f;
             }
             ry2 += 14f;
         }

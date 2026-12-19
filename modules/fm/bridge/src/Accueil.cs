@@ -246,6 +246,22 @@ public class Accueil : MonoBehaviour
             }
         }
 
+        // Les dépêches, sous les joueurs à surveiller : la place vide sert.
+        var newsMid = d.Breaking.Items.Count > 0 && y < H - 120f;
+        if (newsMid)
+        {
+            y += 16f;
+            L.Add(C(d.Breaking.Title, MX, y, MW, Amber));
+            y += 26f;
+            foreach (var n in d.Breaking.Items.Take(Math.Max(1, (int)((H - y - 10f) / 50f))))
+            {
+                L.Add(B(MX, y + 2, 3, 40, Recrue.ToneCol(n.Tone)));
+                L.Add(T(n.Title, MX + 14, y, MW - 14, 22, 13, White, true));
+                L.Add(T(n.Body, MX + 14, y + 22, MW - 14, 18, 11.5f, Soft));
+                y += 50f;
+            }
+        }
+
         // La suite : les prochains matchs, puis l'argent, le classement, les échéances.
         var RX = 1850f; var RW = 2258f - 24f - RX;
         L.Add(B(RX - 30, 0, 1, H, Rule));
@@ -294,7 +310,25 @@ public class Accueil : MonoBehaviour
                 ry += 6f;
             }
         }
-        if (d.Breaking.Items.Count > 0 && (t == null || ry < H - 130f))
+        // Le recrutement en trois lignes : les joueurs suivis les mieux notés, sans ouvrir l'écran.
+        var rec = d.Recruit;
+        if (rec != null && rec.Players.Count > 0 && ry < H - 110f)
+        {
+            L.Add(C(rec.Title, RX, ry, RW, Amber));
+            ry += 26f;
+            foreach (var q in rec.Players.Take(Math.Max(1, Math.Min(5, (int)((H - ry - 10f) / 44f)))))
+            {
+                var qc = Recrue.ToneCol(q.Tone);
+                L.Add(B(RX, ry + 2, 3, 36, qc));
+                if (q.Face.Length > 0) L.Add(Face(q.Face, RX + 12, ry + 2, 36));
+                L.Add(T(q.Name, RX + 58, ry, RW - 110, 20, 13, White, true));
+                L.Add(T(q.Verdict + (q.Pos.Length > 0 ? " · " + q.Pos : ""), RX + 58, ry + 20, RW - 110, 18, 11.5f, qc));
+                if (q.Grade.Length > 0) L.Add(T(q.Grade, RX + RW - 44, ry, 40, 40, 24, qc, true, TextAnchor.MiddleCenter));
+                ry += 44f;
+            }
+            ry += 8f;
+        }
+        if (!newsMid && d.Breaking.Items.Count > 0 && ry < H - 130f)
         {
             L.Add(C(d.Breaking.Title, RX, ry, RW, Amber));
             ry += 28f;
