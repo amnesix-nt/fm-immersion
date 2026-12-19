@@ -125,12 +125,13 @@ public class Accueil : MonoBehaviour
 
         // La scène : notre homme du match dans le halo du club, le leur dans un halo rouge.
         L.Add(Recrue.Img(B(-40, -160, 940, 880, Bg), Recrue.Glow(), club));
-        L.Add(Recrue.Img(B(820, -40, 640, 620, Bg), Recrue.Glow(), new Color(0.75f, 0.2f, 0.2f, 0.6f)));
+        var themFace = po?.Them != null && po.Them.Face.Length > 0 && Faces.Get(po.Them.Face) != null;
+        if (themFace) L.Add(Recrue.Img(B(820, -40, 640, 620, Bg), Recrue.Glow(), new Color(0.75f, 0.2f, 0.2f, 0.6f)));
         var tag = T(((m?.Tag ?? d.Heading) + (d.Sub.Length > 0 ? "  ·  " + d.Sub : "")).ToUpperInvariant(), 40, 22, 1300, 18, 11, new Color(0.5f, 0.71f, 0.9f, 1f), true);
         tag.style.letterSpacing = 3f * S;
         L.Add(tag);
         if (po?.Us != null && po.Us.Face.Length > 0) L.Add(Face(po.Us.Face, 60, 40, 400));
-        if (po?.Them != null && po.Them.Face.Length > 0) L.Add(Face(po.Them.Face, 1000, 90, 300));
+        if (themFace) L.Add(Face(po!.Them!.Face, 1000, 90, 300));
         if (po != null)
         {
             var mineTop = po.Mine == "top";
@@ -139,7 +140,14 @@ public class Accueil : MonoBehaviour
             L.Add(T(po.Bottom.ToUpperInvariant(), 380, 240, 940, 96, Size(po.Bottom), mineTop ? new Color(0.82f, 0.84f, 0.87f, 0.85f) : White, true));
             L.Add(B(384, 150 + (mineTop ? 0 : 90) + 14, 6, 68, Amber));
             if (po.Us != null) { L.Add(T(po.Us.Name, 60, 446, 400, 22, 15, White, true, TextAnchor.MiddleCenter)); L.Add(T(po.Us.Line, 60, 468, 400, 18, 11.5f, Soft, false, TextAnchor.MiddleCenter)); }
-            if (po.Them != null) { L.Add(T(po.Them.Name, 1000, 396, 300, 22, 14, White, true, TextAnchor.MiddleCenter)); L.Add(T(po.Them.Line, 1000, 418, 300, 18, 11.5f, Soft, false, TextAnchor.MiddleCenter)); }
+            if (po.Them != null && themFace) { L.Add(T(po.Them.Name, 1000, 396, 300, 22, 14, White, true, TextAnchor.MiddleCenter)); L.Add(T(po.Them.Line, 1000, 418, 300, 18, 11.5f, Soft, false, TextAnchor.MiddleCenter)); }
+            else if (po.Them != null)
+            {
+                // Pas de visage en face : son nom, en clair, à côté du titre.
+                L.Add(B(1000, 196, 3, 44, new Color(0.878f, 0.322f, 0.322f, 1f)));
+                L.Add(T(po.Them.Name, 1016, 194, 330, 26, 17, White, true));
+                L.Add(T(po.Them.Line, 1016, 220, 330, 20, 12, Soft));
+            }
             var cx = 500f;
             foreach (var chip in po.Chips)
             {
@@ -171,7 +179,7 @@ public class Accueil : MonoBehaviour
         }
         // Boutons : l'écran du jeu (les messages sont là).
         var gw = 40f + d.Ui.GameView.Length * 9f;
-        var game = T(d.Ui.GameView.ToUpperInvariant(), 40, Math.Min(H - 54f, 800f), gw, 36, 12.5f, Bg, true, TextAnchor.MiddleCenter, Amber);
+        var game = T(d.Ui.GameView.ToUpperInvariant(), 40, Math.Min(H - 54f, 830f), gw, 36, 12.5f, Bg, true, TextAnchor.MiddleCenter, Amber);
         game.style.letterSpacing = 1.4f * S;
         game.pickingMode = PickingMode.Position;
         game.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { _gameView = true; _scanAt = 0f; }));
@@ -183,9 +191,9 @@ public class Accueil : MonoBehaviour
         {
             var gy = 700f;
             L.Add(B(40, gy - 8, 1300, 1, Rule));
-            L.Add(C(g.Label, 300, gy, 400, Amber));
-            L.Add(T(g.Title, 300, gy + 20, 1040, 30, 21, White, true));
-            L.Add(Wrap(g.Lede, 300, gy + 52, 1040, 52, 12.5f, Soft));
+            L.Add(C(g.Label, 40, gy, 400, Amber));
+            L.Add(T(g.Title, 40, gy + 20, 1300, 30, 21, White, true));
+            L.Add(Wrap(g.Lede, 40, gy + 52, 1300, 52, 12.5f, Soft));
         }
 
         // À trancher : le mot de l'adjoint.
@@ -238,7 +246,7 @@ public class Accueil : MonoBehaviour
                 ry += 46f;
             }
             ry += 10f;
-            foreach (var lane in t.Lanes)
+            foreach (var lane in t.Lanes.Take(3))
             {
                 if (lane.Items.Count == 0 || ry > H - 70f) continue;
                 L.Add(C(lane.Label, RX, ry, RW, Amber));
@@ -252,11 +260,11 @@ public class Accueil : MonoBehaviour
                 ry += 6f;
             }
         }
-        else if (d.Breaking.Items.Count > 0)
+        if (d.Breaking.Items.Count > 0 && (t == null || ry < H - 130f))
         {
             L.Add(C(d.Breaking.Title, RX, ry, RW, Amber));
             ry += 28f;
-            foreach (var n in d.Breaking.Items.Take(5))
+            foreach (var n in d.Breaking.Items.Take(Math.Max(1, Math.Min(5, (int)((H - ry - 40f) / 52f)))))
             {
                 L.Add(B(RX, ry + 2, 3, 40, Recrue.ToneCol(n.Tone)));
                 L.Add(T(n.Title, RX + 14, ry, RW - 14, 22, 13, White, true));
