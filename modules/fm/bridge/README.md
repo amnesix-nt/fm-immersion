@@ -19,7 +19,8 @@ le club et le prochain match via le système de bindings de l'interface du jeu, 
 | `src/FmBindingReader.cs` | Lecture groupée des bindings (chemins texte, ex. `game.GameCurrentManagerClubTeam/Club/Squad`) |
 | `src/PressWindow.cs` | Conférence de presse FM Immersion affichée par-dessus FM27 (UI Toolkit), réponses écrites pour l'appli |
 | `src/TodayWindow.cs` | Écrans FM Immersion (F7) : onglets Aujourd'hui, Gazette, Dépêches, Avant-match, préparés par l'appli |
-| `src/SkinPalette.cs` | Skin FM Immersion, couche palette (expérimental, `SkinEnJeu`) : écrans de FM27 repeints en bleu nuit et ambre, en mémoire |
+| `src/Skin.cs` | Fondations du skin « La Marge » (`SkinEnJeu`) : interrupteur F9 qui retire tout ce que le plugin pose dans les écrans du jeu, mesure du coût par image (`SkinMesure`), visages lus hors du thread du jeu avec cache borné |
+| `src/SkinSurvey.cs` | Outil d'étude (`SkinReleves`) : relevé en lecture seule de la structure des écrans de FM27 |
 | `src/Feuille.cs` | Skin « Feuille de match » : couleurs et blocs communs de nos écrans en jeu (F7, conférence) |
 | `src/Probe.cs` | Sonde de découverte (`/api/probe`, `/api/properties`, `/api/refprops`) et file du thread principal |
 | `config/chemins.json` | **Données supplémentaires sans recompiler** : chemins lus à chaque instantané (bloc `custom`) |
@@ -310,6 +311,10 @@ Dépêches (trois dernières semaines), Avant-match (lieu, classement, entraîne
 `fmimmersion-aujourdhui.json` au format `fmi-aujourdhui/2` (le format /1 reste lu). La conférence de presse (F8) prend
 le même habillage. Aucune nouvelle méthode d'interop : seulement les styles déjà utilisés, compilés avec les modèles.
 
+**0.13.0, prototype « Le Temps »** (19/12/2026, direction validée par le joueur après le rejet de « La Marge ») : `Temps.cs`. Quand FM Immersion écrit le bloc `time` dans `fmimmersion-aujourdhui.json`, la vue prend toute la place sous la barre du menu du jeu sur le Portail : une ligne de jours (10 avant aujourd'hui, 24 après), les matchs, une ligne par joueur (minutes jouées, forme et rythme du jour, note), les échéances, l'argent, le classement, la gazette, et en bas le moment choisi (un match ou un joueur). Lecture seule. Seul geste vers le jeu, sur clic : le passage vers Effectif, Recrutement ou Club et le retour, par un clic simulé sur le bouton du menu du jeu (événements UI Toolkit, trois méthodes essayées, résultat au journal). La case du Portail et la marge ne sont plus posées quand la vue est là. F9 rend le jeu d'origine.
+
+**0.12.0, fondations de « La Marge »** (19/12/2026, cahier de conception validé par le joueur) : l'habillage en mémoire est retiré (`SkinPalette.cs` et `SkinChrome.cs` supprimés : plus aucune couleur repeinte ni élément du jeu retouché, donc plus aucun balayage de l'interface). `Skin.cs` : F9 retire ou remet tout ce que le plugin pose (marge, repères, case du Portail) ; une erreur remet d'abord le jeu d'origine ; la page du Portail est construite avant de cacher le contenu du jeu ; visages chargés hors du thread du jeu, un décodage par image, 48 en cache au plus ; coût par image noté au journal avec `SkinMesure`.
+
 **0.9.0** : skin FM Immersion, couche « palette » (`SkinPalette.cs`, réglage `SkinEnJeu`, coupé par défaut, expérimental).
 FM27 décrit ses couleurs dans des feuilles de style UI Toolkit en mémoire, dont une feuille de variables commune
 (`FigmaStyleVariables`, 805 couleurs, relevée hors jeu le 19/12/2026). Le plugin remplace dans leurs tables de couleurs
@@ -319,6 +324,18 @@ thème d'origine, retirer le réglage annule tout. Membres d'interop utilisés (
 hors jeu) : `StyleSheet.colors`, `contentHash`, `MarkAsChanged()`, `VisualElement.IncrementVersion(VersionChangeType)`,
 `Object.GetInstanceID()`, `Keyboard.f9Key`. **Non encore essayé en jeu** : à vérifier, que les écrans déjà ouverts
 se repeignent bien (sinon, seuls les écrans ouverts ensuite le seront).
+
+**0.12.0, skin « Direct TV »** (`Direct.cs`, direction choisie par le joueur le 19/12/2026) : l'habillage d'une soirée de
+match à la télévision. Bandeaux penchés rouge / blanc / bleu, très gros titres, portraits sur fond bleu avec numéro et
+synthé blanc, fil blanc en bas du Portail, fond de plateau derrière tous les écrans. UI Toolkit n'incline pas un
+élément : les bords penchés sont de petites textures triangulaires faites en mémoire. Police des titres : Big Shoulders
+Display ExtraBold (SIL Open Font License 1.1, `assets/BigShouldersDisplay-OFL.txt`), embarquée dans la DLL, copiée dans
+`BepInEx\cache` et chargée par `FontAsset.CreateFontAsset` ; si le jeu la refuse, les titres gardent la police de son
+menu. Sur tous les écrans hors match (`TodayWindow.Frame`) : bandeau d'antenne sous les barres du jeu (écran ouvert, club,
+prochain match) et fil blanc des dépêches en bas, les écrans du jeu étant resserrés par une marge intérieure sur `MenuBody`
+et `ReportBody` ; en-têtes de tableaux (`ScrollView_Headers`) en bandeau bleu, sélecteur actif en rouge, boutons discrets en
+bleu (`SkinChrome`). Relevés par zone dans `fmimmersion-skin-releves-3`. Dans l'Effectif, « La compo du coach » remplace « Ton onze » (numéro de maillot dans `squad.players[].num`, appli
+0.1.271). **Non encore essayé en jeu.**
 
 **0.11.0, « Ton onze »** (`TodayWindow.cs`, `AttachSquad`) : dans l'écran Effectif du jeu, un bandeau posé en tête de la
 case `FirstTeamOverview` montre les portraits des titulaires (pack de visages) et le verdict de l'adjoint sous chacun

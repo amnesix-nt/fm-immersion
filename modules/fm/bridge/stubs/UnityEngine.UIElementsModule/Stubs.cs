@@ -36,7 +36,7 @@ namespace UnityEngine.UIElements
     }
     public struct StyleFloat { public static implicit operator StyleFloat(float v) => throw null; }
     public struct StyleColor { public static implicit operator StyleColor(Color v) => throw null; }
-    public struct StyleEnum<T> where T : struct { public static implicit operator StyleEnum<T>(T v) => throw null; }
+    public struct StyleEnum<T> where T : struct { public StyleEnum(StyleKeyword keyword) => throw null; public static implicit operator StyleEnum<T>(T v) => throw null; }
     public struct FontDefinition
     {
         public static FontDefinition FromSDFFont(FontAsset f) => throw null;
@@ -88,6 +88,7 @@ namespace UnityEngine.UIElements
         public StyleLength maxWidth { get => throw null; set => throw null; }
         public StyleLength letterSpacing { get => throw null; set => throw null; }
         public StyleFloat opacity { get => throw null; set => throw null; }
+        public StyleColor unityBackgroundImageTintColor { get => throw null; set => throw null; }
         public StyleEnum<Overflow> overflow { get => throw null; set => throw null; }
         public StyleBackground backgroundImage { get => throw null; set => throw null; }
         public StyleBackgroundSize backgroundSize { get => throw null; set => throw null; }
@@ -103,6 +104,7 @@ namespace UnityEngine.UIElements
     public class IResolvedStyle : Il2CppSystem.Object
     {
         public IResolvedStyle(IntPtr pointer) : base(pointer) { }
+        public DisplayStyle display => throw null;
         public float fontSize => throw null;
         public Color backgroundColor => throw null;
         public Color borderTopColor => throw null;
@@ -141,6 +143,7 @@ namespace UnityEngine.UIElements
         public VisualElement this[int index] => throw null;
         public void Insert(int index, VisualElement element) => throw null;
         public int IndexOf(VisualElement element) => throw null;
+        public VisualElement parent => throw null;
         public void RemoveFromHierarchy() => throw null;
         public void RegisterCallback<TEventType>(EventCallback<TEventType> callback, TrickleDown useTrickleDown) where TEventType : EventBase => throw null;
         public IStyle style => throw null;

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using UnityCore::UnityEngine;
 using UnityEngine;
@@ -26,6 +27,9 @@ public class TodayWindow : MonoBehaviour
 
     static volatile TodayData? _incoming;
 
+    /// <summary>Le contenu en cours, pour « Le Temps » (Temps.cs).</summary>
+    internal static TodayData? Current;
+
     TodayData? _data;
     string _tab = "today";
     int _page;
@@ -33,7 +37,7 @@ public class TodayWindow : MonoBehaviour
     int _errors;
     float _scanAt;
     // Notre page, posée DANS le Portail du jeu (voir Attach).
-    readonly Dictionary<string, Texture2D?> _faces = new();
+    int _facesRev;
     VisualElement? _layer;
 
     // ---------- lecture du fichier (thread à part, jamais sur le thread du jeu) ----------
@@ -66,8 +70,18 @@ public class TodayWindow : MonoBehaviour
     void Update()
     {
         if (_stopped) return;
+        var t0 = Meter.Start();
         try
         {
+            // F9 : tout ce que nous posons dans les écrans du jeu est retiré, le jeu reste d'origine.
+            if (!Skin.On) { Detach(); DetachMarge(); return; }
+            // Des visages demandés sont arrivés : on redessine une fois.
+            if (_facesRev != Faces.Revision)
+            {
+                _facesRev = Faces.Revision;
+                _mData = null;
+                if (_layer != null && !_game) Rebuild();
+            }
             var inc = _incoming;
             if (inc != null)
             {
@@ -78,12 +92,23 @@ public class TodayWindow : MonoBehaviour
                 // L'avant-match est maintenant sur l'accueil : un ancien onglet y ramène.
                 if (_tab == "match") _tab = "today";
                 _data = fresh;
+                Current = fresh;
                 if (_layer != null && !_game) Rebuild();
             }
             // Ni touche ni fenêtre : on s'installe dans le Portail du jeu, et on s'y réinstalle à chaque retour dessus.
-            if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 0.5f; Attach(); AttachSquad(); }
+            // « Le Temps » tient le Portail et remplace la marge : nous n'y posons alors plus rien.
+            if (TempsWindow.Owns(_data)) { Detach(); DetachMarge(); return; }
+            if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 0.5f; Attach(); AttachMarge(); }
         }
-        catch (Exception e) { Fail("image", e); }
+        catch (Exception e) { Restore(); Fail("image", e); }
+        finally { Meter.Stop(t0); }
+    }
+
+    /// <summary>Retire tout ce que nous avons posé et remontre ce que nous avions caché : le jeu d'origine.</summary>
+    void Restore()
+    {
+        try { Detach(); } catch { }
+        try { DetachMarge(); } catch { }
     }
 
     // ---------- installation dans l'interface du jeu ----------
@@ -120,9 +145,9 @@ public class TodayWindow : MonoBehaviour
         _layer = new VisualElement { name = "FMImmersionPortail", pickingMode = PickingMode.Position };
         _layer.style.position = Position.Absolute;
         _layer.style.left = 0; _layer.style.right = 0; _layer.style.top = 0; _layer.style.bottom = 0;
-        _layer.style.backgroundColor = Affiche.Night;
+        Direct.StudioOn(_layer);
         _layer.style.overflow = Overflow.Hidden;
-        _layer.style.borderTopWidth = 3; _layer.style.borderTopColor = Affiche.Amber;
+        _layer.style.borderTopWidth = 3; _layer.style.borderTopColor = Direct.BlueHi;
         cell.Add(_layer);
 
         // Le retour vers notre accueil quand le joueur regarde la vue du jeu : un petit bouton en haut à droite de la case.
@@ -136,17 +161,19 @@ public class TodayWindow : MonoBehaviour
         View(_game);
     }
 
+    // Les éléments du jeu que NOUS avons cachés dans la case : eux seuls sont remontrés (le jeu en garde d'autres cachés).
+    readonly List<VisualElement> _hidden = new();
+
+    void ShowGame()
+    {
+        foreach (var c in _hidden)
+            if (c != null && c.panel != null) c.style.display = new StyleEnum<DisplayStyle>(StyleKeyword.Null);
+        _hidden.Clear();
+    }
+
     void Detach()
     {
-        if (_cell != null && _cell.panel != null)
-        {
-            var n = _cell.childCount;
-            for (var i = 0; i < n; i++)
-            {
-                var c = _cell[i];
-                if (c != null && !(c.name ?? "").StartsWith("FMImmersion", StringComparison.Ordinal)) c.style.display = DisplayStyle.Flex;
-            }
-        }
+        ShowGame();
         _layer?.RemoveFromHierarchy();
         _back?.RemoveFromHierarchy();
         _layer = null; _back = null; _cell = null;
@@ -157,177 +184,367 @@ public class TodayWindow : MonoBehaviour
     {
         _game = game;
         if (_cell == null || _layer == null || _back == null) return;
-        var n = _cell.childCount;
-        for (var i = 0; i < n; i++)
+        ShowGame();
+        // Notre page est construite AVANT de cacher quoi que ce soit du jeu : si elle échoue, la vue du jeu reste.
+        if (!game && !Rebuild()) game = _game = true;
+        if (!game)
         {
-            var c = _cell[i];
-            if (c == null) continue;
-            var name = c.name ?? "";
-            if (name.StartsWith("FMImmersion", StringComparison.Ordinal)) continue;
-            c.style.display = game ? DisplayStyle.Flex : DisplayStyle.None;
+            var n = _cell.childCount;
+            for (var i = 0; i < n; i++)
+            {
+                var c = _cell[i];
+                if (c == null || (c.name ?? "").StartsWith("FMImmersion", StringComparison.Ordinal)) continue;
+                // Déjà caché par le jeu : on n'y touche pas, et on ne le remontrera pas.
+                if (c.resolvedStyle.display == DisplayStyle.None) continue;
+                c.style.display = DisplayStyle.None;
+                _hidden.Add(c);
+            }
         }
         _layer.style.display = game ? DisplayStyle.None : DisplayStyle.Flex;
         _back.style.display = game ? DisplayStyle.Flex : DisplayStyle.None;
-        if (!game) Rebuild();
     }
 
-    // ---------- « Ton onze » dans l'écran Effectif du jeu ----------
+    // ---------- « La Marge » ----------
 
-    // L'Effectif de FM27 est la même grille que le Portail ; la case « FirstTeamOverview » porte le tableau des joueurs.
-    // On y pose en tête un bandeau à nous : les portraits des titulaires en grand (pack de visages) et, sous chacun, le
-    // verdict de l'adjoint en quelques mots (bloc `squad` écrit par l'appli, 0.11.0). Le tableau du jeu est seulement
-    // descendu de la hauteur du bandeau : rien n'est retiré ni envoyé au jeu.
-    const float BandH = 204f;
-    VisualElement? _sqCell, _sqBand, _sqGame;
-    string _sqKey = "";
+    // Le skin validé le 19/12/2026 (proposition commune avec Codex) : l'écran du jeu reste entier et dense, et l'adjoint
+    // annote à côté, dans une marge à droite. Sur l'Effectif, la marge prend la place de la colonne de droite du jeu
+    // (tactique, entraînement, dynamique), et chaque note porte un numéro de couleur reporté devant la ligne du joueur
+    // dans le tableau du jeu. Rien n'est retiré du jeu : la marge est posée par-dessus, F9 la retire.
+    const float MargeW = 342f;
+    static readonly Color MargeBg = new(0.047f, 0.071f, 0.086f, 1f);   // #0C1216
+    static readonly Color MargeBlue = new(0.357f, 0.616f, 1f, 1f);     // #5B9DFF
+    static readonly Color MargeText = new(0.79f, 0.82f, 0.85f, 1f);    // #C9D1D8
 
-    void AttachSquad()
+    sealed class Note
     {
-        var sq = _data?.Squad;
-        if (sq == null || sq.Players.Count == 0) { DetachSquad(); return; }
-        var key = _data!.Key + "|" + string.Join("|", sq.Players.ConvertAll(x => x.Name + ":" + x.Line + ":" + x.Face));
-        if (_sqBand != null && _sqBand.panel != null && _sqCell != null && _sqCell.panel != null && key == _sqKey) return;
-        var root = GameUi.Root();
-        var body = root == null ? null : GameUi.Child(root, "MenuBody");
-        var screen = body != null && body.childCount > 0 ? body[0] : null;
-        if (screen == null || screen.name != "SquadScreen") return;
-        var grid = GameUi.Find(screen, "GridLayoutElementContent", 0);
-        var cell = grid == null ? null : GameUi.Child(grid, "FirstTeamOverview");
-        if (cell == null) return;
-        VisualElement? game = null;
-        for (var i = 0; i < cell.childCount && game == null; i++)
+        public int Num;
+        public Color Col;
+        public string Head = "", Body = "", Face = "", Match = "";
+    }
+
+    VisualElement? _marge, _marks, _mView;
+    TodayData? _mData;
+    List<Note> _notes = new();
+    string _marksSig = "";
+
+    static Color ToneCol(string tone) => tone switch { "bad" => Direct.Red, "good" => Affiche.Green, "warn" => Affiche.Amber, _ => MargeBlue };
+
+    static (string, string) Split(string text)
+    {
+        var i = text.IndexOf(" : ", StringComparison.Ordinal);
+        return i > 0 && i < 48 ? (text[..i], text[(i + 3)..]) : ("", text);
+    }
+
+    /// <summary>Notes de l'Effectif : les décisions de l'adjoint, puis les joueurs du onze qui demandent un regard.</summary>
+    static List<Note> SquadNotes(TodayData d)
+    {
+        var l = new List<Note>();
+        foreach (var it in d.Brief.Items)
         {
-            var c = cell[i];
-            if (c != null && !(c.name ?? "").StartsWith("FMImmersion", StringComparison.Ordinal)) game = c;
+            if (l.Count >= 3) break;
+            var (h, b) = Split(it.Text);
+            l.Add(new Note { Col = ToneCol(it.Tone), Head = h, Body = b, Match = it.Text });
         }
-        if (game == null) return;
-
-        DetachSquad();
-        _sqCell = cell; _sqGame = game; _sqKey = key;
-        // Le contenu du jeu occupe la case moins le bandeau, quelle que soit sa mise en page d'origine.
-        game.style.position = Position.Absolute;
-        game.style.left = 0; game.style.right = 0; game.style.bottom = 0;
-        game.style.top = BandH;
-        game.style.width = new StyleLength(StyleKeyword.Auto);
-        game.style.height = new StyleLength(StyleKeyword.Auto);
-
-        var band = Affiche.Row();
-        band.name = "FMImmersionOnze";
-        band.pickingMode = PickingMode.Ignore;
-        band.style.position = Position.Absolute;
-        band.style.left = 0; band.style.right = 0; band.style.top = 0;
-        band.style.height = BandH - 10f;
-        band.style.alignItems = Align.Stretch;
-        band.style.backgroundColor = Affiche.Night;
-        band.style.borderTopWidth = 3; band.style.borderTopColor = Affiche.Amber;
-        band.style.overflow = Overflow.Hidden;
-
-        var head = new VisualElement();
-        head.style.width = 150; head.style.flexShrink = 0;
-        head.style.justifyContent = Justify.Center;
-        head.style.paddingLeft = 16; head.style.paddingRight = 10;
-        head.style.backgroundColor = Affiche.Bar;
-        var words = sq.Title.ToUpperInvariant().Split(' ');
-        for (var i = 0; i < words.Length; i++) head.Add(Affiche.Big(words[i], 34, i == words.Length - 1 ? Affiche.Amber : Affiche.Text_));
-        band.Add(head);
-
-        foreach (var pl in sq.Players) band.Add(SquadCard(pl));
-        cell.Add(band);
-        _sqBand = band;
-        Plugin.Log.LogInfo($"FM Immersion : « {sq.Title} » posé dans l'Effectif du jeu ({sq.Players.Count} joueurs).");
+        if (d.Squad != null)
+            foreach (var (tone, max) in new[] { ("bad", 3), ("warn", 3), ("good", 3) })
+            {
+                var n = 0;
+                foreach (var p in d.Squad.Players)
+                {
+                    if (l.Count >= 8 || n >= max) break;
+                    if (p.Tone != tone || p.Line.Length == 0) continue;
+                    n++;
+                    l.Add(new Note { Col = ToneCol(tone), Head = p.Name, Body = (p.Pos.Length > 0 ? p.Pos + " · " : "") + p.Line, Face = p.Face, Match = p.Name });
+                }
+            }
+        for (var i = 0; i < l.Count; i++) l[i].Num = i + 1;
+        return l;
     }
 
-    VisualElement SquadCard(TodaySquadPlayer pl)
+    /// <summary>Le cadre d'une marge : filet ambre à gauche, titre, sous-titre ; rend le corps à remplir.</summary>
+    VisualElement MargeBox(TodayData d, string sub, out VisualElement body)
     {
-        var tone = Affiche.Tone(pl.Tone);
-        var c = new VisualElement();
-        c.style.flexGrow = 1; c.style.flexShrink = 1; c.style.flexBasis = 0;
-        c.style.marginLeft = 3;
-        c.style.backgroundColor = Affiche.PanelHi;
-        c.style.overflow = Overflow.Hidden;
+        var m = new VisualElement { name = "FMImmersionMarge", pickingMode = PickingMode.Position };
+        m.style.backgroundColor = MargeBg;
+        m.style.borderLeftWidth = 3; m.style.borderLeftColor = Affiche.Amber;
+        m.style.paddingLeft = 12; m.style.paddingRight = 12; m.style.paddingTop = 9; m.style.paddingBottom = 8;
+        m.style.overflow = Overflow.Hidden;
+        var t = Direct.T(d.Ui.Margin, 14, Affiche.Amber);
+        t.style.letterSpacing = 1.5f;
+        m.Add(t);
+        if (sub.Length > 0) m.Add(Affiche.Text(sub, 11, Affiche.Soft));
+        body = new VisualElement();
+        body.style.flexGrow = 1; body.style.flexShrink = 1; body.style.flexBasis = 0;
+        body.style.marginTop = 6;
+        body.style.overflow = Overflow.Hidden;
+        m.Add(body);
+        return m;
+    }
 
-        var photo = new VisualElement();
-        photo.style.flexGrow = 1; photo.style.flexShrink = 1; photo.style.flexBasis = 0;
-        photo.style.justifyContent = Justify.Center;
-        var tex = Face(pl.Face);
+    static VisualElement Bubble(Note n, float size)
+    {
+        var b = new Label(n.Num > 0 ? n.Num.ToString() : "");
+        b.pickingMode = PickingMode.Ignore;
+        b.style.width = size; b.style.height = size; b.style.flexShrink = 0;
+        Affiche.Round(b, size / 2f);
+        b.style.backgroundColor = n.Col;
+        b.style.color = Direct.Ink;
+        b.style.fontSize = (int)Math.Round(size * 0.62f);
+        b.style.unityFontStyleAndWeight = FontStyle.Bold;
+        b.style.unityTextAlign = TextAnchor.MiddleCenter;
+        b.style.marginLeft = 0; b.style.marginRight = 0; b.style.marginTop = 0; b.style.marginBottom = 0;
+        b.style.paddingLeft = 0; b.style.paddingRight = 0; b.style.paddingTop = 0; b.style.paddingBottom = 0;
+        return b;
+    }
+
+    VisualElement NoteRow(Note n)
+    {
+        var row = Affiche.Row();
+        row.style.alignItems = Align.FlexStart;
+        row.style.paddingTop = 6; row.style.paddingBottom = 6;
+        row.style.borderTopWidth = 1; row.style.borderTopColor = Direct.Edge;
+        var b = Bubble(n, n.Num > 0 ? 18f : 9f);
+        b.style.marginRight = 8; b.style.marginTop = n.Num > 0 ? 1 : 5;
+        row.Add(b);
+        var tex = Faces.Get(n.Face);
         if (tex != null)
         {
-            photo.style.backgroundImage = new StyleBackground(tex);
-            photo.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
-            photo.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top);
+            var f = new VisualElement();
+            f.style.width = 30; f.style.height = 37; f.style.flexShrink = 0; f.style.marginRight = 8;
+            f.style.backgroundImage = new StyleBackground(tex);
+            f.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
+            f.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top);
+            row.Add(f);
         }
-        else
+        var tx = new VisualElement();
+        tx.style.flexGrow = 1; tx.style.flexShrink = 1; tx.style.flexBasis = 0;
+        if (n.Head.Length > 0)
         {
-            var init = Affiche.Text(pl.Name.Length > 0 ? pl.Name[..1].ToUpperInvariant() : "?", 64, Affiche.Soft, true);
-            init.style.unityTextAlign = TextAnchor.MiddleCenter;
-            init.style.opacity = 0.35f;
-            photo.Add(init);
+            var h = Direct.T(n.Head, 14, Direct.White);
+            h.style.whiteSpace = WhiteSpace.Normal;
+            tx.Add(h);
         }
-        // Le poste, en étiquette ambre dans le coin de la photo.
-        var pos = Affiche.Text(pl.Pos.ToUpperInvariant(), 12, Affiche.Night, true);
-        pos.style.position = Position.Absolute;
-        pos.style.left = 0; pos.style.top = 0;
-        pos.style.backgroundColor = Affiche.Amber;
-        Affiche.Pad(pos, 6, 2);
-        photo.Add(pos);
-        c.Add(photo);
-
-        var foot = new VisualElement();
-        foot.style.flexShrink = 0;
-        foot.style.backgroundColor = Affiche.Bar;
-        foot.style.borderTopWidth = 3; foot.style.borderTopColor = tone;
-        foot.style.overflow = Overflow.Hidden;
-        Affiche.Pad(foot, 8, 5);
-        var name = Affiche.Text(pl.Name, 14, Affiche.Text_, true);
-        name.style.whiteSpace = WhiteSpace.NoWrap;
-        foot.Add(name);
-        var line = Affiche.Text(pl.Line, 12, pl.Tone == "info" ? Affiche.Soft : tone);
-        line.style.whiteSpace = WhiteSpace.NoWrap;
-        foot.Add(line);
-        c.Add(foot);
-        return c;
+        if (n.Body.Length > 0) tx.Add(Affiche.Text(n.Body, 12, MargeText));
+        row.Add(tx);
+        return row;
     }
 
-    void DetachSquad()
+    static Label Section(string t)
     {
-        if (_sqGame != null && _sqGame.panel != null)
+        var s = Direct.T(t, 12, Affiche.Amber);
+        s.style.letterSpacing = 1.2f;
+        s.style.marginTop = 4; s.style.paddingTop = 7;
+        s.style.borderTopWidth = 2; s.style.borderTopColor = Affiche.Amber;
+        return s;
+    }
+
+    /// <summary>Le bas d'une marge : le match du jour et la une de la gazette, une ligne chacun.</summary>
+    static void MargeFoot(VisualElement m, TodayData d)
+    {
+        var foot = new VisualElement();
+        foot.style.flexShrink = 0;
+        foot.style.borderTopWidth = 1; foot.style.borderTopColor = Direct.Edge;
+        foot.style.paddingTop = 6;
+        if (d.Match != null)
         {
-            var none = new StyleLength(StyleKeyword.Null);
-            _sqGame.style.position = Position.Relative;
-            _sqGame.style.left = none; _sqGame.style.right = none; _sqGame.style.top = none; _sqGame.style.bottom = none;
-            _sqGame.style.width = none; _sqGame.style.height = none;
+            var line = d.Match.Headline + (d.Match.When.Length > 0 ? " · " + d.Match.When : "");
+            if (d.Poster != null) foreach (var c in d.Poster.Chips) line += " · " + c;
+            foot.Add(Affiche.Text(line, 11, MargeText));
         }
-        _sqBand?.RemoveFromHierarchy();
-        _sqBand = null; _sqCell = null; _sqGame = null; _sqKey = "";
+        if (d.Gazette != null) foot.Add(Affiche.Text(d.Gazette.Label + " · " + d.Gazette.Title, 11, Affiche.Soft));
+        m.Add(foot);
+    }
+
+    void AttachMarge()
+    {
+        var d = _data;
+        var root = GameUi.Root();
+        var body = root == null ? null : GameUi.Child(root, "MenuBody");
+        var report = root == null ? null : GameUi.Child(root, "ReportBody");
+        var screen = body != null && body.childCount > 0 ? body[0] : null;
+        var on = d != null && Plugin.SkinInGame && screen != null && screen.name == "SquadScreen"
+            && !(report != null && report.childCount > 0);
+        if (!on) { DetachMarge(); return; }
+        var grid = GameUi.Find(screen!, "GridLayoutElementContent", 0);
+        var tac = grid == null ? null : GameUi.Child(grid, "Tactics");
+        var first = grid == null ? null : GameUi.Child(grid, "FirstTeamOverview");
+        if (grid == null || first == null) { DetachMarge(); return; }
+
+        if (_marge == null || _marge.panel == null || !ReferenceEquals(_mData, d))
+        {
+            DetachMarge();
+            _mData = d;
+            _notes = SquadNotes(d!);
+            var title = GameUi.Child(root!, "MenuTitle");
+            var buttons = title == null ? null : GameUi.Find(title, "ManagingClubButtons", 0);
+            var sample = buttons == null ? null : GameUi.Find(buttons, "text", 0);
+            if (sample != null) Affiche.FontSource = sample;
+
+            var m = MargeBox(d!, d!.Sub, out var mb);
+            m.style.position = Position.Absolute;
+            m.style.right = 0; m.style.bottom = 0;
+            foreach (var n in _notes) mb.Add(NoteRow(n));
+            var sq = d.Squad;
+            if (sq != null && sq.Players.Count > 0)
+            {
+                mb.Add(Section(sq.Title));
+                foreach (var p in sq.Players)
+                {
+                    var r = Affiche.Row();
+                    r.style.height = 19;
+                    r.style.borderBottomWidth = 1; r.style.borderBottomColor = Direct.Edge;
+                    var pos = Direct.T(p.Pos, 11, Affiche.Amber);
+                    pos.style.width = 46; pos.style.flexShrink = 0;
+                    r.Add(pos);
+                    var nm = Affiche.Text(Direct.Short(p.Name), 12, Direct.White);
+                    nm.style.whiteSpace = WhiteSpace.NoWrap;
+                    nm.style.flexGrow = 1; nm.style.flexShrink = 1; nm.style.flexBasis = 0;
+                    nm.style.overflow = Overflow.Hidden;
+                    r.Add(nm);
+                    var ln = Affiche.Text(p.Line, 11, p.Tone == "info" ? Affiche.Soft : Affiche.Tone(p.Tone));
+                    ln.style.whiteSpace = WhiteSpace.NoWrap;
+                    ln.style.flexShrink = 0;
+                    r.Add(ln);
+                    mb.Add(r);
+                }
+            }
+            MargeFoot(m, d);
+            var at = report != null ? root!.IndexOf(report) + 1 : root!.childCount;
+            root.Insert(Math.Min(at, root.childCount), m);
+            _marge = m;
+
+            _marks = new VisualElement { name = "FMImmersionReperes", pickingMode = PickingMode.Ignore };
+            _marks.style.position = Position.Absolute;
+            _marks.style.left = 0; _marks.style.right = 0; _marks.style.top = 0; _marks.style.bottom = 0;
+            root.Insert(Math.Min(at + 1, root.childCount), _marks);
+            _marksSig = "";
+            Plugin.Log.LogInfo($"FM Immersion : marge de l'adjoint posée sur l'Effectif ({_notes.Count} notes).");
+        }
+        // La marge suit la colonne de droite du jeu (sa place change avec la taille de la fenêtre).
+        var bw = body!.worldBound;
+        _marge.style.top = bw.y;
+        _marge.style.left = tac != null && tac.worldBound.width > 50 ? tac.worldBound.x - 10f : bw.x + bw.width - MargeW;
+        Marks(first);
+    }
+
+    /// <summary>Reporte le numéro de chaque note devant la ligne de son joueur, dans le tableau du jeu (lignes visibles).</summary>
+    void Marks(VisualElement first)
+    {
+        if (_marks == null) return;
+        if (_mView == null || _mView.panel == null)
+        {
+            var table = GameUi.Find(first, "playertable", 0);
+            _mView = table == null ? null : GameUi.Find(table, "View", 0);
+        }
+        var found = new List<(Note N, float X, float Y, float W, float H)>();
+        var sig = "";
+        var view = _mView;
+        var clip = view?.parent;
+        if (view != null && clip != null && _notes.Count > 0)
+        {
+            var cb = clip.worldBound;
+            var rows = Math.Min(view.childCount, 80);
+            for (var i = 0; i < rows; i++)
+            {
+                var row = view[i];
+                if (row == null) continue;
+                var rb = row.worldBound;
+                if (rb.height < 8 || rb.y < cb.y - 2 || rb.y + rb.height > cb.y + cb.height + 2) continue;
+                var drag = GameUi.Find(row, "DragObject", 36);
+                if (drag == null || drag.childCount < 4 || drag[3] == null) continue;
+                var budget = 30;
+                var name = FirstText(drag[3], ref budget);
+                if (name.Length < 4) continue;
+                foreach (var n in _notes)
+                {
+                    if (n.Match.Length < 4) continue;
+                    if (n.Match.IndexOf(name, StringComparison.OrdinalIgnoreCase) < 0 && name.IndexOf(n.Match, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    found.Add((n, cb.x, rb.y, cb.width, rb.height));
+                    sig += n.Num + ":" + (int)rb.y + ";";
+                    break;
+                }
+            }
+        }
+        if (sig == _marksSig) return;
+        _marksSig = sig;
+        _marks.Clear();
+        foreach (var (n, rx, ry, rw, rh) in found)
+        {
+            var bar = new VisualElement { pickingMode = PickingMode.Ignore };
+            bar.style.position = Position.Absolute;
+            bar.style.left = rx - 5; bar.style.top = ry; bar.style.width = 4; bar.style.height = rh;
+            bar.style.backgroundColor = n.Col;
+            _marks.Add(bar);
+            var line = new VisualElement { pickingMode = PickingMode.Ignore };
+            line.style.position = Position.Absolute;
+            line.style.left = rx; line.style.top = ry; line.style.width = rw; line.style.height = rh;
+            var c = new Color(n.Col.r, n.Col.g, n.Col.b, 0.45f);
+            line.style.borderTopWidth = 1; line.style.borderBottomWidth = 1;
+            line.style.borderTopColor = c; line.style.borderBottomColor = c;
+            _marks.Add(line);
+            var b = Bubble(n, 16f);
+            b.style.position = Position.Absolute;
+            b.style.left = rx - 23; b.style.top = ry + (rh - 16f) / 2f;
+            _marks.Add(b);
+        }
+    }
+
+    /// <summary>Premier texte non vide sous cet élément (parcours borné par `budget`).</summary>
+    static string FirstText(VisualElement e, ref int budget)
+    {
+        if (budget-- <= 0) return "";
+        var te = e.TryCast<TextElement>();
+        if (te != null && !string.IsNullOrWhiteSpace(te.text)) return te.text.Trim();
+        var n = e.childCount;
+        for (var i = 0; i < n; i++)
+        {
+            var c = e[i];
+            if (c == null) continue;
+            var s = FirstText(c, ref budget);
+            if (s.Length > 0) return s;
+        }
+        return "";
+    }
+
+    void DetachMarge()
+    {
+        if (_marge == null && _marks == null) return;
+        _marge?.RemoveFromHierarchy();
+        _marks?.RemoveFromHierarchy();
+        _marge = null; _marks = null; _mView = null; _mData = null; _marksSig = "";
     }
 
     // ---------- construction ----------
 
-    void Rebuild()
+    bool Rebuild()
     {
         try
         {
-            if (_layer == null) return;
+            if (_layer == null) return false;
             _layer.Clear();
             var d = _data;
             // Notre barre, sous celles du jeu : les écrans de FM Immersion, le club et la date du relevé.
             var bar = Affiche.Row();
-            bar.style.backgroundColor = Affiche.Bar;
+            bar.style.backgroundColor = Direct.Glass;
+            bar.style.borderBottomWidth = 1; bar.style.borderBottomColor = Direct.Edge;
             bar.style.flexShrink = 0;
-            Affiche.Pad(bar, 18, 6);
+            bar.style.height = 30;
+            Affiche.Pad(bar, 18, 0);
             if (d != null)
                 foreach (var (id, label) in new[] { ("today", d.Ui.Tabs.Home), ("gazette", d.Ui.Tabs.Gazette), ("breaking", d.Ui.Tabs.Breaking) })
-                    bar.Add(Affiche.Nav(label, _tab == id, () => Go(id), e => Fail("clic", e)));
+                    bar.Add(_tab == id
+                        ? Direct.SkewButton(label, 22, Direct.White, Direct.Ink, () => Go(id), e => Fail("clic", e))
+                        : Direct.TextButton(label, 15, new Color(1f, 1f, 1f, 0.7f), () => Go(id), e => Fail("clic", e)));
             var gap = new VisualElement();
             gap.style.flexGrow = 1;
             bar.Add(gap);
             if (d != null && d.Sub.Length > 0)
             {
-                var sub = Affiche.Text(d.Sub, 13, Affiche.Soft);
+                var sub = Direct.T(d.Sub, 14, new Color(1f, 1f, 1f, 0.8f));
                 sub.style.marginRight = 18;
                 bar.Add(sub);
             }
-            bar.Add(Affiche.Ghost(d?.Ui.GameView.Length > 0 ? d.Ui.GameView : "Vue du jeu", () => View(true), e => Fail("clic", e)));
+            bar.Add(Direct.TextButton(d?.Ui.GameView.Length > 0 ? d.Ui.GameView : "Vue du jeu", 14, new Color(1f, 1f, 1f, 0.7f), () => View(true), e => Fail("clic", e)));
             _layer.Add(bar);
 
             if (d == null)
@@ -335,7 +552,7 @@ public class TodayWindow : MonoBehaviour
                 var wait = Affiche.Text("Ouvre FM Immersion sur ton PC : il prépare ici ton jour de match, la gazette et les dépêches.", 18, Affiche.Text_);
                 wait.style.marginLeft = 48; wait.style.marginTop = 48;
                 _layer.Add(wait);
-                return;
+                return true;
             }
 
             switch (_tab)
@@ -344,8 +561,22 @@ public class TodayWindow : MonoBehaviour
                 case "breaking": BreakingTab(Column(), d); break;
                 default: Home(d); break;
             }
+            return true;
         }
-        catch (Exception e) { Fail("construction", e); }
+        catch (Exception e)
+        {
+            // Page incomplète : on la retire de la vue et on remontre le contenu du jeu.
+            Fail("construction", e);
+            try
+            {
+                ShowGame();
+                _game = true;
+                if (_layer != null) _layer.style.display = DisplayStyle.None;
+                if (_back != null) _back.style.display = DisplayStyle.Flex;
+            }
+            catch { }
+            return false;
+        }
     }
 
     void Go(string tab)
@@ -373,253 +604,186 @@ public class TodayWindow : MonoBehaviour
         var m = d.Match;
         var p = d.Poster;
 
-        // L'affiche : le match en très grand à gauche, le duel des deux hommes du match à droite.
+        // Le centre, dense, et la marge de l'adjoint à droite de notre case.
+        var split = Affiche.Row();
+        split.style.alignItems = Align.Stretch;
+        split.style.flexGrow = 1; split.style.flexShrink = 1; split.style.flexBasis = 0;
+        _layer!.Add(split);
+        var main = new VisualElement();
+        main.style.flexGrow = 1; main.style.flexShrink = 1; main.style.flexBasis = 0;
+        main.style.overflow = Overflow.Hidden;
+        split.Add(main);
+        var marge = MargeBox(d, "", out var mb);
+        marge.style.width = MargeW - 40f; marge.style.flexShrink = 0;
+        var pn = new List<Note>();
+        foreach (var it in d.Brief.Items)
+        {
+            if (pn.Count >= 8) break;
+            var (nh, nbody) = Split(it.Text);
+            pn.Add(new Note { Col = ToneCol(it.Tone), Head = nh, Body = nbody });
+        }
+        if (pn.Count == 0) mb.Add(Affiche.Text(d.Brief.Empty, 12, MargeText));
+        foreach (var n in pn) mb.Add(NoteRow(n));
+        if (d.Scout != null && d.Scout.Players.Count > 0)
+        {
+            mb.Add(Section(d.Scout.Title));
+            var ns = 0;
+            foreach (var pl in d.Scout.Players)
+            {
+                if (ns++ >= 6) break;
+                mb.Add(NoteRow(new Note { Col = ToneCol(pl.Tone), Head = pl.Name, Face = pl.Face,
+                    Body = (pl.Pos.Length > 0 ? pl.Pos + " · " : "") + (pl.Sub.Length > 0 ? pl.Sub + " · " : "") + pl.Line }));
+            }
+        }
+        MargeFoot(marge, d);
+        split.Add(marge);
+
+        // L'en-tête : le match sur deux lignes serrées.
         var hero = Affiche.Row();
         hero.style.alignItems = Align.Stretch;
-        // Sans match ni duel, l'affiche se réduit à son texte et les cartes prennent la place.
-        if (m != null || p?.Us != null || p?.Them != null) { hero.style.flexGrow = 1.25f; hero.style.flexShrink = 1; hero.style.flexBasis = 0; }
-        else hero.style.flexShrink = 0;
-        hero.style.paddingLeft = 26; hero.style.paddingRight = 18; hero.style.paddingTop = 16; hero.style.paddingBottom = 14;
-        _layer!.Add(hero);
+        hero.style.flexShrink = 0;
+        hero.style.paddingLeft = 12; hero.style.paddingRight = 10; hero.style.paddingTop = 6; hero.style.paddingBottom = 6;
+        main.Add(hero);
 
         var left = new VisualElement();
-        left.style.flexGrow = 1.3f; left.style.flexShrink = 1; left.style.flexBasis = 0;
+        left.style.flexShrink = 0;
+        left.style.paddingRight = 16;
         left.style.justifyContent = Justify.Center;
-        left.style.paddingRight = 28;
+        left.style.overflow = Overflow.Hidden;
         hero.Add(left);
-
         if (m != null)
         {
-            left.Add(Affiche.Cap(m.When.Length > 0 ? $"{m.Tag} · {m.When}" : m.Tag, Affiche.Amber));
             // Notre club en ambre, l'adversaire en blanc, dans l'ordre domicile puis extérieur.
             var sep = m.Headline.IndexOf(" – ", StringComparison.Ordinal);
             var top = p?.Top.Length > 0 ? p.Top : sep > 0 ? m.Headline[..sep] : m.Headline;
             var bottom = p?.Bottom.Length > 0 ? p.Bottom : sep > 0 ? m.Headline[(sep + 3)..] : "";
             var mineTop = p != null && p.Mine == "top";
-            var size = Math.Max(top.Length, bottom.Length) > 16 ? 40 : 54;
-            var t1 = Affiche.Big(top, size, mineTop ? Affiche.Amber : Affiche.Text_);
-            t1.style.marginTop = 10;
-            left.Add(t1);
-            if (bottom.Length > 0) left.Add(Affiche.Big(bottom, size, mineTop ? Affiche.Text_ : Affiche.Amber));
-
-            var chips = Affiche.Row();
-            chips.style.marginTop = 10; chips.style.marginBottom = 10;
-            var first = true;
-            if (p != null && p.Chips.Count > 0)
-                foreach (var c in p.Chips) { chips.Add(Affiche.Chip(c, first)); first = false; }
-            else
-                foreach (var r in m.Rows) { if (chips.childCount >= 3) break; chips.Add(Affiche.Chip(r.Value, first)); first = false; }
-            left.Add(chips);
+            var size = 28f;
+            left.Add(Direct.T(top, size, mineTop ? Affiche.Amber : Direct.White));
+            if (bottom.Length > 0)
+            {
+                var t2 = Direct.T(bottom, size, mineTop ? Direct.White : Affiche.Amber);
+                t2.style.marginTop = -size * 0.2f;
+                left.Add(t2);
+            }
+            var when = m.When;
+            if (p != null) foreach (var c in p.Chips) when += (when.Length > 0 ? "  ·  " : "") + c;
+            if (when.Length > 0) left.Add(Spaced(Affiche.Text(when, 12, Affiche.Soft), 2));
         }
         else
         {
-            left.Add(Affiche.Cap(d.Heading, Affiche.Amber));
-            var t = Affiche.Big(d.Ui.MatchEmpty, 40, Affiche.Text_);
-            t.style.marginTop = 10; t.style.marginBottom = 16;
+            var t = Direct.T(d.Ui.MatchEmpty, 26, Direct.White);
+            t.style.whiteSpace = WhiteSpace.Normal;
             left.Add(t);
         }
 
-        // Le mot de l'adjoint, sous le titre : trois lignes au plus, la suite dans le jeu.
-        var adj = new VisualElement();
-        adj.style.backgroundColor = Affiche.Panel;
-        adj.style.borderLeftWidth = 4; adj.style.borderLeftColor = Affiche.Amber;
-        Affiche.Pad(adj, 18, 12);
-        adj.Add(Affiche.Cap(d.Brief.Title, Affiche.Amber));
-        if (d.Brief.Items.Count == 0)
-        {
-            var none = Affiche.Text(d.Brief.Empty, 16, Affiche.Soft);
-            none.style.marginTop = 6;
-            adj.Add(none);
-        }
-        var shown = 0;
-        foreach (var it in d.Brief.Items)
-        {
-            if (shown++ >= 3) break;
-            var row = Affiche.Row();
-            row.style.alignItems = Align.FlexStart;
-            row.style.marginTop = 6;
-            row.Add(Affiche.Dot(it.Tone));
-            var t = Affiche.Text(it.Text, 16, Affiche.Text_);
-            t.style.flexShrink = 1;
-            row.Add(t);
-            adj.Add(row);
-        }
-        left.Add(adj);
-
-        if (p != null && (p.Us != null || p.Them != null))
-        {
-            var duel = Affiche.Row();
-            duel.style.alignItems = Align.Stretch;
-            duel.style.flexGrow = 1; duel.style.flexShrink = 1; duel.style.flexBasis = 0;
-            hero.Add(duel);
-            if (p.Us != null) duel.Add(FaceCard(p.Us, Affiche.Amber, Affiche.PanelHi, false));
-            if (p.Them != null) duel.Add(FaceCard(p.Them, Affiche.Red, Affiche.RedDeep, p.Us != null));
-        }
-
-        // Trois cartes : la gazette, les dépêches, l'avant-match.
+        // Quatre colonnes serrées : la compo, la gazette, les dépêches, l'avant-match.
         var cards = Affiche.Row();
         cards.style.alignItems = Align.Stretch;
         cards.style.flexGrow = 1; cards.style.flexShrink = 1; cards.style.flexBasis = 0;
-        cards.style.paddingLeft = 18; cards.style.paddingRight = 18; cards.style.paddingBottom = 12;
-        _layer.Add(cards);
+        cards.style.paddingLeft = 10; cards.style.paddingRight = 10; cards.style.paddingBottom = 8;
+        main.Add(cards);
+
+        var sq = d.Squad;
+        if (sq != null && sq.Players.Count > 0)
+        {
+            var scard = Direct.GlassCard(sq.Title, out var sc);
+            scard.style.marginRight = 8;
+            Affiche.Pad(sc, 8, 6);
+            foreach (var pl in sq.Players)
+            {
+                var chip = Direct.Chip(Faces.Get(pl.Face), pl.Name, pl.Pos, pl.Line,
+                    pl.Tone == "info" ? Affiche.Soft : Affiche.Tone(pl.Tone), pl.Num, 40f);
+                chip.style.flexGrow = 0; chip.style.flexShrink = 0; chip.style.flexBasis = new StyleLength(StyleKeyword.Auto);
+                chip.style.marginBottom = 3;
+                sc.Add(chip);
+            }
+            cards.Add(scard);
+        }
 
         var g = d.Gazette;
-        var gc = Affiche.Card(Affiche.Amber);
-        gc.style.marginRight = 16;
-        gc.Add(Affiche.Cap(g?.Label ?? d.Ui.Tabs.Gazette, Affiche.Amber));
-        if (g == null) gc.Add(Spaced(Affiche.Text(d.Ui.GazetteEmpty, 15, Affiche.Soft), 8));
+        var gcard = Direct.GlassCard(g?.Label ?? d.Ui.Tabs.Gazette, out var gc);
+        gcard.style.marginRight = 8;
+        Affiche.Pad(gc, 10, 6);
+        if (g == null) gc.Add(Affiche.Text(d.Ui.GazetteEmpty, 13, Affiche.Soft));
         else
         {
-            gc.Add(Spaced(Affiche.Big(g.Title, g.Title.Length > 60 ? 22 : 28, Affiche.Text_), 10));
-            if (g.Lede.Length > 0) gc.Add(Spaced(Affiche.Text(g.Lede, 14, Affiche.Soft), 8));
-            gc.Add(Spaced(Affiche.Primary(d.Ui.Tabs.Gazette + " ›", () => Go("gazette"), e => Fail("clic", e)), 12));
+            var gt = Direct.T(g.Title, 22, Direct.White);
+            gt.style.whiteSpace = WhiteSpace.Normal;
+            gc.Add(gt);
+            if (g.Lede.Length > 0) gc.Add(Spaced(Affiche.Text(g.Lede, 12, Affiche.Soft), 2));
+            // Les autres articles du numéro, titre et premières lignes : on lit la gazette sans changer d'onglet.
+            var ns = 0;
+            foreach (var s in g.Stories)
+            {
+                if (s.Title == g.Title || ns++ >= 5) continue;
+                var st = Affiche.Text(s.Title, 13, Direct.White, true);
+                st.style.marginTop = 7; st.style.paddingTop = 5;
+                st.style.borderTopWidth = 1; st.style.borderTopColor = Direct.Edge;
+                gc.Add(st);
+                if (s.Body.Length > 0) gc.Add(Affiche.Text(s.Body.Length > 170 ? s.Body[..170].TrimEnd() + "…" : s.Body, 12, Affiche.Soft));
+            }
+            if (ns == 0) foreach (var o in g.Others) gc.Add(Spaced(Affiche.Text("· " + o, 12, Affiche.Soft), 3));
+            gc.Add(Spaced(Direct.SkewButton(d.Ui.Tabs.Gazette + " »", 22, Affiche.Amber, Direct.Ink, () => Go("gazette"), e => Fail("clic", e)), 6));
         }
-        cards.Add(gc);
+        cards.Add(gcard);
 
-        var bc = Affiche.Card(Affiche.Amber);
-        bc.style.marginRight = 16;
-        bc.Add(Affiche.Cap(d.Breaking.Title, Affiche.Amber));
-        if (d.Breaking.Items.Count == 0) bc.Add(Spaced(Affiche.Text(d.Breaking.Empty, 15, Affiche.Soft), 8));
+        var bcard = Direct.GlassCard(d.Breaking.Title, out var bc);
+        bcard.style.marginRight = 8;
+        Affiche.Pad(bc, 10, 6);
+        if (d.Breaking.Items.Count == 0) bc.Add(Affiche.Text(d.Breaking.Empty, 13, Affiche.Soft));
         var nb = 0;
         foreach (var n in d.Breaking.Items)
         {
-            if (nb++ >= 3) break;
+            if (nb++ >= 5) break;
             var top = Affiche.Row();
-            top.style.marginTop = 10;
-            var tag = Affiche.Cap(n.Tag, Affiche.Tone(n.Tone == "info" ? "warn" : n.Tone));
-            tag.style.marginRight = 10;
+            if (nb > 1) { top.style.marginTop = 6; top.style.paddingTop = 5; top.style.borderTopWidth = 1; top.style.borderTopColor = Direct.Edge; }
+            var tag = Direct.T(n.Tag, 12, n.Tone == "bad" ? Affiche.Red : n.Tone == "good" ? Affiche.Green : Affiche.Amber);
+            tag.style.marginRight = 8;
             top.Add(tag);
-            top.Add(Affiche.Text(n.Date, 12, Affiche.Soft));
+            top.Add(Affiche.Text(n.Date, 11, Affiche.Soft));
             bc.Add(top);
-            bc.Add(Affiche.Text(n.Title, 16, Affiche.Text_, true));
+            bc.Add(Affiche.Text(n.Title, 13, Direct.White, true));
+            if (n.Body.Length > 0) bc.Add(Affiche.Text(n.Body.Length > 150 ? n.Body[..150].TrimEnd() + "…" : n.Body, 12, Affiche.Soft));
         }
-        if (d.Breaking.Items.Count > 0) bc.Add(Spaced(Affiche.Ghost(d.Breaking.Title + " ›", () => Go("breaking"), e => Fail("clic", e)), 12));
-        cards.Add(bc);
+        cards.Add(bcard);
 
-        var mc = Affiche.Card(Affiche.Amber);
-        mc.Add(Affiche.Cap(d.Ui.Tabs.Match, Affiche.Amber));
-        if (m == null) mc.Add(Spaced(Affiche.Text(d.Ui.MatchEmpty, 15, Affiche.Soft), 8));
+        var mcard = Direct.GlassCard(d.Ui.Tabs.Match, out var mc);
+        Affiche.Pad(mc, 10, 6);
+        if (m == null) mc.Add(Affiche.Text(d.Ui.MatchEmpty, 13, Affiche.Soft));
         else
         {
             foreach (var r in m.Rows)
             {
                 var row = Affiche.Row();
                 row.style.alignItems = Align.FlexStart;
-                row.style.marginTop = 7; row.style.paddingBottom = 6;
-                row.style.borderBottomWidth = 1; row.style.borderBottomColor = Affiche.Line;
-                var l = Affiche.Text(r.Label, 13, Affiche.Soft);
-                l.style.width = new Length(38, LengthUnit.Percent);
+                row.style.marginBottom = 3; row.style.paddingBottom = 3;
+                row.style.borderBottomWidth = 1; row.style.borderBottomColor = Direct.Edge;
+                var l = Affiche.Text(r.Label, 12, Affiche.Soft);
+                l.style.width = new Length(36, LengthUnit.Percent);
                 l.style.flexShrink = 0;
                 row.Add(l);
-                var v = Affiche.Text(r.Value, 14, Affiche.Text_, true);
+                var v = Affiche.Text(r.Value, 12, Direct.White, true);
                 v.style.flexShrink = 1;
                 row.Add(v);
                 mc.Add(row);
             }
             if (m.Threat.Length > 0)
             {
-                var q = Affiche.Text("« " + m.Threat + " »", 14, Affiche.Text_);
+                var q = Affiche.Text("« " + m.Threat + " »", 12, Direct.White);
                 q.style.unityFontStyleAndWeight = FontStyle.Italic;
-                q.style.marginTop = 10; q.style.paddingLeft = 10;
-                q.style.borderLeftWidth = 3; q.style.borderLeftColor = Affiche.Amber;
+                q.style.marginTop = 4; q.style.paddingLeft = 8;
+                q.style.borderLeftWidth = 3; q.style.borderLeftColor = Direct.Red;
                 mc.Add(q);
             }
         }
-        cards.Add(mc);
-
-        // Le fil, en bas : les titres des dépêches sur une ligne.
-        var tick = Affiche.Row();
-        tick.style.backgroundColor = Affiche.Bar;
-        tick.style.flexShrink = 0;
-        tick.style.height = 36;
-        tick.style.overflow = Overflow.Hidden;
-        var lf = Affiche.Text(d.Ui.Wire.ToUpperInvariant(), 14, Affiche.Night, true);
-        lf.style.backgroundColor = Affiche.Amber;
-        lf.style.height = new Length(100, LengthUnit.Percent);
-        lf.style.unityTextAlign = TextAnchor.MiddleCenter;
-        lf.style.flexShrink = 0;
-        Affiche.Pad(lf, 16, 0);
-        tick.Add(lf);
-        foreach (var n in d.Breaking.Items)
-        {
-            var tg = Affiche.Text(n.Tag.ToUpperInvariant(), 13, Affiche.Amber, true);
-            tg.style.marginLeft = 22; tg.style.marginRight = 6; tg.style.flexShrink = 0;
-            tg.style.whiteSpace = WhiteSpace.NoWrap;
-            tick.Add(tg);
-            var tt = Affiche.Text(n.Title, 13, Affiche.Text_);
-            tt.style.flexShrink = 0;
-            tt.style.whiteSpace = WhiteSpace.NoWrap;
-            tick.Add(tt);
-        }
-        _layer.Add(tick);
+        cards.Add(mcard);
     }
 
     static T Spaced<T>(T e, float top) where T : VisualElement
     {
         e.style.marginTop = top;
         return e;
-    }
-
-    /// <summary>Un homme du match : son visage en grand (ou son initiale), puis son nom et sa ligne.</summary>
-    VisualElement FaceCard(TodayFace f, Color accent, Color bg, bool spaced)
-    {
-        var c = new VisualElement();
-        c.style.flexGrow = 1; c.style.flexShrink = 1; c.style.flexBasis = 0;
-        c.style.backgroundColor = bg;
-        c.style.overflow = Overflow.Hidden;
-        c.style.borderTopWidth = 4; c.style.borderTopColor = accent;
-        if (spaced) c.style.marginLeft = 16;
-
-        var photo = new VisualElement();
-        photo.style.flexGrow = 1; photo.style.flexShrink = 1; photo.style.flexBasis = 0;
-        photo.style.justifyContent = Justify.Center;
-        var tex = Face(f.Face);
-        if (tex != null)
-        {
-            photo.style.backgroundImage = new StyleBackground(tex);
-            photo.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
-            photo.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top);
-        }
-        else
-        {
-            // Pas de photo (adversaire, ou pas de pack de visages) : l'initiale en très grand, en filigrane.
-            var init = Affiche.Text(f.Name.Length > 0 ? f.Name[..1].ToUpperInvariant() : "?", 110, accent, true);
-            init.style.unityTextAlign = TextAnchor.MiddleCenter;
-            init.style.opacity = 0.35f;
-            photo.Add(init);
-        }
-        c.Add(photo);
-
-        var foot = new VisualElement();
-        foot.style.backgroundColor = Affiche.Bar;
-        foot.style.flexShrink = 0;
-        Affiche.Pad(foot, 16, 10);
-        foot.Add(Affiche.Cap(f.Label, accent));
-        foot.Add(Spaced(Affiche.Big(f.Name, f.Name.Length > 18 ? 22 : 28, Affiche.Text_), 6));
-        if (f.Line.Length > 0) foot.Add(Affiche.Text(f.Line, 13, Affiche.Soft));
-        c.Add(foot);
-        return c;
-    }
-
-    /// <summary>Image d'un visage, lue une fois par fichier (PNG ou JPG du PC du joueur, 4 Mo au plus).</summary>
-    Texture2D? Face(string path)
-    {
-        if (path.Length == 0) return null;
-        if (_faces.TryGetValue(path, out var known)) return known;
-        Texture2D? tex = null;
-        try
-        {
-            var ext = Path.GetExtension(path).ToLowerInvariant();
-            if (Path.IsPathRooted(path) && (ext == ".png" || ext == ".jpg") && File.Exists(path) && new FileInfo(path).Length <= 4 * 1024 * 1024)
-            {
-                tex = new Texture2D(2, 2);
-                if (ImageConversion.LoadImage(tex, File.ReadAllBytes(path))) tex.hideFlags = HideFlags.HideAndDontSave;
-                else tex = null;
-            }
-        }
-        catch (Exception e) { tex = null; Fail("visage", e); }
-        _faces[path] = tex;
-        return tex;
     }
 
     // ---------- gazette et dépêches ----------
@@ -685,7 +849,12 @@ public class TodayWindow : MonoBehaviour
         _errors++;
         Plugin.Log.LogWarning($"Aujourd'hui : erreur ({where}) {_errors}/20 : {e.GetType().Name} {e.Message}");
         if (_errors == 1) Plugin.Log.LogWarning(e.ToString());
-        if (_errors >= 20) { _stopped = true; Plugin.Log.LogError("Aujourd'hui : trop d'erreurs, panneau arrêté."); }
+        if (_errors >= 20)
+        {
+            _stopped = true;
+            Restore();
+            Plugin.Log.LogError("Aujourd'hui : trop d'erreurs, panneau arrêté et écrans du jeu remis d'origine.");
+        }
     }
 }
 
@@ -704,6 +873,9 @@ sealed class TodayData
     public TodayMatch? Match { get; init; }
     public TodayPoster? Poster { get; init; }
     public TodaySquad? Squad { get; init; }
+    public TodayScout? Scout { get; init; }
+    /// <summary>« Le Temps » (0.13.0, facultatif) : la partie sur une ligne de jours.</summary>
+    [JsonPropertyName("time")] public TimeData? Temps { get; set; }
     public TodayUi Ui { get; init; } = new();
 
     const int MaxItems = 8, MaxOthers = 3, MaxStories = 6, MaxBreaking = 5, MaxRows = 8;
@@ -720,6 +892,8 @@ sealed class TodayData
         if (d.Match != null) Cap(d.Match.Rows, MaxRows);
         if (d.Poster != null) Cap(d.Poster.Chips, 4);
         if (d.Squad != null) Cap(d.Squad.Players, 11);
+        if (d.Scout != null) Cap(d.Scout.Players, 10);
+        if (d.Temps != null && !d.Temps.Valid()) d.Temps = null;
         return d;
     }
 
@@ -810,6 +984,25 @@ sealed class TodaySquadPlayer
     public string Tone { get; init; } = "info";
     /// <summary>Chemin d'une image du PC du joueur (pack de visages), ou vide.</summary>
     public string Face { get; init; } = "";
+    /// <summary>Numéro de maillot (0.12.0, 0 : inconnu).</summary>
+    public int Num { get; init; }
+}
+
+// Le repérage pour l'écran Recrutement du jeu (0.12.0, facultatif) : les joueurs suivis dans FM Immersion.
+sealed class TodayScout
+{
+    public string Title { get; init; } = "Le marché du coach";
+    public List<TodayScoutPlayer> Players { get; init; } = new();
+}
+
+sealed class TodayScoutPlayer
+{
+    public string Name { get; init; } = "";
+    public string Pos { get; init; } = "";
+    public string Sub { get; init; } = "";
+    public string Line { get; init; } = "";
+    public string Tone { get; init; } = "info";
+    public string Face { get; init; } = "";
 }
 
 sealed class TodayFace
@@ -848,4 +1041,6 @@ sealed class TodayUi
     public string MatchEmpty { get; init; } = "Pas de match prévu pour l'instant.";
     public string Wire { get; init; } = "Le fil";
     public string GameView { get; init; } = "Vue du jeu";
+    public string Margin { get; init; } = "La marge de ton adjoint";
+    public string Scout { get; init; } = "Le marché du coach";
 }

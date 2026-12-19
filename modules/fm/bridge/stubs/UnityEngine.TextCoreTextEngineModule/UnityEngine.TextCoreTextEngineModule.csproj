@@ -4,5 +4,6 @@
     <PackageReference Include="Il2CppInterop.Runtime" Version="1.5.3" />
     <ProjectReference Include="..\Il2Cppmscorlib\Il2Cppmscorlib.csproj" />
     <ProjectReference Include="..\UnityEngine.CoreModule\UnityEngine.CoreModule.csproj" />
+    <ProjectReference Include="..\UnityEngine.TextCoreFontEngineModule\UnityEngine.TextCoreFontEngineModule.csproj" />
   </ItemGroup>
 </Project>

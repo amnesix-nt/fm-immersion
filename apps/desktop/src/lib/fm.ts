@@ -1,6 +1,6 @@
 import { saves } from '@fm-immersion/db';
 import { addBaseTarget, refreshBaseTarget, carryRoleStars, fmSnapshotSchema, fmStatusSchema, type DbPlayer, type CoachLife, type FmStatus, type GazetteWriting, type LeavingMark, type LeavingMarks, mergeTargets, type FmSnapshot, type TargetRecord } from '@fm-immersion/module-fm';
-import { fmGazetteWriting, fmPressConferences, fmSnapshots, fmTargets, type FmPressConferenceRow } from '@fm-immersion/module-fm/schema';
+import { fmCoachMemory, fmGazetteWriting, fmPressConferences, fmSnapshots, fmTargets, type FmCoachMemoryRow, type FmPressConferenceRow } from '@fm-immersion/module-fm/schema';
 import { and, asc, desc, eq, lte, ne } from 'drizzle-orm';
 import { challengesRepo } from './challenges';
 import type { Db } from './db';
@@ -287,6 +287,30 @@ export function fmRepo(db: Db) {
         .insert(fmPressConferences)
         .values({ ...row, answeredAt })
         .onConflictDoUpdate({ target: [fmPressConferences.saveId, fmPressConferences.key], set: { questions: row.questions, answers: row.answers, answeredAt } });
+    },
+
+    /** Mémoire du « pourquoi » : les décisions du coach sur les conseils de l'adjoint, de la plus récente à la plus ancienne. */
+    async coachMemory(saveId: string): Promise<FmCoachMemoryRow[]> {
+      return db.select().from(fmCoachMemory).where(eq(fmCoachMemory.saveId, saveId)).orderBy(desc(fmCoachMemory.gameDate));
+    },
+
+    /** Retient une décision (la même clé remplace : le coach a changé d'avis le même jour). */
+    async rememberDecision(row: Omit<FmCoachMemoryRow, 'decidedAt' | 'reviewedAt' | 'outcome'>) {
+      const decidedAt = new Date().toISOString();
+      await db
+        .insert(fmCoachMemory)
+        .values({ ...row, reviewedAt: null, outcome: null, decidedAt })
+        .onConflictDoUpdate({ target: [fmCoachMemory.saveId, fmCoachMemory.key], set: { choice: row.choice, context: row.context, reviewedAt: null, outcome: null, decidedAt } });
+    },
+
+    /** Le coach annule sa décision : elle sort de la mémoire. */
+    async forgetDecision(saveId: string, key: string) {
+      await db.delete(fmCoachMemory).where(and(eq(fmCoachMemory.saveId, saveId), eq(fmCoachMemory.key, key)));
+    },
+
+    /** L'adjoint est revenu sur une décision : date du jeu et issue, posées une seule fois. */
+    async markDecisionReviewed(saveId: string, key: string, reviewedAt: string, outcome: NonNullable<FmCoachMemoryRow['outcome']>) {
+      await db.update(fmCoachMemory).set({ reviewedAt, outcome }).where(and(eq(fmCoachMemory.saveId, saveId), eq(fmCoachMemory.key, key)));
     },
 
     /** Écarte une cible (ou la remet) dans FM Immersion, sans rien changer dans le jeu. */

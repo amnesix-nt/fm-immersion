@@ -1,5 +1,6 @@
 import { saves } from '@fm-immersion/db';
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import type { MemoryChoice, MemoryKind, MemoryOutcome, StarterMemoryContext } from './coach-memory';
 import type { ChallengeCertificate, ChallengeParams, Rewind } from './challenges';
 import type { GazetteWriting } from './gazette';
 import type { PressAnswer, PressAsked, PressKind } from './press';
@@ -164,3 +165,30 @@ export const fmPressConferences = sqliteTable(
 );
 
 export type FmPressConferenceRow = typeof fmPressConferences.$inferSelect;
+
+/**
+ * Mémoire du « pourquoi » : une ligne par décision du coach sur un conseil de l'adjoint (`key`, voir
+ * `starterMemoryKey`), avec la date du jeu et les chiffres du moment (`context`). `reviewedAt` et `outcome` sont posés
+ * quand l'adjoint y revient (il maintient son avis ou reconnaît son erreur, voir `coach-memory.ts`).
+ */
+export const fmCoachMemory = sqliteTable(
+  'fm_coach_memory',
+  {
+    saveId: text('save_id')
+      .notNull()
+      .references(() => saves.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    kind: text('kind').$type<MemoryKind>().notNull(),
+    choice: text('choice').$type<MemoryChoice>().notNull(),
+    gameDate: text('game_date').notNull(),
+    context: text('context', { mode: 'json' }).$type<StarterMemoryContext>().notNull(),
+    reviewedAt: text('reviewed_at'),
+    outcome: text('outcome').$type<MemoryOutcome>(),
+    decidedAt: text('decided_at')
+      .notNull()
+      .$defaultFn(() => new Date().toISOString()),
+  },
+  (t) => [primaryKey({ columns: [t.saveId, t.key] })],
+);
+
+export type FmCoachMemoryRow = typeof fmCoachMemory.$inferSelect;

@@ -7508,6 +7508,12 @@
       "pressPending": "Conférence en attente : {{opponent}}",
       "pressNone": "Pas de conférence en attente",
       "pressGo": "Répondre"
+    },
+    "memory": {
+      "maintain": "Le {{date}}, tu as gardé {{starter}} plutôt que {{better}}. Depuis : {{count}} matchs, {{rating}} de moyenne cette saison. Je maintiens mon avis.",
+      "coachRight": "Le {{date}}, je te conseillais {{better}} à la place de {{starter}}. Tu l'as gardé : {{count}} matchs depuis, {{rating}} de moyenne cette saison. Tu avais raison.",
+      "paidOff": "Le {{date}}, tu as lancé {{better}} à la place de {{starter}}. Depuis : {{count}} matchs, {{rating}} de moyenne cette saison. Bon choix.",
+      "adjointWrong": "Le {{date}}, je t'ai conseillé {{better}} à la place de {{starter}}. Depuis : {{count}} matchs, {{rating}} de moyenne cette saison. Ça ne confirme pas mon avis."
     }
   },
   "topbar": {
@@ -7643,6 +7649,74 @@
     }
   },
   "ingameToday": {
+    "time": {
+      "zooms": {
+        "match": "Match",
+        "day": "Jour",
+        "weeks": "Semaines",
+        "season": "Saison",
+        "career": "Carrière"
+      },
+      "zoomSoon": "Seul le zoom Semaines existe dans ce prototype.",
+      "matchDay": "jour de match",
+      "past": "‹ Passé",
+      "future": "À venir ›",
+      "lanes": {
+        "matches": "Matchs",
+        "deadlines": "Échéances",
+        "money": "Argent",
+        "standing": "Classement",
+        "gazette": "Gazette"
+      },
+      "note": {
+        "injured": "blessé",
+        "back": "{{injury}} · retour dans {{count}} jour",
+        "back_other": "{{injury}} · retour dans {{count}} jours",
+        "form": "forme {{n}} : à ménager",
+        "sharp": "rythme {{n}} : à relancer par du temps de jeu",
+        "contract": "fin de contrat le {{date}}",
+        "scorer": "{{goals}} buts en {{apps}} matchs · {{rating}} de moyenne"
+      },
+      "contracts": "{{count}} contrat finit le {{date}} : {{names}}",
+      "contracts_other": "{{count}} contrats finissent le {{date}} : {{names}}",
+      "returns": "{{name}} de retour",
+      "money": {
+        "transfers": "transferts {{v}}",
+        "wages": "salaires : reste {{v}}",
+        "projection": "projection fin de saison {{v}}"
+      },
+      "standing": "{{rank}} au classement",
+      "goal": "objectif : {{goal}}",
+      "issue": "N° {{n}}",
+      "dock": {
+        "moment": "Le moment sélectionné",
+        "xi": "Le onze prévu",
+        "decide": "L'avis de l'adjoint",
+        "around": "Autour de ce moment",
+        "noMatch": "Aucun match dans les jours montrés.",
+        "noXi": "Ouvre la Feuille du jour dans FM Immersion pour voir ton onze ici.",
+        "cols": {
+          "pos": "Poste",
+          "player": "Joueur",
+          "form": "Forme",
+          "sharp": "Rythme",
+          "apps": "MJ",
+          "goals": "Buts",
+          "rating": "Note"
+        }
+      },
+      "go": {
+        "title": "Dans FM27",
+        "squad": "Effectif",
+        "tactics": "Tactiques",
+        "recruitment": "Recrutement",
+        "club": "Club",
+        "back": "‹ Revenir au Temps",
+        "original": "F9 : jeu d'origine",
+        "failed": "Le passage vers cet écran de FM27 n'a pas marché : utilise le menu du jeu."
+      },
+      "readOnly": "Prototype en lecture seule : rien n'est envoyé au jeu."
+    },
     "heading": "FM Immersion",
     "empty": "Rien d'urgent aujourd'hui, coach.",
     "close": "Fermer",
@@ -7661,7 +7735,7 @@
     "wire": "Le fil",
     "gameView": "Vue du jeu",
     "squad": {
-      "title": "Ton onze",
+      "title": "La compo du coach",
       "injured": "Blessé",
       "suspended": "Suspendu",
       "swap": "L'adjoint préfère {{better}}",
@@ -7669,6 +7743,22 @@
       "form": "En forme · {{rating}}",
       "rating": "Note {{rating}}",
       "ready": "Prêt"
+    },
+    "scout": {
+      "title": "Le marché du coach",
+      "age": "{{n}} ans",
+      "noClub": "Sans club",
+      "followed": "Suivi",
+      "signal": {
+        "priceDrop": "Prix en baisse",
+        "preContract": "Précontrat possible",
+        "contractEnding": "Fin de contrat dans l'année",
+        "listed": "Mis sur la liste des transferts",
+        "free": "Libre",
+        "ahead": "Progresse vite",
+        "stalled": "Ne progresse plus",
+        "moved": "A changé de club"
+      }
     },
     "poster": {
       "us": "Notre homme en forme",

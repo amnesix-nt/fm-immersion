@@ -66,6 +66,8 @@ export interface XiLine {
   name: string;
   line: string;
   tone: 'bad' | 'warn' | 'info' | 'good';
+  /** Numéro de maillot (0 ou absent : inconnu). */
+  num?: number;
 }
 
 /** Un message du briefing, prêt à afficher : l'écran où agir, le ton, la phrase et le libellé du bouton. */

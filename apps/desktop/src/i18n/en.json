@@ -7508,6 +7508,12 @@
       "pressPending": "Press conference waiting: {{opponent}}",
       "pressNone": "No press conference waiting",
       "pressGo": "Answer"
+    },
+    "memory": {
+      "maintain": "On {{date}} you kept {{starter}} over {{better}}. Since then: {{count}} games, {{rating}} average this season. I stand by my advice.",
+      "coachRight": "On {{date}} I advised {{better}} instead of {{starter}}. You kept him: {{count}} games since, {{rating}} average this season. You were right.",
+      "paidOff": "On {{date}} you brought in {{better}} for {{starter}}. Since then: {{count}} games, {{rating}} average this season. Good call.",
+      "adjointWrong": "On {{date}} I advised {{better}} instead of {{starter}}. Since then: {{count}} games, {{rating}} average this season. That does not back my advice."
     }
   },
   "topbar": {
@@ -7643,6 +7649,74 @@
     }
   },
   "ingameToday": {
+    "time": {
+      "zooms": {
+        "match": "Match",
+        "day": "Day",
+        "weeks": "Weeks",
+        "season": "Season",
+        "career": "Career"
+      },
+      "zoomSoon": "Only the Weeks zoom exists in this prototype.",
+      "matchDay": "match day",
+      "past": "‹ Past",
+      "future": "Ahead ›",
+      "lanes": {
+        "matches": "Matches",
+        "deadlines": "Deadlines",
+        "money": "Money",
+        "standing": "Table",
+        "gazette": "Gazette"
+      },
+      "note": {
+        "injured": "injured",
+        "back": "{{injury}} · back in {{count}} day",
+        "back_other": "{{injury}} · back in {{count}} days",
+        "form": "condition {{n}}: rest him",
+        "sharp": "sharpness {{n}}: needs minutes",
+        "contract": "contract ends {{date}}",
+        "scorer": "{{goals}} goals in {{apps}} games · {{rating}} average"
+      },
+      "contracts": "{{count}} contract ends on {{date}}: {{names}}",
+      "contracts_other": "{{count}} contracts end on {{date}}: {{names}}",
+      "returns": "{{name}} back",
+      "money": {
+        "transfers": "transfers {{v}}",
+        "wages": "wages: {{v}} left",
+        "projection": "end-of-season projection {{v}}"
+      },
+      "standing": "{{rank}} in the table",
+      "goal": "target: {{goal}}",
+      "issue": "No. {{n}}",
+      "dock": {
+        "moment": "The selected moment",
+        "xi": "The planned eleven",
+        "decide": "The assistant's view",
+        "around": "Around this moment",
+        "noMatch": "No match in the days shown.",
+        "noXi": "Open the Daily sheet in FM Immersion to see your eleven here.",
+        "cols": {
+          "pos": "Pos",
+          "player": "Player",
+          "form": "Cond.",
+          "sharp": "Sharp.",
+          "apps": "Apps",
+          "goals": "Goals",
+          "rating": "Rating"
+        }
+      },
+      "go": {
+        "title": "In FM27",
+        "squad": "Squad",
+        "tactics": "Tactics",
+        "recruitment": "Recruitment",
+        "club": "Club",
+        "back": "‹ Back to Time",
+        "original": "F9: original game",
+        "failed": "Could not open that FM27 screen: use the game's menu."
+      },
+      "readOnly": "Read-only prototype: nothing is sent to the game."
+    },
     "heading": "FM Immersion",
     "empty": "Nothing urgent today, boss.",
     "close": "Close",
@@ -7661,7 +7735,7 @@
     "wire": "The wire",
     "gameView": "Game view",
     "squad": {
-      "title": "Your eleven",
+      "title": "The gaffer's eleven",
       "injured": "Injured",
       "suspended": "Suspended",
       "swap": "Assistant prefers {{better}}",
@@ -7669,6 +7743,22 @@
       "form": "In form · {{rating}}",
       "rating": "Rating {{rating}}",
       "ready": "Ready"
+    },
+    "scout": {
+      "title": "The gaffer's market",
+      "age": "{{n}} yrs",
+      "noClub": "No club",
+      "followed": "Followed",
+      "signal": {
+        "priceDrop": "Price dropping",
+        "preContract": "Pre-contract possible",
+        "contractEnding": "Contract ends within a year",
+        "listed": "Transfer listed",
+        "free": "Free agent",
+        "ahead": "Improving fast",
+        "stalled": "No longer improving",
+        "moved": "Changed club"
+      }
     },
     "poster": {
       "us": "Our man in form",
