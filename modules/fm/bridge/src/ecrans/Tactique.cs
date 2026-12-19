@@ -1,6 +1,7 @@
 extern alias UnityCore;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityCore::UnityEngine;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -35,7 +36,7 @@ public sealed class Tactique
 
     VisualElement? _layer, _pill;
     TacticData? _shown;
-    int _facesRev, _errors;
+    int _facesRev, _errors, _sel = -1;
     float _w, _h, _scanAt, S = 1f;
     bool _gameView, _stopped, _logged;
 
@@ -103,6 +104,14 @@ public sealed class Tactique
         return h;
     }
 
+    void Bar(VisualElement L, string label, int value, float x, float y, float w, float labelW)
+    {
+        L.Add(T(label, x, y, labelW, 21, 12f, Ink));
+        L.Add(B(x + labelW + 6, y + 8, w - labelW - 56, 6, Track));
+        L.Add(B(x + labelW + 6, y + 8, (w - labelW - 56) * Math.Clamp(value, 0, 100) / 100f, 6, value >= 70 ? Green : value >= 50 ? Amber : Red));
+        L.Add(T(value.ToString(), x + w - 44, y, 44, 21, 14, White, true, TextAnchor.MiddleRight));
+    }
+
     VisualElement Face(string path, float x, float y, float size)
     {
         var f = B(x, y, size, size, new Color(0.08f, 0.11f, 0.15f, 1f));
@@ -148,9 +157,9 @@ public sealed class Tactique
         L.Add(B(0, HeadH, 2258, 1, Rule));
 
         var top = HeadH + 14f;
-        const float AX = 18f, AW = 720f, BX = 770f, BW = 700f, CX = 1502f, CW = 2258f - 18f - CX;
+        const float AX = 18f, AW = 548f, BX = 606f, BW = 560f, CX = 1206f, CW = 500f, DX = 1746f, DW = 2258f - 18f - DX;
 
-        // ---------- à changer dans FM27, puis les preuves ----------
+        // ---------- colonne 1 : à changer dans FM27, constats, postes à surveiller, jauges du jeu ----------
         var y = top;
         L.Add(C(d.Ui.Todo, AX, y, AW, Amber));
         y += 26f;
@@ -158,133 +167,246 @@ public sealed class Tactique
         var n = 0;
         foreach (var l in d.Todo)
         {
-            if (y > H - 250f) break;
+            if (y > H - 330f) break;
             var y0 = y;
-            L.Add(T((++n).ToString(), AX, y, 30, 34, 24, Amber, true, TextAnchor.UpperLeft));
-            L.Add(C(l.Tag, AX + 38, y, AW - 38, Mute));
-            y += 18f;
-            y += W(L, l.What, AX + 38, y, AW - 38, 14f, White, true, 2);
-            if (l.Why.Length > 0) y += W(L, l.Why, AX + 38, y, AW - 38, 12f, Soft, false, 2);
-            y += 9f;
+            L.Add(T((++n).ToString(), AX, y, 30, 34, 22, Amber, true, TextAnchor.UpperLeft));
+            L.Add(C(l.Tag, AX + 34, y, AW - 34, Mute));
+            y += 17f;
+            y += W(L, l.What, AX + 34, y, AW - 34, 13.5f, White, true, 3);
+            if (l.Why.Length > 0) y += W(L, l.Why, AX + 34, y, AW - 34, 11.5f, Soft, false, 2);
+            y += 8f;
             L.Add(B(AX, y0 - 4, AW, 1, new Color(1f, 1f, 1f, 0.05f)));
         }
-        if (d.TodoMore > 0 || n < d.Todo.Count) { L.Add(T(d.Ui.More, AX + 38, y, AW - 38, 20, 12, Amber, true)); y += 26f; }
-        y += 8f;
-        if (d.Findings.Count > 0 && y < H - 120f)
+        if (d.TodoMore > 0 || n < d.Todo.Count) { L.Add(T(d.Ui.More, AX + 34, y, AW - 34, 20, 12, Amber, true)); y += 24f; }
+        y += 6f;
+        if (d.Findings.Count > 0 && y < H - 250f)
         {
             L.Add(C(d.Ui.Proofs, AX, y, AW, Amber));
-            y += 26f;
+            y += 24f;
             foreach (var f in d.Findings)
             {
-                if (y > H - 100f) break;
-                L.Add(B(AX, y + 2, 4, 30, Tone(f.Tone)));
-                y += W(L, f.Text, AX + 16, y, AW - 16, 12.5f, Ink, false, 3) + 8f;
+                if (y > H - 230f) break;
+                var fh = W(L, f.Text, AX + 14, y, AW - 14, 12f, Ink, false, 3);
+                L.Add(B(AX, y + 2, 4, fh - 4, Tone(f.Tone)));
+                y += fh + 6f;
             }
             y += 6f;
         }
-        if (d.Gauges.Count > 0 && y < H - 60f)
+        if (y < H - 170f)
+        {
+            L.Add(C(d.Ui.Gaps, AX, y, AW, Amber));
+            y += 24f;
+            if (d.Gaps.Count == 0) { L.Add(T(d.Ui.GapsNone, AX, y, AW, 22, 12f, Ink)); y += 26f; }
+            foreach (var g in d.Gaps)
+            {
+                if (y > H - 150f) break;
+                L.Add(T(g.Pos, AX, y + 2, 60, 20, 11.5f, Bg, true, TextAnchor.MiddleCenter, Tone(g.Tone)));
+                L.Add(T(g.Text, AX + 70, y, AW - 70, 24, 12f, Ink));
+                y += 26f;
+            }
+            y += 8f;
+        }
+        if (d.Gauges.Count > 0 && y < H - 50f)
         {
             L.Add(C(d.Ui.Gauges, AX, y, AW, Amber));
             y += 24f;
             foreach (var g in d.Gauges)
             {
-                if (y > H - 26f) break;
-                L.Add(T(g.Label, AX, y, 240, 22, 12.5f, Ink));
-                L.Add(B(AX + 246, y + 8, AW - 310, 7, Track));
-                L.Add(B(AX + 246, y + 8, (AW - 310) * Math.Clamp(g.Value, 0, 100) / 100f, 7, g.Value >= 70 ? Green : g.Value >= 50 ? Amber : Red));
-                L.Add(T(g.Text, AX + AW - 50, y, 50, 22, 15, White, true, TextAnchor.MiddleRight));
-                y += 25f;
+                if (y > H - 24f) break;
+                Bar(L, g.Label, g.Value, AX, y, AW, 200f);
+                y += 23f;
             }
         }
 
-        // ---------- le onze, poste par poste ----------
-        L.Add(B(BX - 26, top - 6, 1, H - top, Rule));
+        // ---------- colonne 2 : le onze sur le terrain, puis le poste choisi ----------
+        L.Add(B(BX - 20, top - 6, 1, H - top, Rule));
         L.Add(C(d.Ui.Xi, BX, top, BW, Amber));
-        var gapsH = 34f + Math.Max(1, d.Gaps.Count) * 30f;
-        var py = top + 28f;
-        var ph = H - py - gapsH - 22f;
+        const float DetH = 176f;
+        var py = top + 26f;
+        var ph = H - py - DetH - 22f;
         L.Add(B(BX, py, BW, ph, Grass));
         Recrue.Border(L[L.childCount - 1], Chalk);
         L.Add(B(BX, py + ph / 2f, BW, 1, Chalk));
-        L.Add(B(BX + BW / 2f - 60, py + ph / 2f - 60, 120, 120, Clear));
+        L.Add(B(BX + BW / 2f - 50, py + ph / 2f - 50, 100, 100, Clear));
         Recrue.Border(L[L.childCount - 1], Chalk);
-        L.Add(B(BX + BW / 2f - 150, py, 300, 70, Clear));
+        L.Add(B(BX + BW / 2f - 130, py, 260, 60, Clear));
         Recrue.Border(L[L.childCount - 1], Chalk);
-        L.Add(B(BX + BW / 2f - 150, py + ph - 70, 300, 70, Clear));
+        L.Add(B(BX + BW / 2f - 130, py + ph - 60, 260, 60, Clear));
         Recrue.Border(L[L.childCount - 1], Chalk);
-        const float Cw = 150f, Fs = 52f;
-        // Le onze remplit le terrain : du joueur le plus haut au gardien.
+        const float Cw = 124f, Fs = 48f;
+        if (_sel < 0 || _sel >= d.Slots.Count)
+        {
+            _sel = d.Slots.FindIndex(x => x.Tone == "bad");
+            if (_sel < 0) _sel = d.Slots.FindIndex(x => x.Tone == "warn");
+            if (_sel < 0) _sel = 0;
+        }
         float yMin = 100f, yMax = 0f;
         foreach (var s in d.Slots) { yMin = Math.Min(yMin, s.Y); yMax = Math.Max(yMax, s.Y); }
         var span = Math.Max(1f, yMax - yMin);
-        foreach (var s in d.Slots)
+        for (var k = 0; k < d.Slots.Count; k++)
         {
-            var cx = BX + 80f + (BW - 160f) * Math.Clamp(s.X, 0, 100) / 100f;
-            var cy = py + 44f + (ph - 118f) * (s.Y - yMin) / span;
+            var s = d.Slots[k];
+            var cx = BX + 70f + (BW - 140f) * Math.Clamp(s.X, 0, 100) / 100f;
+            var cy = py + 40f + (ph - 104f) * (s.Y - yMin) / span;
             var c = Tone(s.Tone);
-            L.Add(B(cx - Fs / 2f - 2, cy - Fs / 2f - 2, Fs + 4, Fs + 4, c));
+            var on = k == _sel;
+            if (on) L.Add(B(cx - Cw / 2f, cy - Fs / 2f - 8, Cw, Fs + 52, new Color(1f, 0.71f, 0.278f, 0.16f)));
+            var hit = B(cx - Cw / 2f, cy - Fs / 2f - 8, Cw, Fs + 52, Clear);
+            hit.pickingMode = PickingMode.Position;
+            var at = k;
+            hit.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { _sel = at; _shown = null; _scanAt = 0f; }));
+            L.Add(B(cx - Fs / 2f - 2, cy - Fs / 2f - 2, Fs + 4, Fs + 4, on ? Amber : c));
             var face = Face(s.Face, cx - Fs / 2f, cy - Fs / 2f, Fs);
             if (s.Face.Length == 0 || Faces.Get(s.Face) == null)
             {
                 // Sans photo dans le pack : ses initiales.
                 var wds = s.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 var ini = wds.Length > 1 ? wds[0][..1] + wds[^1][..1] : s.Name[..Math.Min(2, s.Name.Length)];
-                face.Add(Recrue.Txt(ini.ToUpperInvariant(), 0, 0, Fs * S, Fs * S, Math.Max(8, (int)Math.Round(17 * S)), Soft, true, TextAnchor.MiddleCenter));
+                face.Add(Recrue.Txt(ini.ToUpperInvariant(), 0, 0, Fs * S, Fs * S, Math.Max(8, (int)Math.Round(16 * S)), Soft, true, TextAnchor.MiddleCenter));
             }
             L.Add(face);
-            if (s.Fit.Length > 0) L.Add(T(s.Fit, cx + Fs / 2f - 6, cy - Fs / 2f - 8, 32, 20, 12.5f, Bg, true, TextAnchor.MiddleCenter, c));
+            if (s.Fit.Length > 0) L.Add(T(s.Fit, cx + Fs / 2f - 6, cy - Fs / 2f - 8, 30, 19, 12f, Bg, true, TextAnchor.MiddleCenter, c));
             var cut = s.Name.LastIndexOf(' ');
-            L.Add(T((cut > 0 ? s.Name[(cut + 1)..] : s.Name).ToUpperInvariant(), cx - Cw / 2f, cy + Fs / 2f + 3, Cw, 18, 12.5f, White, true, TextAnchor.MiddleCenter));
-            // Sous le nom : l'alerte du poste, sinon son rôle avec ballon (le plus court des deux).
-            var slash = s.Role.IndexOf(" / ", StringComparison.Ordinal);
-            var role = slash > 0 ? s.Role[..slash] : s.Role;
-            if (role.Length > 26) role = role[..25] + "…";
-            L.Add(T(s.Note.Length > 0 ? s.Note : role, cx - Cw / 2f - 10, cy + Fs / 2f + 20, Cw + 20, 16, 10.5f, s.Note.Length > 0 ? c : Soft, s.Note.Length > 0, TextAnchor.MiddleCenter));
+            L.Add(T((cut > 0 ? s.Name[(cut + 1)..] : s.Name).ToUpperInvariant(), cx - Cw / 2f, cy + Fs / 2f + 3, Cw, 18, 12f, White, true, TextAnchor.MiddleCenter));
+            var role = s.RoleIp.Length > 0 ? s.RoleIp : s.Role;
+            if (role.Length > 22) role = role[..21] + "…";
+            L.Add(T(s.Note.Length > 0 ? s.Note : role, cx - Cw / 2f, cy + Fs / 2f + 20, Cw, 16, 10f, s.Note.Length > 0 ? c : Soft, s.Note.Length > 0, TextAnchor.MiddleCenter));
+            L.Add(hit);
         }
-        var gy = py + ph + 12f;
-        L.Add(C(d.Ui.Gaps, BX, gy, BW, Amber));
-        gy += 24f;
-        if (d.Gaps.Count == 0) L.Add(T(d.Ui.GapsNone, BX, gy, BW, 24, 12.5f, Ink));
-        foreach (var g in d.Gaps)
+        // Le poste choisi : ses deux rôles, sa note, sa doublure, ce qui lui manque pour le rôle.
         {
-            if (gy > H - 24f) break;
-            L.Add(T(g.Pos, BX, gy + 2, 66, 22, 12, Bg, true, TextAnchor.MiddleCenter, Tone(g.Tone)));
-            L.Add(T(g.Text, BX + 78, gy, BW - 78, 26, 12.5f, Ink));
-            gy += 30f;
+            var s = d.Slots[_sel];
+            var c = Tone(s.Tone);
+            var dy = py + ph + 10f;
+            L.Add(B(BX, dy, BW, DetH, Panel));
+            L.Add(B(BX, dy, 4, DetH, c));
+            L.Add(T(s.Pos, BX + 16, dy + 10, 70, 22, 12f, Bg, true, TextAnchor.MiddleCenter, c));
+            L.Add(T(s.Name.ToUpperInvariant(), BX + 96, dy + 8, BW - 190, 26, 18, White, true));
+            if (s.Fit.Length > 0) L.Add(T(s.Fit, BX + BW - 84, dy + 4, 70, 36, 30, c, true, TextAnchor.MiddleRight));
+            var ry = dy + 44f;
+            void Row(string label, string value, Color col)
+            {
+                if (value.Length == 0) return;
+                L.Add(C(label.TrimEnd(':', ' '), BX + 16, ry + 2, 150, Mute));
+                L.Add(T(value, BX + 170, ry, BW - 186, 22, 12.5f, col, true));
+                ry += 24f;
+            }
+            Row(d.Ui.WithBall, s.RoleIp, Ink);
+            Row(d.Ui.Without, s.RoleOop, Ink);
+            Row(d.Ui.Sub, s.Sub.Length > 0 ? s.Sub : d.Ui.NoSub, s.Sub.Length > 0 ? Ink : Red);
+            if (s.Missing.Count > 0) Row(d.Ui.Missing, string.Join("  ·  ", s.Missing) + (s.Bar.Length > 0 ? "   (" + d.Ui.Level.Replace("{{bar}}", s.Bar) + ")" : ""), Red);
+            if (s.Note.Length > 0) L.Add(T(s.Note.ToUpperInvariant(), BX + 16, dy + DetH - 28, BW - 32, 20, 11.5f, c, true));
         }
 
-        // ---------- contre le prochain adversaire ----------
-        L.Add(B(CX - 16, top - 6, 1, H - top, Rule));
+        // ---------- colonne 3 : les preuves en chiffres ----------
+        L.Add(B(CX - 20, top - 6, 1, H - top, Rule));
+        var my = top;
+        if (d.Matches.Count > 0)
+        {
+            L.Add(C(d.Ui.Matches, CX, my, 220, Amber));
+            L.Add(C(d.Ui.Cols.Xg, CX + 286, my, 90, Mute, TextAnchor.MiddleRight));
+            L.Add(C(d.Ui.Cols.Shots, CX + 376, my, 62, Mute, TextAnchor.MiddleRight));
+            L.Add(C("%", CX + 438, my, 62, Mute, TextAnchor.MiddleRight));
+            my += 24f;
+            foreach (var m in d.Matches)
+            {
+                L.Add(T(m.Date, CX, my, 44, 22, 11.5f, Mute));
+                L.Add(T(m.Score, CX + 46, my + 1, 40, 20, 12.5f, Bg, true, TextAnchor.MiddleCenter, Tone(m.Tone)));
+                L.Add(T(m.Opp, CX + 94, my, 196, 22, 12.5f, m.Own ? White : Soft, m.Own));
+                L.Add(T(m.Xg, CX + 286, my, 90, 22, 12f, Ink, false, TextAnchor.MiddleRight));
+                L.Add(T(m.Shots, CX + 376, my, 62, 22, 12f, Soft, false, TextAnchor.MiddleRight));
+                L.Add(T(m.Poss.Replace(" %", ""), CX + 438, my, 62, 22, 12f, Soft, false, TextAnchor.MiddleRight));
+                my += 23f;
+            }
+            my += 12f;
+        }
+        if (d.Tactics.Count > 1)
+        {
+            L.Add(C(d.Ui.Tactics, CX, my, CW, Amber));
+            my += 24f;
+            foreach (var f in d.Tactics)
+            {
+                L.Add(B(CX, my + 3, 3, 16, f.Current ? Amber : Clear));
+                L.Add(T(f.Name, CX + 12, my, 150, 22, 12.5f, f.Current ? White : Soft, f.Current));
+                L.Add(T(f.Matches.ToString(), CX + 162, my, 30, 22, 12f, Soft, false, TextAnchor.MiddleRight));
+                L.Add(T(f.Record, CX + 204, my, 150, 22, 12f, Ink));
+                L.Add(T(f.Ppm, CX + 352, my, 60, 22, 13f, Tone(f.Tone), true, TextAnchor.MiddleRight));
+                L.Add(T(f.Xg, CX + 420, my, 80, 22, 12f, Soft, false, TextAnchor.MiddleRight));
+                my += 23f;
+            }
+            my += 12f;
+        }
+        if (d.Balance.Count > 0)
+        {
+            L.Add(C(d.Ui.Balance, CX, my, CW, Amber));
+            my += 24f;
+            foreach (var b in d.Balance)
+            {
+                if (my > H - 130f) break;
+                L.Add(B(CX, my + 7, 8, 8, Tone(b.Tone)));
+                L.Add(T(b.Title, CX + 18, my, 150, 22, 12.5f, White, true));
+                L.Add(T(b.Text, CX + 170, my, CW - 170, 22, 11.5f, b.Tone == "good" ? Soft : Ink));
+                my += 22f;
+                if (b.Tip.Length > 0 && my < H - 130f) { my += W(L, b.Tip, CX + 18, my, CW - 18, 11f, Tone(b.Tone), false, 2) + 3f; }
+            }
+            my += 12f;
+        }
+        if (d.Areas.Count > 0 && my < H - 70f)
+        {
+            L.Add(C(d.Ui.Areas, CX, my, CW, Amber));
+            my += 24f;
+            foreach (var a in d.Areas)
+            {
+                if (my > H - 22f) break;
+                Bar(L, a.Label, a.Value, CX, my, CW, 190f);
+                my += 21f;
+            }
+        }
+
+        // ---------- colonne 4 : contre le prochain adversaire ----------
+        L.Add(B(DX - 20, top - 6, 1, H - top, Rule));
         var oy = top;
         var o = d.Opp;
         if (o != null)
         {
-            L.Add(C(d.Ui.Opp, CX, oy, CW, Amber));
+            L.Add(C(d.Ui.Opp, DX, oy, DW, Amber));
             oy += 24f;
-            if (o.Sub.Length > 0) { L.Add(T(o.Sub, CX, oy, CW, 20, 12, Soft)); oy += 28f; }
-            if (o.Lines.Count == 0) oy += W(L, d.Ui.OppNone, CX, oy, CW, 13f, Ink) + 10f;
+            if (o.Sub.Length > 0) { L.Add(T(o.Sub, DX, oy, DW, 20, 11.5f, Soft)); oy += 26f; }
+            if (o.Lines.Count == 0) oy += W(L, d.Ui.OppNone, DX, oy, DW, 12.5f, Ink) + 10f;
             foreach (var l in o.Lines)
             {
-                if (oy > H - 240f) break;
-                L.Add(B(CX, oy + 2, 3, 34, Tone(l.Tone)));
-                L.Add(C(l.Tag, CX + 14, oy, CW - 14, Mute));
-                oy += 18f;
-                oy += W(L, l.What, CX + 14, oy, CW - 14, 13.5f, White, true, 3);
-                if (l.Why.Length > 0) oy += W(L, l.Why, CX + 14, oy, CW - 14, 12f, Soft, false, 2);
-                oy += 10f;
+                if (oy > H - 330f) break;
+                var o0 = oy;
+                L.Add(C(l.Tag, DX + 14, oy, DW - 14, Mute));
+                oy += 17f;
+                oy += W(L, l.What, DX + 14, oy, DW - 14, 13f, White, true, 3);
+                if (l.Why.Length > 0) oy += W(L, l.Why, DX + 14, oy, DW - 14, 11.5f, Soft, false, 2);
+                L.Add(B(DX, o0 + 2, 3, oy - o0 - 4, Tone(l.Tone)));
+                oy += 8f;
             }
-            if (o.Orders.Count > 0 && oy < H - 130f)
+            if (o.Orders.Count > 0 && oy < H - 150f)
             {
-                oy += 6f;
-                L.Add(C(d.Ui.Orders, CX, oy, CW, Amber));
-                oy += 26f;
+                oy += 4f;
+                L.Add(C(d.Ui.Orders, DX, oy, DW, Amber));
+                oy += 24f;
                 foreach (var r in o.Orders)
                 {
-                    if (oy > H - 96f) break;
-                    L.Add(T(r.Name, CX, oy, CW - 190, 20, 13.5f, White, true));
-                    L.Add(T(r.Pos, CX + CW - 186, oy, 186, 20, 11, Mute, false, TextAnchor.MiddleRight));
-                    oy += 20f;
-                    oy += W(L, r.Text, CX, oy, CW, 12f, Soft, false, 2) + 8f;
+                    if (oy > H - 110f) break;
+                    L.Add(T(r.Name, DX, oy, DW - 170, 20, 13f, White, true));
+                    L.Add(T(r.Pos, DX + DW - 166, oy, 166, 20, 10.5f, Mute, false, TextAnchor.MiddleRight));
+                    oy += 19f;
+                    oy += W(L, r.Text, DX, oy, DW, 11.5f, Soft, false, 2) + 6f;
+                }
+            }
+            if (o.Reads.Count > 0 && oy < H - 120f)
+            {
+                oy += 4f;
+                L.Add(C(d.Ui.Reads, DX, oy, DW, Amber));
+                oy += 24f;
+                foreach (var r in o.Reads)
+                {
+                    if (oy > H - 90f) break;
+                    oy += W(L, r, DX, oy, DW, 11.5f, Ink, false, 3) + 5f;
                 }
             }
         }
@@ -347,6 +469,10 @@ sealed class TacticData
     public List<TacticSlot> Slots { get; init; } = new();
     public List<TacticGapLine> Gaps { get; init; } = new();
     public TacticOpp? Opp { get; init; }
+    public List<TacticMatch> Matches { get; init; } = new();
+    public List<TacticForm> Tactics { get; init; } = new();
+    public List<TacticBalance> Balance { get; init; } = new();
+    public List<TacticArea> Areas { get; init; } = new();
     public TacticUi Ui { get; init; } = new();
 
     internal void Trim()
@@ -355,6 +481,10 @@ sealed class TacticData
         if (Slots.Count > 11) Slots.RemoveRange(11, Slots.Count - 11);
         if (Findings.Count > 5) Findings.RemoveRange(5, Findings.Count - 5);
         if (Gaps.Count > 5) Gaps.RemoveRange(5, Gaps.Count - 5);
+        if (Matches.Count > 7) Matches.RemoveRange(7, Matches.Count - 7);
+        if (Tactics.Count > 4) Tactics.RemoveRange(4, Tactics.Count - 4);
+        if (Balance.Count > 8) Balance.RemoveRange(8, Balance.Count - 8);
+        if (Areas.Count > 8) Areas.RemoveRange(8, Areas.Count - 8);
     }
 }
 
@@ -404,6 +534,11 @@ sealed class TacticSlot
     public string Tone { get; init; } = "info";
     public string Note { get; init; } = "";
     public string Face { get; init; } = "";
+    public string RoleIp { get; init; } = "";
+    public string RoleOop { get; init; } = "";
+    public string Sub { get; init; } = "";
+    public List<string> Missing { get; init; } = new();
+    public string Bar { get; init; } = "";
 }
 
 sealed class TacticGapLine
@@ -419,6 +554,7 @@ sealed class TacticOpp
     public string Sub { get; init; } = "";
     public List<TacticLine> Lines { get; init; } = new();
     public List<TacticOrder> Orders { get; init; } = new();
+    public List<string> Reads { get; init; } = new();
 }
 
 sealed class TacticOrder
@@ -445,4 +581,63 @@ sealed class TacticUi
     public string Game { get; init; } = "";
     public string Back { get; init; } = "";
     public string Adjoint { get; init; } = "";
+    public string Matches { get; init; } = "";
+    public string Tactics { get; init; } = "";
+    public string Balance { get; init; } = "";
+    public string Areas { get; init; } = "";
+    public string Reads { get; init; } = "";
+    public string WithBall { get; init; } = "";
+    public string Without { get; init; } = "";
+    public string Sub { get; init; } = "";
+    public string NoSub { get; init; } = "";
+    public string Missing { get; init; } = "";
+    public string Level { get; init; } = "";
+    public TacticCols Cols { get; init; } = new();
+}
+
+sealed class TacticCols
+{
+    public string Opp { get; init; } = "";
+    public string Xg { get; init; } = "xG";
+    public string Shots { get; init; } = "";
+    public string Poss { get; init; } = "";
+    public string Ppm { get; init; } = "";
+}
+
+sealed class TacticMatch
+{
+    public string Date { get; init; } = "";
+    public string Opp { get; init; } = "";
+    public string Score { get; init; } = "";
+    public string Tone { get; init; } = "info";
+    public string Xg { get; init; } = "";
+    public string Shots { get; init; } = "";
+    public string Poss { get; init; } = "";
+    public bool Own { get; init; }
+}
+
+sealed class TacticForm
+{
+    public string Name { get; init; } = "";
+    public int Matches { get; init; }
+    public string Record { get; init; } = "";
+    public string Ppm { get; init; } = "";
+    public string Xg { get; init; } = "";
+    public bool Current { get; init; }
+    public string Tone { get; init; } = "info";
+}
+
+sealed class TacticBalance
+{
+    public string Tone { get; init; } = "info";
+    public string Title { get; init; } = "";
+    public string Text { get; init; } = "";
+    public string Tip { get; init; } = "";
+}
+
+sealed class TacticArea
+{
+    public string Label { get; init; } = "";
+    public int Value { get; init; }
+    public string Session { get; init; } = "";
 }

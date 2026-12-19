@@ -8014,6 +8014,12 @@
         "title": "Contre {{name}}",
         "mentality": "Mentalité",
         "orders": "Écran Adversaire du jeu"
+      },
+      "matches": "Tes derniers matchs",
+      "level": "niveau du onze {{bar}}",
+      "cols": {
+        "opp": "Adversaire",
+        "shots": "Tirs"
       }
     }
   },

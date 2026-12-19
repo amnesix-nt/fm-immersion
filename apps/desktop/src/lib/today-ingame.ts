@@ -70,7 +70,7 @@ export interface InGameToday {
   /** L'écran Effectif de FM27 : tout l'effectif en table, la donnée d'abord (plugin 0.16.0). */
   effectif?: { title: string; lead: string; cols: string[]; rows: (SquadRow & { face: string })[]; ui: { player: string; grade: string; strong: string; weak: string; game: string; back: string; starter: string; adjoint: string; legend: string } } | null;
   /** « Ta tactique, jugée sur ce qu'elle produit » (plugin 0.22.0) : l'écran Tactiques de FM27, voir `tactic-ingame.ts`. */
-  tactic?: (Omit<TacticBoard, 'slots'> & { slots: (TacticBoard['slots'][number] & { face: string })[]; ui: { title: string; todo: string; todoNone: string; more: string; proofs: string; gauges: string; xi: string; gaps: string; gapsNone: string; opp: string; oppNone: string; orders: string; game: string; back: string; adjoint: string } }) | null;
+  tactic?: (Omit<TacticBoard, 'slots'> & { slots: (TacticBoard['slots'][number] & { face: string })[]; ui: { title: string; todo: string; todoNone: string; more: string; proofs: string; gauges: string; xi: string; gaps: string; gapsNone: string; opp: string; oppNone: string; orders: string; game: string; back: string; adjoint: string; matches: string; tactics: string; balance: string; areas: string; reads: string; withBall: string; without: string; sub: string; noSub: string; missing: string; level: string; cols: { opp: string; xg: string; shots: string; poss: string; ppm: string } } }) | null;
   recruit?: { title: string; lead: string; /** Couleur du club la plus vive (#RRGGBB), pour le halo derrière le joueur ; vide si elle n'est pas lue. */ tint: string; cultureTitle: string; culture: string[]; /** Les besoins du onze (plugin 0.21.0). */ needs?: { title: string; lead: string; none: string; items: RecruitNeed[] }; players: (RecruitLine & { face: string; overFace: string })[]; ui: { fits: string; identity: string; price: string; game: string; back: string; empty: string; duel: string; target: string; pitch: string; money: string; next: string; list: string; yes: string; no: string; adjoint: string; grade: string; watch?: string; unwatch?: string; watched?: string; reject?: string; trust: string; worth: string; kLevel: string; kWorth: string; kTrust: string; kIdentity: string; kProject: string; data: string; dataNone: string } } | null;
   ui: {
     close: string;
@@ -268,6 +268,18 @@ export function inGameToday(
             game: t('ingameToday.recruit.game'),
             back: t('ingameToday.tactic.back'),
             adjoint: t('ingameToday.recruit.adjoint'),
+            matches: t('ingameToday.tactic.matches'),
+            tactics: t('fm.tac.review.byTactic'),
+            balance: t('fm.tac.balance'),
+            areas: t('fm.eff.areas'),
+            reads: t('fm.opp.adviceTitle'),
+            withBall: t('fm.tac.phase.ip'),
+            without: t('fm.tac.phase.oop'),
+            sub: t('fm.gap.sub'),
+            noSub: t('fm.depth.noSub'),
+            missing: t('fm.gap.missing'),
+            level: t('ingameToday.tactic.level'),
+            cols: { opp: t('ingameToday.tactic.cols.opp'), xg: 'xG', shots: t('ingameToday.tactic.cols.shots'), poss: t('ingameToday.tactic.kpi.possession'), ppm: t('fm.tac.review.col.ppm') },
           },
         }
       : null,

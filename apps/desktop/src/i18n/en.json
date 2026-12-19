@@ -8014,6 +8014,12 @@
         "title": "Against {{name}}",
         "mentality": "Mentality",
         "orders": "The game's Opposition screen"
+      },
+      "matches": "Your latest matches",
+      "level": "eleven's level {{bar}}",
+      "cols": {
+        "opp": "Opponent",
+        "shots": "Shots"
       }
     }
   },

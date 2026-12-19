@@ -47,7 +47,7 @@ import { usePressHeld } from '../lib/press';
 import { readScoped, useFmSaveScope, writeScoped } from '../lib/save-store';
 import { readPlaced, useAutoTraining } from '../lib/training-auto';
 import { useDecisions, useDecisionVals } from './FmDecisions';
-import { useTacticChoice } from './FmTactic';
+import { checkText, useTacticChoice } from './FmTactic';
 import { useTodoDone, useTodoLines } from './FmTacticAdvice';
 import { fitPct, PlayerLink, useCoach } from './FmUi';
 import { fmData } from '../lib/data';
@@ -287,6 +287,12 @@ export function FmSheet({
         opp,
         adjust: opp ? matchPlan(style, opp, plan, threat) : null,
         orders: opp ? oppositionInstructions(opp, style) : [],
+        balance: engine.balance(plan, style).map((c) => ({
+          status: c.status,
+          title: t(`fm.tac.check.${c.id}.title`),
+          text: checkText(t, c, (x) => new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 1 }).format(x)),
+          tip: t(`fm.tac.check.${c.id}.tip`, { defaultValue: '' }),
+        })),
         lang: i18n.resolvedLanguage,
       }),
     );

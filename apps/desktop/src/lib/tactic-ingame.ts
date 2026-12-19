@@ -1,4 +1,4 @@
-import { EFF_COMPONENTS, POS_LABEL, type Effectiveness, type FormationPlan, type MatchPlan, type MatchReview, type OpponentReport, type OppositionInstruction, type TacticEngine, type TacticGap } from '@fm-immersion/module-fm';
+import { EFF_COMPONENTS, opponentAdvice, POS_LABEL, type Effectiveness, type FormationPlan, type MatchPlan, type MatchReview, type OpponentReport, type OppositionInstruction, type TacticEngine, type TacticGap } from '@fm-immersion/module-fm';
 import type { TFunction } from 'i18next';
 
 /**
@@ -31,6 +31,15 @@ export interface TacticSlotView {
   tone: Tone;
   /** Ce que l'adjoint en dit en trois mots (« Poste fragile », « Doublure trop juste »), vide quand le poste est tenu. */
   note: string;
+  /** Détail du poste, montré quand on le choisit sur le terrain. */
+  roleIp: string;
+  roleOop: string;
+  /** Sa doublure et sa note sur 100 (« Tiago Poller · 55 »), vide sans doublure. */
+  sub: string;
+  /** Attributs clés du rôle sous le niveau du onze (« Vitesse 9 »), le plus gros manque d'abord. */
+  missing: string[];
+  /** Niveau moyen du onze sur ces attributs, pour comparer. */
+  bar: string;
 }
 
 export interface TacticBoard {
@@ -45,7 +54,15 @@ export interface TacticBoard {
   gauges: { label: string; value: number; text: string }[];
   slots: TacticSlotView[];
   gaps: { pos: string; text: string; tone: Tone }[];
-  opp: { name: string; sub: string; lines: TacticLine[]; orders: { name: string; pos: string; text: string }[] } | null;
+  opp: { name: string; sub: string; lines: TacticLine[]; orders: { name: string; pos: string; text: string }[]; reads: string[] } | null;
+  /** Les derniers matchs officiels, du plus récent au plus ancien. */
+  matches: { date: string; opp: string; score: string; tone: Tone; xg: string; shots: string; poss: string; own: boolean }[];
+  /** Les tactiques essayées cette saison, avec leur bilan. */
+  tactics: { name: string; matches: number; record: string; ppm: string; xg: string; current: boolean; tone: Tone }[];
+  /** L'équilibre du onze : largeur, création, couverture, présence offensive, vitesse, pressing, jeu aérien, fraîcheur. */
+  balance: { tone: Tone; title: string; text: string; tip: string }[];
+  /** Compréhension par zone lue dans le jeu, la moins comprise d'abord, avec la séance qui la travaille. */
+  areas: { label: string; value: number; session: string }[];
 }
 
 const MAX_TODO = 6;
@@ -72,6 +89,8 @@ export function tacticBoard(
     opp: OpponentReport | null;
     adjust: MatchPlan | null;
     orders: OppositionInstruction[];
+    /** Contrôles d'équilibre du onze, déjà rédigés. */
+    balance: { status: 'good' | 'warn' | 'bad'; title: string; text: string; tip: string }[];
     lang?: string;
   },
 ): TacticBoard {
@@ -158,6 +177,11 @@ export function tacticBoard(
       fit: pct(sl.fit),
       tone: GAP_TONE[verdict] ?? 'info',
       note: verdict === 'ok' ? (g?.subAhead ? t('fm.gap.subAhead') : '') : t(`fm.gap.verdict.${verdict}`),
+      roleIp: role(sl.ip),
+      roleOop: role(sl.oop),
+      sub: g?.sub ? `${g.sub.name} · ${pct(g.subFit)}` : '',
+      missing: (g?.missing ?? []).slice(0, 4).map((m) => `${t(`fm.attr.${m.key}`, { defaultValue: m.key })} ${Math.round(m.value)}`),
+      bar: g?.missing.length ? nf1.format(g.missing[0]!.bar) : '',
     };
   });
 
@@ -207,6 +231,7 @@ export function tacticBoard(
       sub: [m.formation, m.mentality, m.pressing, m.marking].filter(Boolean).join('  ·  '),
       lines: lines.slice(0, MAX_OPP_LINES),
       orders,
+      reads: opponentAdvice(opp).slice(0, 4).map((a) => t(`fm.opp.advice.${a.id}`, { name: a.name })),
     };
   }
 
@@ -222,5 +247,28 @@ export function tacticBoard(
     slots,
     gaps,
     opp: oppBlock,
+    matches: review.recent.slice(0, 7).map((m) => ({
+      date: `${m.date.slice(8, 10)}/${m.date.slice(5, 7)}`,
+      opp: `${m.home === false ? '@ ' : ''}${m.opponent ?? ''}`,
+      score: `${m.goalsFor}-${m.goalsAgainst}`,
+      tone: m.goalsFor > m.goalsAgainst ? 'good' : m.goalsFor < m.goalsAgainst ? 'bad' : 'info',
+      xg: m.xg ? `${nf2.format(m.xg[0])} – ${nf2.format(m.xg[1])}` : '–',
+      shots: m.shots ? `${m.shots[0]} – ${m.shots[1]}` : '–',
+      poss: m.possession != null ? `${Math.round(m.possession)} %` : '–',
+      own: !!m.tactic && m.tactic.trim().toLowerCase() === input.name.trim().toLowerCase(),
+    })),
+    tactics: review.tactics.slice(0, 4).map((f) => ({
+      name: f.tactic,
+      matches: f.matches,
+      record: t('fm.tac.review.wdl', { wins: f.wins, draws: f.draws, losses: f.losses }),
+      ppm: nf2.format(f.ppm),
+      xg: f.xgDiff != null ? new Intl.NumberFormat(input.lang, { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'always' }).format(f.xgDiff) : '–',
+      current: f === review.current,
+      tone: f.ppm >= 1.8 ? 'good' : f.ppm < 1.2 ? 'bad' : 'info',
+    })),
+    balance: input.balance.map((c) => ({ tone: c.status, title: c.title, text: c.text, tip: c.status === 'good' ? '' : c.tip })),
+    areas: (eff?.areas ?? [])
+      .flatMap((a) => (a.value.mid != null ? [{ label: t(`fm.area.${a.id}`), value: Math.round(a.value.mid), session: t(`fm.areaSession.${a.id}`) }] : []))
+      .sort((a, b) => a.value - b.value),
   };
 }
