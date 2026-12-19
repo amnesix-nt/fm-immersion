@@ -184,10 +184,17 @@ public sealed class Recrue
         return e;
     }
 
-    VisualElement Face(string path, float x, float y, float size, Color back)
+    VisualElement Face(string path, float x, float y, float size, Color back, string name = "")
     {
         var f = B(x, y, size, size, back);
         var tex = Faces.Get(path);
+        // Sans photo dans le pack : ses initiales, pour ne pas laisser un carré vide.
+        if (tex == null && name.Length > 0)
+        {
+            var w = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var ini = (w.Length > 1 ? w[0][..1] + w[^1][..1] : name[..Math.Min(2, name.Length)]).ToUpperInvariant();
+            f.Add(T(ini, 0, 0, size, size, size * 0.34f, Dim, true, TextAnchor.MiddleCenter));
+        }
         if (tex != null)
         {
             f.style.backgroundImage = new StyleBackground(tex);
@@ -273,7 +280,7 @@ public sealed class Recrue
             L.Add(B(0, cy + CardH - 1, RailW, 1, new Color(1f, 1f, 1f, 0.05f)));
             if (on) L.Add(B(0, cy, 3, CardH, Amber));
             var qt = ToneCol(q.Tone);
-            L.Add(Face(q.Face, 14, cy + 5, fs, Head));
+            L.Add(Face(q.Face, 14, cy + 5, fs, Head, q.Name));
             var tx0 = 14f + fs + 10f;
             var l1 = (CardH - 44f) / 2f;
             L.Add(T(q.Name, tx0, cy + l1, 232f - tx0, 16, 12.5f, White, true));
@@ -298,7 +305,7 @@ public sealed class Recrue
         // le poste à renforcer d'abord et la meilleure piste de la liste. Un clic sur un poste ouvre cette piste.
         if (d.Needs != null && d.Needs.Items.Count > 0)
         {
-            const float NX = 400f, NR = 2240f, NY = 34f, NH = 74f;
+            const float NX = 400f, NR = 2240f, NY = 34f, NH = 60f;
             var nt = C(d.Needs.Title, NX, 8, 280, Amber);
             L.Add(nt);
             L.Add(T(d.Needs.Lead, NX + 290, 6, NR - NX - 290, 22, 13, White, true));
@@ -308,7 +315,8 @@ public sealed class Recrue
             {
                 var nd = d.Needs.Items[i];
                 var nx = NX + i * (tw + 6f);
-                var nc = ToneCol(nd.Tone);
+                var calm = nd.Tone == "good";
+                var nc = calm ? Mute : ToneCol(nd.Tone);
                 var here = nd.Pos == p.Pos;
                 var tile = B(nx, NY, tw, NH, here ? new Color(1f, 0.71f, 0.278f, 0.13f) : new Color(0.027f, 0.043f, 0.063f, 0.82f));
                 var target = nd.Lead != null ? d.Players.FindIndex(z => z.Id == nd.Lead.Id) : d.Players.FindIndex(z => z.Pos == nd.Pos);
@@ -328,14 +336,15 @@ public sealed class Recrue
                     var pr = T("N° " + nd.Prio, nx + tw - 46, NY + 7, 40, 14, 9.5f, Bg, true, TextAnchor.MiddleCenter, nc);
                     L.Add(pr);
                 }
-                L.Add(T(nd.Name.Length > 0 ? nd.Name : "—", nx + 8, NY + 21, tw - 62, 20, 13, White, true));
-                if (nd.Fit.Length > 0) L.Add(T(nd.Fit, nx + tw - 58, NY + 20, 52, 22, 17, nc, true, TextAnchor.MiddleRight));
-                if (nd.Lead != null) L.Add(T(nd.Lead.Gain + " " + nd.Lead.Name, nx + 8, NY + 41, tw - 14, 14, 10.5f, ToneCol(nd.Lead.Tone), true));
-                else L.Add(T(d.Needs.None, nx + 8, NY + 41, tw - 14, 14, 10.5f, Mute));
-                L.Add(T(nd.Backup, nx + 8, NY + 56, tw - 14, 13, 9.5f, nd.BackupTone == "bad" ? Red : Soft));
+                L.Add(T(nd.Name.Length > 0 ? nd.Name : "—", nx + 8, NY + 21, tw - 62, 20, 13, calm ? Ink : White, !calm));
+                if (nd.Fit.Length > 0) L.Add(T(nd.Fit, nx + tw - 58, NY + 20, 52, 22, 17, calm ? Soft : nc, true, TextAnchor.MiddleRight));
+                // Une seule ligne sous le nom : la piste qui ferait mieux, sinon l'alerte de doublure, sinon rien.
+                if (nd.Lead != null && nd.Lead.Tone != "bad") L.Add(T(nd.Lead.Gain + " " + nd.Lead.Name, nx + 8, NY + 42, tw - 14, 14, 10.5f, ToneCol(nd.Lead.Tone), true));
+                else if (nd.BackupTone == "bad") L.Add(T(nd.Backup, nx + 8, NY + 42, tw - 14, 14, 10.5f, Red));
+                else if (!calm) L.Add(T(d.Needs.None, nx + 8, NY + 42, tw - 14, 14, 10.5f, Mute));
             }
             // Tout ce qui suit (la fiche) descend sous la bande.
-            const float Y0 = 116f;
+            const float Y0 = 104f;
             var sheet = B(0, Y0, 2258, H - Y0, new Color(0f, 0f, 0f, 0f));
             L.Add(sheet);
             L = sheet;
@@ -348,7 +357,7 @@ public sealed class Recrue
         var panel = new Color(0.027f, 0.043f, 0.063f, 0.82f);
 
         // --- Le bandeau ---
-        L.Add(Face(p.Face, 400, 12, 100, new Color(1f, 1f, 1f, 0.03f)));
+        L.Add(Face(p.Face, 400, 12, 100, new Color(1f, 1f, 1f, 0.03f), p.Name));
         var cut = p.Name.LastIndexOf(' ');
         var first = cut > 0 ? p.Name[..cut] : "";
         var last = cut > 0 ? p.Name[(cut + 1)..] : p.Name;
@@ -406,7 +415,7 @@ public sealed class Recrue
         if (p.Identity.Count > 0)
         {
             var ok = p.Identity.Count(r => r.Ok == true); var no = p.Identity.Count(r => r.Ok == false);
-            keys.Add((d.Ui.KIdentity, ok + " / " + p.Identity.Count, "", no * 2 >= p.Identity.Count ? Red : no > 0 ? Amber : ok > 0 ? Green : Mute));
+            if (ok + no > 0) keys.Add((d.Ui.KIdentity, ok + " / " + (ok + no), "", no > ok ? Red : no > 0 ? Amber : Green));
         }
         const float KX = 1150f, KR = 2240f;
         if (keys.Count > 0)
@@ -518,14 +527,14 @@ public sealed class Recrue
         {
             var overLast = duel.Over.LastIndexOf(' ') > 0 ? duel.Over[(duel.Over.LastIndexOf(' ') + 1)..] : duel.Over;
             L.Add(C(d.Ui.Duel, DX, Top + 4, 260, Amber));
-            L.Add(Face(p.Face, DX + 270, Top - 2, 40, Head));
+            L.Add(Face(p.Face, DX + 270, Top - 2, 40, Head, p.Name));
             L.Add(T(last.ToUpperInvariant(), DX + 318, Top - 2, 130, 40, 14, White, true));
             L.Add(T(duel.Won.ToString(), DX + 440, Top - 6, 50, 48, 34, Amber, true, TextAnchor.MiddleRight));
             L.Add(T("–", DX + 492, Top - 6, 26, 48, 22, Mute, true, TextAnchor.MiddleCenter));
             L.Add(T(duel.Lost.ToString(), DX + 520, Top - 6, 50, 48, 34, Sky, true, TextAnchor.MiddleLeft));
             L.Add(T(overLast.ToUpperInvariant(), DX + 572, Top - 2, 180, 24, 14, White, true, TextAnchor.MiddleRight));
             L.Add(T(duel.OverSub, DX + 572, Top + 20, 180, 16, 10.5f, Soft, false, TextAnchor.MiddleRight));
-            L.Add(Face(p.OverFace, DX + DW - 40, Top - 2, 40, Head));
+            L.Add(Face(p.OverFace, DX + DW - 40, Top - 2, 40, Head, duel.Over));
             L.Add(B(DX, Top + 46, 3, 30, tone));
             var sum = T(duel.Summary, DX + 12, Top + 46, DW - 12, 30, 12.5f, soft, false, TextAnchor.MiddleLeft, panel);
             sum.style.paddingLeft = 10 * S;

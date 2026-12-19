@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.1.279",
+    "date": "2026-12-19",
+    "fr": [
+      "Dans FM27, l'écran Recrutement ne se contredit plus : chaque joueur suivi est comparé à ton meilleur joueur disponible au poste, partout sur l'écran. Avec le plugin 0.22.0, la bande des besoins est plus sobre (seuls les postes à renforcer sont en couleur), les lignes que le jeu n'a pas données disparaissent, et un joueur sans photo montre ses initiales."
+    ],
+    "en": [
+      "In FM27, the Recruitment screen no longer contradicts itself: each followed player is compared with your best available player at the position, everywhere on the screen. With plugin 0.22.0, the needs strip is calmer (only positions to strengthen are coloured), rows the game did not provide are gone, and a player without a photo shows his initials."
+    ]
+  },
+  {
     "version": "0.1.278",
     "date": "2026-12-19",
     "fr": [
