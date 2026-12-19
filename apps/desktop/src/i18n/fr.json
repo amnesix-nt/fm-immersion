@@ -7646,16 +7646,22 @@
     "heading": "FM Immersion",
     "empty": "Rien d'urgent aujourd'hui, coach.",
     "close": "Fermer",
-    "hint": "F7 pour ouvrir ou fermer. Rien n'est envoyé au jeu.",
+    "hint": "Rien n'est envoyé au jeu.",
     "breakingEmpty": "Aucune dépêche ces trois dernières semaines.",
     "prev": "‹ Précédent",
     "next": "Suivant ›",
     "page": "{{n}} / {{total}}",
     "tabs": {
+      "home": "Jour de match",
       "today": "Aujourd'hui",
       "gazette": "Gazette",
       "breaking": "Dépêches",
       "match": "Avant-match"
+    },
+    "wire": "Le fil",
+    "poster": {
+      "us": "Notre homme en forme",
+      "them": "Leur danger"
     },
     "match": {
       "empty": "Pas de match prévu pour l'instant.",

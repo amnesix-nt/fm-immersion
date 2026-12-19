@@ -12,7 +12,7 @@
     <RootNamespace>Archivix</RootNamespace>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <Version>0.8.0</Version>
+    <Version>0.10.0</Version>
     <FMDir Condition="'$(FMDir)' == ''">$(FM27_DIR)</FMDir>
     <FMDir Condition="'$(FMDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Football Manager 27</FMDir>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
@@ -35,6 +35,7 @@
     <ProjectReference Include="stubs\SI.Interop\SI.Interop.csproj" Private="false" />
     <ProjectReference Include="stubs\FM.UI\FM.UI.csproj" Private="false" />
     <ProjectReference Include="stubs\UnityEngine.UIElementsModule\UnityEngine.UIElementsModule.csproj" Private="false" />
+    <ProjectReference Include="stubs\UnityEngine.ImageConversionModule\UnityEngine.ImageConversionModule.csproj" Private="false" />
     <ProjectReference Include="stubs\UnityEngine.TextCoreTextEngineModule\UnityEngine.TextCoreTextEngineModule.csproj" Private="false" />
     <ProjectReference Include="stubs\UnityEngine.TextRenderingModule\UnityEngine.TextRenderingModule.csproj" Private="false" />
     <ProjectReference Include="stubs\Unity.InputSystem\Unity.InputSystem.csproj" Private="false" />
@@ -54,6 +55,7 @@
     <Reference Include="$(FMDir)\BepInEx\interop\SI.Interop.dll" Private="false" />
     <Reference Include="$(FMDir)\BepInEx\interop\FM.UI.dll" Private="false" />
     <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.UIElementsModule.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.ImageConversionModule.dll" Private="false" />
     <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.TextCoreTextEngineModule.dll" Private="false" />
     <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.TextRenderingModule.dll" Private="false" />
     <Reference Include="$(FMDir)\BepInEx\interop\Unity.InputSystem.dll" Private="false" />

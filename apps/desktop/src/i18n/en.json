@@ -7646,16 +7646,22 @@
     "heading": "FM Immersion",
     "empty": "Nothing urgent today, boss.",
     "close": "Close",
-    "hint": "F7 to open or close. Nothing is sent to the game.",
+    "hint": "Nothing is sent to the game.",
     "breakingEmpty": "No breaking news in the last three weeks.",
     "prev": "‹ Previous",
     "next": "Next ›",
     "page": "{{n}} / {{total}}",
     "tabs": {
+      "home": "Matchday",
       "today": "Today",
       "gazette": "Gazette",
       "breaking": "Breaking",
       "match": "Pre-match"
+    },
+    "wire": "The wire",
+    "poster": {
+      "us": "Our man in form",
+      "them": "Their threat"
     },
     "match": {
       "empty": "No match scheduled yet.",

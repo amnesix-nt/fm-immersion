@@ -80,7 +80,8 @@ fn facepack_path(plugin_folder: &Path, id: &str, refresh: bool) -> Option<PathBu
     guard.as_ref()?.1.get(id).cloned()
 }
 
-pub fn face_bytes(plugin_folder: &Path, id: &str, refresh: bool) -> Option<Vec<u8>> {
+/// Fichier de la photo de `id` (facepack, sinon portrait noté par le plugin des visages), 4 Mo au plus.
+pub fn face_path(plugin_folder: &Path, id: &str, refresh: bool) -> Option<PathBuf> {
     if id.is_empty() || id.len() > 12 || !id.chars().all(|c| c.is_ascii_digit()) || !plugin_folder.is_absolute() {
         return None;
     }
@@ -89,7 +90,11 @@ pub fn face_bytes(plugin_folder: &Path, id: &str, refresh: bool) -> Option<Vec<u
     if meta.len() > MAX_BYTES {
         return None;
     }
-    std::fs::read(path).ok()
+    Some(path)
+}
+
+pub fn face_bytes(plugin_folder: &Path, id: &str, refresh: bool) -> Option<Vec<u8>> {
+    std::fs::read(face_path(plugin_folder, id, refresh)?).ok()
 }
 
 /// Photo du joueur `id` (identifiant FM) trouvée dans un facepack, en octets ; vide s'il n'y en a pas.
@@ -102,6 +107,17 @@ pub async fn fm_face(folder: String, id: String, refresh: Option<bool>) -> tauri
         .ok()
         .flatten();
     tauri::ipc::Response::new(bytes.unwrap_or_default())
+}
+
+/// Chemin de la photo du joueur `id` sur le PC, pour l'accueil « Jour de match » dans FM27 : le plugin lit lui-même
+/// l'image. Rien s'il n'y en a pas.
+#[tauri::command]
+pub async fn fm_face_path(folder: String, id: String) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || face_path(Path::new(&folder), &id, false))
+        .await
+        .ok()
+        .flatten()
+        .map(|p| p.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]
@@ -129,6 +145,7 @@ mod tests {
         std::fs::write(faces.join("config.xml"), b"<record/>").unwrap();
         assert_eq!(face_bytes(&plugin, "63036055", true).as_deref(), Some(&b"face"[..]));
         assert_eq!(face_bytes(&plugin, "123", false), None);
+        assert_eq!(face_path(&plugin, "63036055", false), Some(faces.join("63036055.png")));
         assert_eq!(face_bytes(&plugin, "14007373", false).as_deref(), Some(&b"blog"[..]));
         assert_eq!(face_bytes(&plugin, "14007374", false), None);
         assert_eq!(face_id("fmb_face_person_1000050_portrait").as_deref(), Some("1000050"));

@@ -13,6 +13,17 @@ namespace UnityEngine.UIElements
     public enum FlexDirection { Column, ColumnReverse, Row, RowReverse }
     public enum WhiteSpace { Normal, NoWrap, Pre, PreWrap }
     public enum LengthUnit { Pixel, Percent }
+    [Flags] public enum VersionChangeType { StyleSheet = 16, Styles = 32, Repaint = 2048 }
+
+    public enum TrickleDown { NoTrickleDown, TrickleDown }
+    public enum Overflow { Visible, Hidden }
+    public enum BackgroundSizeType { Length, Cover, Contain }
+    public enum BackgroundPositionKeyword { Center, Top, Bottom, Left, Right }
+    public struct StyleBackground { public StyleBackground(Texture2D v) => throw null; }
+    public struct BackgroundSize { public BackgroundSize(BackgroundSizeType sizeType) => throw null; }
+    public struct StyleBackgroundSize { public static implicit operator StyleBackgroundSize(BackgroundSize v) => throw null; }
+    public struct BackgroundPosition { public BackgroundPosition(BackgroundPositionKeyword keyword) => throw null; }
+    public struct StyleBackgroundPosition { public static implicit operator StyleBackgroundPosition(BackgroundPosition v) => throw null; }
 
     public struct Length { public Length(float value, LengthUnit unit) => throw null; }
     public struct StyleLength
@@ -70,12 +81,27 @@ namespace UnityEngine.UIElements
         public StyleEnum<Justify> justifyContent { get => throw null; set => throw null; }
         public StyleEnum<DisplayStyle> display { get => throw null; set => throw null; }
         public StyleEnum<FlexDirection> flexDirection { get => throw null; set => throw null; }
+        public StyleLength flexBasis { get => throw null; set => throw null; }
+        public StyleLength maxWidth { get => throw null; set => throw null; }
+        public StyleLength letterSpacing { get => throw null; set => throw null; }
+        public StyleFloat opacity { get => throw null; set => throw null; }
+        public StyleEnum<Overflow> overflow { get => throw null; set => throw null; }
+        public StyleBackground backgroundImage { get => throw null; set => throw null; }
+        public StyleBackgroundSize backgroundSize { get => throw null; set => throw null; }
+        public StyleBackgroundPosition backgroundPositionY { get => throw null; set => throw null; }
         public StyleFloat flexGrow { get => throw null; set => throw null; }
         public StyleFloat flexShrink { get => throw null; set => throw null; }
         public StyleEnum<WhiteSpace> whiteSpace { get => throw null; set => throw null; }
         public StyleEnum<FontStyle> unityFontStyleAndWeight { get => throw null; set => throw null; }
         public StyleEnum<TextAnchor> unityTextAlign { get => throw null; set => throw null; }
         public StyleFontDefinition unityFontDefinition { get => throw null; set => throw null; }
+    }
+
+    public class IResolvedStyle : Il2CppSystem.Object
+    {
+        public IResolvedStyle(IntPtr pointer) : base(pointer) { }
+        public float fontSize => throw null;
+        public StyleFontDefinition unityFontDefinition => throw null;
     }
 
     public class EventCallback<T> : Il2CppSystem.MulticastDelegate
@@ -85,6 +111,8 @@ namespace UnityEngine.UIElements
     }
 
     public class EventBase : Il2CppSystem.Object { public EventBase(IntPtr pointer) : base(pointer) { } }
+    public class ClickEvent : EventBase { public ClickEvent(IntPtr pointer) : base(pointer) { } }
+    public class PointerDownEvent : EventBase { public PointerDownEvent(IntPtr pointer) : base(pointer) { } }
     public class MouseEnterEvent : EventBase { public MouseEnterEvent(IntPtr pointer) : base(pointer) { } }
     public class MouseLeaveEvent : EventBase { public MouseLeaveEvent(IntPtr pointer) : base(pointer) { } }
 
@@ -93,10 +121,23 @@ namespace UnityEngine.UIElements
         public VisualElement(IntPtr pointer) : base(pointer) { }
         public VisualElement() : base(IntPtr.Zero) => throw null;
         public PickingMode pickingMode { get => throw null; set => throw null; }
+        public string name { get => throw null; set => throw null; }
+        public void AddToClassList(string className) => throw null;
+        public bool ClassListContains(string cls) => throw null;
+        public Il2CppSystem.Object panel => throw null;
+        public Rect worldBound => throw null;
+        public IResolvedStyle resolvedStyle => throw null;
+        public VisualElement this[int index] => throw null;
+        public void Insert(int index, VisualElement element) => throw null;
+        public int IndexOf(VisualElement element) => throw null;
+        public void RemoveFromHierarchy() => throw null;
+        public void RegisterCallback<TEventType>(EventCallback<TEventType> callback, TrickleDown useTrickleDown) where TEventType : EventBase => throw null;
         public IStyle style => throw null;
         public void Add(VisualElement child) => throw null;
         public void Clear() => throw null;
+        public int childCount => throw null;
         public void BringToFront() => throw null;
+        public void IncrementVersion(VersionChangeType changeType) => throw null;
         public void RegisterCallback<TEventType>(EventCallback<TEventType> callback) where TEventType : EventBase => throw null;
     }
 
@@ -127,6 +168,14 @@ namespace UnityEngine.UIElements
         public bool multiline { get => throw null; set => throw null; }
         public int maxLength { get => throw null; set => throw null; }
         public string value { get => throw null; set => throw null; }
+    }
+
+    public class StyleSheet : ScriptableObject
+    {
+        public StyleSheet(IntPtr pointer) : base(pointer) { }
+        public Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color> colors { get => throw null; set => throw null; }
+        public int contentHash { get => throw null; set => throw null; }
+        public void MarkAsChanged() => throw null;
     }
 
     public class PanelSettings : ScriptableObject

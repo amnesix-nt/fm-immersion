@@ -9,6 +9,7 @@ namespace UnityEngine
         public Object(IntPtr pointer) : base(pointer) { }
         public string name { get => throw null; set => throw null; }
         public HideFlags hideFlags { get => throw null; set => throw null; }
+        public int GetInstanceID() => throw null;
         public static Il2CppArrayBase<T> FindObjectsOfType<T>() where T : Object => throw null;
         public static T Instantiate<T>(T original) where T : Object => throw null;
         public static void DontDestroyOnLoad(Object target) => throw null;
@@ -46,6 +47,12 @@ namespace UnityEngine
         public Texture(IntPtr pointer) : base(pointer) { }
     }
 
+    public sealed class Texture2D : Texture
+    {
+        public Texture2D(IntPtr pointer) : base(pointer) { }
+        public Texture2D(int width, int height) : base(IntPtr.Zero) => throw null;
+    }
+
     public class RenderTexture : Texture
     {
         public RenderTexture(IntPtr pointer) : base(pointer) { }
@@ -53,6 +60,8 @@ namespace UnityEngine
 
     [Flags]
     public enum HideFlags { None = 0, HideInHierarchy = 1, HideInInspector = 2, DontSaveInEditor = 4, NotEditable = 8, DontSaveInBuild = 16, DontUnloadUnusedAsset = 32, DontSave = 52, HideAndDontSave = 61 }
+
+    public struct Rect { public float y { get => throw null; set => throw null; } }
 
     public struct Color
     {

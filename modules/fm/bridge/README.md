@@ -19,6 +19,7 @@ le club et le prochain match via le système de bindings de l'interface du jeu, 
 | `src/FmBindingReader.cs` | Lecture groupée des bindings (chemins texte, ex. `game.GameCurrentManagerClubTeam/Club/Squad`) |
 | `src/PressWindow.cs` | Conférence de presse FM Immersion affichée par-dessus FM27 (UI Toolkit), réponses écrites pour l'appli |
 | `src/TodayWindow.cs` | Écrans FM Immersion (F7) : onglets Aujourd'hui, Gazette, Dépêches, Avant-match, préparés par l'appli |
+| `src/SkinPalette.cs` | Skin FM Immersion, couche palette (expérimental, `SkinEnJeu`) : écrans de FM27 repeints en bleu nuit et ambre, en mémoire |
 | `src/Feuille.cs` | Skin « Feuille de match » : couleurs et blocs communs de nos écrans en jeu (F7, conférence) |
 | `src/Probe.cs` | Sonde de découverte (`/api/probe`, `/api/properties`, `/api/refprops`) et file du thread principal |
 | `config/chemins.json` | **Données supplémentaires sans recompiler** : chemins lus à chaque instantané (bloc `custom`) |
@@ -308,3 +309,26 @@ F7 ouvre quatre onglets : Aujourd'hui (prochain match, mot de l'adjoint, une), G
 Dépêches (trois dernières semaines), Avant-match (lieu, classement, entraîneur et buteurs adverses, avis du jeu). Fichier
 `fmimmersion-aujourdhui.json` au format `fmi-aujourdhui/2` (le format /1 reste lu). La conférence de presse (F8) prend
 le même habillage. Aucune nouvelle méthode d'interop : seulement les styles déjà utilisés, compilés avec les modèles.
+
+**0.9.0** : skin FM Immersion, couche « palette » (`SkinPalette.cs`, réglage `SkinEnJeu`, coupé par défaut, expérimental).
+FM27 décrit ses couleurs dans des feuilles de style UI Toolkit en mémoire, dont une feuille de variables commune
+(`FigmaStyleVariables`, 805 couleurs, relevée hors jeu le 19/12/2026). Le plugin remplace dans leurs tables de couleurs
+la famille des violets (teinte 235° à 335°) : foncés en bleu nuit, vifs en ambre soutenu, clairs en ambre pâle ; le
+reste ne bouge pas, ni les feuilles des compétitions sous licence. Aucun fichier du jeu n'est modifié, F9 remet le
+thème d'origine, retirer le réglage annule tout. Membres d'interop utilisés (présents dans les vraies DLL, vérifiés
+hors jeu) : `StyleSheet.colors`, `contentHash`, `MarkAsChanged()`, `VisualElement.IncrementVersion(VersionChangeType)`,
+`Object.GetInstanceID()`, `Keyboard.f9Key`. **Non encore essayé en jeu** : à vérifier, que les écrans déjà ouverts
+se repeignent bien (sinon, seuls les écrans ouverts ensuite le seront).
+
+**0.10.0, habillage** (`SkinChrome.cs`, avec `SkinEnJeu`) : les écrans du jeu prennent l'allure « Jour de match » par des
+styles posés sur leurs éléments, retrouvés par nom : barres du haut sans le dégradé du club (fond presque noir, filet
+ambre), fond des écrans bleu nuit, tuiles (`layout-block-base-container`) à angles vifs avec liseré ambre.
+
+**0.10.0** : accueil « Jour de match » (`Affiche.cs`, `TodayWindow.cs`), fondu dans l'interface du jeu, sans touche : une
+entrée « FM Immersion » est ajoutée en tête du menu principal de FM27 (`ManagingClubButtons`) et la page est une couche
+du document du jeu, au-dessus de `MenuBody`/`ReportBody`, avec la police de son menu ; un clic dans la barre de titre du
+jeu la referme. Attention : une compilation `-p:Stubs=true` ne tourne pas en jeu (types de style différents), il faut
+compiler avec les vraies DLL du jeu. Contenu : affiche du prochain match (notre club en ambre), duel de notre buteur et du leur (photo lue sur le PC du
+joueur par `ImageConversion.LoadImage`, chemin donné par l'appli dans le bloc facultatif `poster`, initiale en grand
+sans photo), mot de l'adjoint, cartes gazette, dépêches et avant-match, fil en bas. Gazette et dépêches en colonne de
+lecture sombre. La conférence de presse garde la feuille de papier. Toujours rien d'envoyé au jeu.
