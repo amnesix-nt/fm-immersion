@@ -7878,7 +7878,8 @@
           "pricey": "Expensive for his level",
           "good": "Good player for you",
           "level": "Level of your squad"
-        }
+        },
+        "followed": "Among those you follow"
       },
       "key": {
         "level": "Level",
@@ -7891,6 +7892,42 @@
         "title": "His match stats",
         "minutes": "{{n}} min this season",
         "none": "Not read yet: they arrive on the next game day."
+      },
+      "call": {
+        "go": {
+          "label": "Go for it",
+          "why": "He takes {{over}}'s place and his price holds up.",
+          "whyFree": "He takes a free spot in your eleven and his price holds up."
+        },
+        "bargain": {
+          "label": "Good bet",
+          "why": "Cheap for what he brings, with room to grow."
+        },
+        "watch": {
+          "label": "Scout him first",
+          "why": "Too many unknowns to sign: {{what}}."
+        },
+        "haggle": {
+          "label": "Negotiate",
+          "why": "Useful, but {{v}} is too much: aim for {{fair}}."
+        },
+        "budget": {
+          "label": "Over budget",
+          "why": "At {{v}}, he costs more than your transfer budget."
+        },
+        "pass": {
+          "label": "Pass",
+          "why": "He would do no better than {{over}}.",
+          "whyFree": "He adds nothing to your eleven."
+        },
+        "depth": {
+          "label": "Possible backup",
+          "why": "He covers the position without improving your eleven."
+        },
+        "unknown": {
+          "label": "To assess",
+          "why": "Not enough read to decide."
+        }
       }
     },
     "effectif": {

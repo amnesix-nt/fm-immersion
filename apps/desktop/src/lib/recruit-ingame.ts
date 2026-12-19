@@ -51,6 +51,8 @@ export interface RecruitLine {
   pitch: { slots: { x: number; y: number }[]; at: number; label: string } | null;
   /** L'argent : part du budget de transfert (0 à 1, null si inconnue), budget et salaire en clair. */
   money: { share: number | null; budget: string; wage: string };
+  /** La conclusion de l'adjoint : quoi faire de ce joueur (« Fonce », « Négocie », « Passe ton tour »…) et pourquoi, en une phrase. */
+  call: { label: string; tone: 'good' | 'warn' | 'bad' | 'info'; why: string };
   /** Tous ses attributs par famille, face au joueur du duel (`b` null sans rival) ; `key` : l'attribut pèse dans le rôle du projet. */
   /** « Peut-on compter sur lui ? » : ce qu'on sait de sa fiabilité, ligne par ligne, et le verdict d'ensemble. */
   trust: { verdict: string; tone: 'good' | 'warn' | 'bad' | 'info'; rows: { label: string; value: string; tone: 'good' | 'warn' | 'bad' | 'info' }[] };
@@ -118,6 +120,9 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
     ...rows.map(({ target, best }) => ({ ca: best?.fit ?? null, age: target.age, valueRaw: (target as StoredTarget).value })),
   ].flatMap((r) => (r.ca == null ? [] : [{ ca: r.ca, age: r.age, valueRaw: r.valueRaw }]));
   const market = valueModel(priced);
+  // Rang de chaque cible parmi les joueurs suivis qui joueraient au même poste du onze.
+  const bySlot = new Map<unknown, number[]>();
+  for (const r of rows) if (r.best) bySlot.set(r.best.slot, [...(bySlot.get(r.best.slot) ?? []), r.best.fit]);
   return rows.map(({ target, best }) => {
     const p = target as StoredTarget;
     const hasAttrs = Object.keys(p.attributes).length > 0;
@@ -249,6 +254,15 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
         worthRows.push({ label: t('ingameToday.recruit.worth.price'), value: t('ingameToday.recruit.trust.unknown'), tone: 'info' });
       }
     }
+    let fairText = '';
+    if (best) {
+      const peersT = bySlot.get(best.slot) ?? [];
+      if (peersT.length > 1) {
+        const rk = 1 + peersT.filter((f) => f > best.fit).length;
+        worthRows.push({ label: t('ingameToday.recruit.worth.followed'), value: t('ingameToday.recruit.worth.rankValue', { rank: rk, total: peersT.length }), tone: rk === 1 ? 'good' : 'info' });
+      }
+      if (market.n > 0 && typeof p.age === 'number') fairText = money.format(market.value(best.fit, p.age));
+    }
     if (typeof p.age === 'number') {
       const k = p.age <= 21 ? 'rising' : p.age <= 24 ? 'growing' : p.age <= 29 ? 'prime' : p.age <= 31 ? 'late' : 'old';
       worthRows.push({ label: t('ingameToday.recruit.worth.age'), value: t(`ingameToday.recruit.worth.ageValue.${k}`, { n: p.age }), tone: k === 'rising' || k === 'growing' ? 'good' : k === 'prime' ? 'info' : k === 'late' ? 'warn' : 'bad' });
@@ -286,6 +300,35 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
         });
       if (rowsS.length) data = { minutes: t('ingameToday.recruit.data.minutes', { n: Math.round(ms.minutes ?? 0) }), rows: rowsS };
     }
+    // La conclusion : une seule consigne, la première règle qui s'applique.
+    const priceNow = typeof p.value === 'number' && p.value > 0 ? p.value : null;
+    const tooDear = priceNow != null && budget != null && priceNow > budget;
+    const overName = best?.over?.name ?? '';
+    const ck: string = !best
+      ? 'unknown'
+      : tooDear
+        ? 'budget'
+        : best.verdict === 'none' || (best.verdict !== 'starter' && levelTone === 'bad')
+          ? 'pass'
+          : ratio != null && ratio >= 1.4
+            ? 'haggle'
+            : trust.tone === 'bad' && (know == null || know < 50)
+              ? 'watch'
+              : best.verdict === 'starter'
+                ? 'go'
+                : (ratio != null && ratio <= 0.7) || (typeof p.age === 'number' && p.age <= 23)
+                  ? 'bargain'
+                  : 'depth';
+    const call: RecruitLine['call'] = {
+      label: t(`ingameToday.recruit.call.${ck}.label`),
+      tone: ck === 'go' || ck === 'bargain' ? 'good' : ck === 'pass' || ck === 'budget' ? 'bad' : ck === 'unknown' || ck === 'depth' ? 'info' : 'warn',
+      why: t(`ingameToday.recruit.call.${ck}.${(ck === 'pass' || ck === 'go') && !overName ? 'whyFree' : 'why'}`, {
+        over: overName,
+        v: priceNow != null ? money.format(priceNow) : '',
+        fair: fairText,
+        what: trustRows.find((r) => r.tone === 'bad')?.label ?? '',
+      }),
+    };
     const pitch: RecruitLine['pitch'] = best ? { slots: project.slots.map((sl) => ({ x: Math.round(sl.x), y: Math.round(sl.y) })), at: project.slots.indexOf(best.slot), label: pos } : null;
     const nat = p.nationality ?? '';
     const chips = [
@@ -325,6 +368,7 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
       attrs,
       trust,
       worth,
+      call,
       data,
       money: {
         share: value != null && budget != null && budget > 0 ? Math.min(1, value / budget) : null,

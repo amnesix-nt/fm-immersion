@@ -196,6 +196,9 @@ public sealed class Recrue
         return f;
     }
 
+    /// <summary>Couleur d'une conclusion : « info » reste bleu (une doublure possible n'est pas un inconnu).</summary>
+    static Color TC2(string tone) => ToneCol(tone);
+
     static Color TC(string tone) => tone == "info" ? Mute : ToneCol(tone);
 
     /// <summary>Un bloc de preuves : titre, verdict en tampon, puis une ligne par fait (pastille, libellé, valeur).</summary>
@@ -274,20 +277,18 @@ public sealed class Recrue
             var tx0 = 14f + fs + 10f;
             var l1 = (CardH - 44f) / 2f;
             L.Add(T(q.Name, tx0, cy + l1, 232f - tx0, 16, 12.5f, White, true));
-            if (q.Price.Length > 0) L.Add(T(q.Price, 232, cy + l1, 80, 16, 11, q.PriceTone == "bad" ? Red : Soft, true, TextAnchor.MiddleRight));
+            if (q.Price.Length > 0) L.Add(T(q.Price, 214, cy + l1, 80, 16, 11, q.PriceTone == "bad" ? Red : Soft, true, TextAnchor.MiddleRight));
             L.Add(T(q.Sub, tx0, cy + l1 + 15, 312f - tx0, 14, 10, Soft));
-            // Troisième ligne : ce qu'il apporte au onze, puis ce qu'il vaut.
-            var vl = T(q.Verdict.ToUpperInvariant(), tx0, cy + l1 + 30, 150, 13, 9.5f, qt, true);
+            // Troisième ligne : la conclusion de l'adjoint (0.20.0), puis ce qu'il apporte au onze. Une seule couleur
+            // par joueur, celle de la conclusion : avant, la lettre de projet prenait la couleur d'un autre jugement.
+            var mark = q.Call != null && q.Call.Label.Length > 0 ? TC2(q.Call.Tone) : q.Worth != null ? TC2(q.Worth.Tone) : qt;
+            var l3 = q.Call != null && q.Call.Label.Length > 0 ? q.Call.Label : q.Worth != null && q.Worth.Verdict.Length > 0 ? q.Worth.Verdict : q.Verdict;
+            var vl = T(l3.ToUpperInvariant(), tx0, cy + l1 + 30, 150, 13, 9.5f, mark, true);
             vl.style.letterSpacing = 1.1f * S;
             L.Add(vl);
-            if (q.Worth != null && q.Worth.Verdict.Length > 0)
-            {
-                var wx = tx0 + q.Verdict.Length * 6.3f + 12f;
-                var wv = T("· " + q.Worth.Verdict.ToUpperInvariant(), wx, cy + l1 + 30, 312f - wx, 13, 9.5f, ToneCol(q.Worth.Tone), true);
-                wv.style.letterSpacing = 0.8f * S;
-                L.Add(wv);
-            }
-            if (q.Grade.Length > 0) L.Add(T(q.Grade, 318, cy + (CardH - 40f) / 2f, 40, 40, 26, qt, true, TextAnchor.MiddleCenter));
+            if (l3 != q.Verdict) L.Add(T("· " + q.Verdict, tx0 + l3.Length * 6.6f + 12f, cy + l1 + 30, 120, 13, 9.5f, Soft));
+            var big = q.Worth != null && q.Worth.Fit.Length > 0 ? q.Worth.Fit : q.Grade;
+            if (big.Length > 0) L.Add(T(big, 300, cy + (CardH - 40f) / 2f, 60, 40, big.Length > 2 ? 19 : 26, mark, true, TextAnchor.MiddleCenter));
             // Le liseré de droite dit la fiabilité.
             if (q.Trust != null) L.Add(B(RailW - 4, cy + 6, 3, CardH - 12, q.Trust.Tone == "info" ? Mute : ToneCol(q.Trust.Tone)));
             cy += CardH;
@@ -306,26 +307,42 @@ public sealed class Recrue
         if (first.Length > 0) L.Add(T(first.ToUpperInvariant(), 514, 8, 300, 20, 14, new Color(0.62f, 0.79f, 0.93f, 1f), true));
         var size = Math.Min(42f, 300f / Math.Max(1, last.Length) / 0.6f);
         L.Add(T(last.ToUpperInvariant(), 512, first.Length > 0 ? 24 : 12, 310, 48, size, White, true));
-        // Le verdict en pastille pleine, puis la phrase de l'adjoint.
+        // Ce qu'il apporte au onze, en pastille, puis ses étiquettes sur la même ligne.
         var head = p.Verdict + (p.Pos.Length > 0 ? " · " + p.Pos : "");
-        var vw = Math.Min(300f, 24f + head.Length * 9.2f);
-        var vd = T(head.ToUpperInvariant(), 514, 78, vw, 30, 15, Bg, true, TextAnchor.MiddleCenter, tone);
+        var vw = Math.Min(240f, 20f + head.Length * 8f);
+        var vd = T(head.ToUpperInvariant(), 514, 66, vw, 22, 12, Bg, true, TextAnchor.MiddleCenter, tone);
         vd.style.letterSpacing = 1f * S;
         L.Add(vd);
-        var say = T("« " + p.Line + " »", 830, 10, 300, 62, 12.5f, soft, false, TextAnchor.UpperLeft);
-        say.style.unityFontStyleAndWeight = FontStyle.Italic;
-        say.style.whiteSpace = WhiteSpace.Normal;
-        L.Add(say);
-        // Les étiquettes : âge, postes, club, nationalité, contrat.
-        var cx = 830f;
+        var cx = 514f;
         foreach (var chip in p.Chips.Take(5))
         {
-            var cw = 16f + Math.Min(chip.Length, 22) * 6.2f;
-            if (cx + cw > 1134f) break;
-            var c = T(chip, cx, 82, cw, 22, 10.5f, Ink, false, TextAnchor.MiddleCenter, panel);
+            var cw = 14f + Math.Min(chip.Length, 20) * 6f;
+            if (cx + cw > 826f) break;
+            var c = T(chip, cx, 92, cw, 20, 10, Ink, false, TextAnchor.MiddleCenter, panel);
             Border(c, new Color(0.165f, 0.212f, 0.267f, 1f));
             L.Add(c);
-            cx += cw + 5f;
+            cx += cw + 4f;
+        }
+        // La conclusion de l'adjoint (0.20.0) : une consigne, en bloc plein, et sa raison. Sans elle, sa phrase.
+        if (p.Call != null && p.Call.Label.Length > 0)
+        {
+            var cc = TC2(p.Call.Tone);
+            L.Add(B(838, 12, 300, 100, new Color(cc.r, cc.g, cc.b, 0.16f)));
+            L.Add(B(838, 12, 5, 100, cc));
+            var ct = T(d.Ui.Adjoint.ToUpperInvariant(), 856, 18, 270, 14, 9.5f, Soft, true);
+            ct.style.letterSpacing = 1.8f * S;
+            L.Add(ct);
+            L.Add(T(p.Call.Label.ToUpperInvariant(), 856, 32, 276, 36, p.Call.Label.Length > 14 ? 20 : 26, cc, true));
+            var why = T(p.Call.Why, 856, 68, 274, 40, 11.5f, soft, false, TextAnchor.UpperLeft);
+            why.style.whiteSpace = WhiteSpace.Normal;
+            L.Add(why);
+        }
+        else
+        {
+            var say = T("« " + p.Line + " »", 838, 14, 296, 96, 12.5f, soft, false, TextAnchor.UpperLeft);
+            say.style.unityFontStyleAndWeight = FontStyle.Italic;
+            say.style.whiteSpace = WhiteSpace.Normal;
+            L.Add(say);
         }
 
         // La décision : cinq réponses courtes et colorées, chacune avec sa raison en petit.
@@ -708,6 +725,8 @@ sealed class RecruitPlayer
     public RecruitTrust? Trust { get; init; }
     /// <summary>« Est-ce un bon coup ? » (0.19.0) : niveau face au groupe, prix face au niveau, âge.</summary>
     public RecruitWorth? Worth { get; init; }
+    /// <summary>La conclusion de l'adjoint : quoi faire de ce joueur, et pourquoi (0.20.0).</summary>
+    public RecruitCall? Call { get; init; }
     /// <summary>Ses stats de match situées dans notre ligne (0.19.0).</summary>
     public RecruitStats? Data { get; init; }
 }
@@ -762,6 +781,13 @@ sealed class RecruitStat
     public string Value { get; init; } = "";
     public float? Rank { get; init; }
     public string Tone { get; init; } = "info";
+}
+
+sealed class RecruitCall
+{
+    public string Label { get; init; } = "";
+    public string Tone { get; init; } = "info";
+    public string Why { get; init; } = "";
 }
 
 sealed class RecruitWorth
