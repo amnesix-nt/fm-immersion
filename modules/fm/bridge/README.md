@@ -19,7 +19,8 @@ le club et le prochain match via le système de bindings de l'interface du jeu, 
 | `src/FmBindingReader.cs` | Lecture groupée des bindings (chemins texte, ex. `game.GameCurrentManagerClubTeam/Club/Squad`) |
 | `src/PressWindow.cs` | Conférence de presse FM Immersion affichée par-dessus FM27 (UI Toolkit), réponses écrites pour l'appli |
 | `src/TodayWindow.cs` | Écrans FM Immersion (F7) : onglets Aujourd'hui, Gazette, Dépêches, Avant-match, préparés par l'appli |
-| `src/SkinPalette.cs` | Skin FM Immersion, couche palette (expérimental, `SkinEnJeu`) : écrans de FM27 repeints en bleu nuit et ambre, en mémoire |
+| `src/Skin.cs` | Fondations du skin « La Marge » (`SkinEnJeu`) : interrupteur F9 qui retire tout ce que le plugin pose dans les écrans du jeu, mesure du coût par image (`SkinMesure`), visages lus hors du thread du jeu avec cache borné |
+| `src/SkinSurvey.cs` | Outil d'étude (`SkinReleves`) : relevé en lecture seule de la structure des écrans de FM27 |
 | `src/Feuille.cs` | Skin « Feuille de match » : couleurs et blocs communs de nos écrans en jeu (F7, conférence) |
 | `src/Probe.cs` | Sonde de découverte (`/api/probe`, `/api/properties`, `/api/refprops`) et file du thread principal |
 | `config/chemins.json` | **Données supplémentaires sans recompiler** : chemins lus à chaque instantané (bloc `custom`) |
@@ -309,6 +310,8 @@ F7 ouvre quatre onglets : Aujourd'hui (prochain match, mot de l'adjoint, une), G
 Dépêches (trois dernières semaines), Avant-match (lieu, classement, entraîneur et buteurs adverses, avis du jeu). Fichier
 `fmimmersion-aujourdhui.json` au format `fmi-aujourdhui/2` (le format /1 reste lu). La conférence de presse (F8) prend
 le même habillage. Aucune nouvelle méthode d'interop : seulement les styles déjà utilisés, compilés avec les modèles.
+
+**0.12.0, fondations de « La Marge »** (19/12/2026, cahier de conception validé par le joueur) : l'habillage en mémoire est retiré (`SkinPalette.cs` et `SkinChrome.cs` supprimés : plus aucune couleur repeinte ni élément du jeu retouché, donc plus aucun balayage de l'interface). `Skin.cs` : F9 retire ou remet tout ce que le plugin pose (marge, repères, case du Portail) ; une erreur remet d'abord le jeu d'origine ; la page du Portail est construite avant de cacher le contenu du jeu ; visages chargés hors du thread du jeu, un décodage par image, 48 en cache au plus ; coût par image noté au journal avec `SkinMesure`.
 
 **0.9.0** : skin FM Immersion, couche « palette » (`SkinPalette.cs`, réglage `SkinEnJeu`, coupé par défaut, expérimental).
 FM27 décrit ses couleurs dans des feuilles de style UI Toolkit en mémoire, dont une feuille de variables commune

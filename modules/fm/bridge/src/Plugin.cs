@@ -23,7 +23,7 @@ public class Plugin : BasePlugin
     // Dossier où le plugin écrit ses instantanés (réglage BepInEx\config\fr.archivix.bridge.cfg,
     // que FM Immersion renseigne à l'installation ; par défaut le dossier de données FM27 dans Documents).
     internal static string DataDir = null!;
-    internal static bool ReadTactic = true, ReadEffectiveness, ReadLineup, ReadExtended, ReadTargets, WriteDiscovery = true, LocalServer, ReadLive = true, PressInGame = true, TodayInGame = true, PlaceTraining = true, ListenActions, SkinInGame, SkinSurvey;
+    internal static bool ReadTactic = true, ReadEffectiveness, ReadLineup, ReadExtended, ReadTargets, WriteDiscovery = true, LocalServer, ReadLive = true, PressInGame = true, TodayInGame = true, PlaceTraining = true, ListenActions, SkinInGame, SkinSurvey, SkinMeasure;
     bool _discovered;
     internal static int RereadSeconds = 300;
     // 0.6.3 : match en cours (tenu par LiveLoop) et lecture complète en cours. Une lecture complète lancée juste avant le
@@ -75,11 +75,14 @@ public class Plugin : BasePlugin
         ListenActions = Config.Bind("Archivix", "EcouteActions", false,
             "Noter dans archivix-actions.jsonl ce que tu fais dans FM27 (titulaires, entraînement individuel…) pour préparer leur automatisation. Outil d'étude, sans effet sur la partie.").Value;
         SkinInGame = Config.Bind("Archivix", "SkinEnJeu", false,
-            "Skin FM Immersion (expérimental) : repeint les écrans de FM27 en bleu nuit et ambre, en mémoire seulement (aucun fichier du jeu modifié). F9 remet le thème du jeu ou le skin. Ne change rien à la partie.").Value;
+            "Skin FM Immersion « La Marge » (expérimental) : ton adjoint annote les écrans de FM27 dans une marge à droite. Aucun fichier du jeu modifié, l'apparence du jeu n'est pas touchée. F9 retire tout ou le remet. Ne change rien à la partie.").Value;
         SkinSurvey = Config.Bind("Archivix", "SkinReleves", false,
-            "Outil d'étude du skin : note une fois la structure de chaque écran de FM27 dans BepInEx\\config\\fmimmersion-skin-releves-2. Peut faire une courte saccade à la première visite d'un écran. Sans effet sur la partie.").Value;
+            "Outil d'étude du skin : note une fois la structure de chaque écran de FM27 dans BepInEx\\config\\fmimmersion-skin-releves-3. Peut faire une courte saccade à la première visite d'un écran. Sans effet sur la partie.").Value;
+        SkinMeasure = Config.Bind("Archivix", "SkinMesure", false,
+            "Outil d'étude du skin : note dans le journal, toutes les 10 secondes, le temps que FM Immersion prend sur chaque image du jeu. Sans effet sur la partie.").Value;
         AddComponent<MainThread>();
-        if (SkinInGame) { AddComponent<SkinPalette>(); AddComponent<SkinChrome>(); }
+        AddComponent<Skin>();
+        if (SkinSurvey) AddComponent<SkinSurvey>();
         if (TodayInGame) { AddComponent<TodayWindow>(); TodayWindow.StartWatcher(); }
         if (PressInGame) { AddComponent<PressWindow>(); PressWindow.StartWatcher(); }
         if (PlaceTraining) TrainingPlacer.StartWatcher();

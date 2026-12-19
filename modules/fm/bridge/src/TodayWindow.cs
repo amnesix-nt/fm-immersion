@@ -33,7 +33,7 @@ public class TodayWindow : MonoBehaviour
     int _errors;
     float _scanAt;
     // Notre page, posée DANS le Portail du jeu (voir Attach).
-    readonly Dictionary<string, Texture2D?> _faces = new();
+    int _facesRev;
     VisualElement? _layer;
 
     // ---------- lecture du fichier (thread à part, jamais sur le thread du jeu) ----------
@@ -66,8 +66,18 @@ public class TodayWindow : MonoBehaviour
     void Update()
     {
         if (_stopped) return;
+        var t0 = Meter.Start();
         try
         {
+            // F9 : tout ce que nous posons dans les écrans du jeu est retiré, le jeu reste d'origine.
+            if (!Skin.On) { Detach(); DetachMarge(); return; }
+            // Des visages demandés sont arrivés : on redessine une fois.
+            if (_facesRev != Faces.Revision)
+            {
+                _facesRev = Faces.Revision;
+                _mData = null;
+                if (_layer != null && !_game) Rebuild();
+            }
             var inc = _incoming;
             if (inc != null)
             {
@@ -83,7 +93,15 @@ public class TodayWindow : MonoBehaviour
             // Ni touche ni fenêtre : on s'installe dans le Portail du jeu, et on s'y réinstalle à chaque retour dessus.
             if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 0.5f; Attach(); AttachMarge(); }
         }
-        catch (Exception e) { Fail("image", e); }
+        catch (Exception e) { Restore(); Fail("image", e); }
+        finally { Meter.Stop(t0); }
+    }
+
+    /// <summary>Retire tout ce que nous avons posé et remontre ce que nous avions caché : le jeu d'origine.</summary>
+    void Restore()
+    {
+        try { Detach(); } catch { }
+        try { DetachMarge(); } catch { }
     }
 
     // ---------- installation dans l'interface du jeu ----------
@@ -160,6 +178,8 @@ public class TodayWindow : MonoBehaviour
         _game = game;
         if (_cell == null || _layer == null || _back == null) return;
         ShowGame();
+        // Notre page est construite AVANT de cacher quoi que ce soit du jeu : si elle échoue, la vue du jeu reste.
+        if (!game && !Rebuild()) game = _game = true;
         if (!game)
         {
             var n = _cell.childCount;
@@ -175,7 +195,6 @@ public class TodayWindow : MonoBehaviour
         }
         _layer.style.display = game ? DisplayStyle.None : DisplayStyle.Flex;
         _back.style.display = game ? DisplayStyle.Flex : DisplayStyle.None;
-        if (!game) Rebuild();
     }
 
     // ---------- « La Marge » ----------
@@ -280,7 +299,7 @@ public class TodayWindow : MonoBehaviour
         var b = Bubble(n, n.Num > 0 ? 18f : 9f);
         b.style.marginRight = 8; b.style.marginTop = n.Num > 0 ? 1 : 5;
         row.Add(b);
-        var tex = n.Face.Length > 0 ? Face(n.Face) : null;
+        var tex = Faces.Get(n.Face);
         if (tex != null)
         {
             var f = new VisualElement();
@@ -336,7 +355,7 @@ public class TodayWindow : MonoBehaviour
         var body = root == null ? null : GameUi.Child(root, "MenuBody");
         var report = root == null ? null : GameUi.Child(root, "ReportBody");
         var screen = body != null && body.childCount > 0 ? body[0] : null;
-        var on = d != null && Plugin.SkinInGame && SkinPalette.On && screen != null && screen.name == "SquadScreen"
+        var on = d != null && Plugin.SkinInGame && screen != null && screen.name == "SquadScreen"
             && !(report != null && report.childCount > 0);
         if (!on) { DetachMarge(); return; }
         var grid = GameUi.Find(screen!, "GridLayoutElementContent", 0);
@@ -490,11 +509,11 @@ public class TodayWindow : MonoBehaviour
 
     // ---------- construction ----------
 
-    void Rebuild()
+    bool Rebuild()
     {
         try
         {
-            if (_layer == null) return;
+            if (_layer == null) return false;
             _layer.Clear();
             var d = _data;
             // Notre barre, sous celles du jeu : les écrans de FM Immersion, le club et la date du relevé.
@@ -526,7 +545,7 @@ public class TodayWindow : MonoBehaviour
                 var wait = Affiche.Text("Ouvre FM Immersion sur ton PC : il prépare ici ton jour de match, la gazette et les dépêches.", 18, Affiche.Text_);
                 wait.style.marginLeft = 48; wait.style.marginTop = 48;
                 _layer.Add(wait);
-                return;
+                return true;
             }
 
             switch (_tab)
@@ -535,8 +554,22 @@ public class TodayWindow : MonoBehaviour
                 case "breaking": BreakingTab(Column(), d); break;
                 default: Home(d); break;
             }
+            return true;
         }
-        catch (Exception e) { Fail("construction", e); }
+        catch (Exception e)
+        {
+            // Page incomplète : on la retire de la vue et on remontre le contenu du jeu.
+            Fail("construction", e);
+            try
+            {
+                ShowGame();
+                _game = true;
+                if (_layer != null) _layer.style.display = DisplayStyle.None;
+                if (_back != null) _back.style.display = DisplayStyle.Flex;
+            }
+            catch { }
+            return false;
+        }
     }
 
     void Go(string tab)
@@ -652,7 +685,7 @@ public class TodayWindow : MonoBehaviour
             Affiche.Pad(sc, 8, 6);
             foreach (var pl in sq.Players)
             {
-                var chip = Direct.Chip(Face(pl.Face), pl.Name, pl.Pos, pl.Line,
+                var chip = Direct.Chip(Faces.Get(pl.Face), pl.Name, pl.Pos, pl.Line,
                     pl.Tone == "info" ? Affiche.Soft : Affiche.Tone(pl.Tone), pl.Num, 40f);
                 chip.style.flexGrow = 0; chip.style.flexShrink = 0; chip.style.flexBasis = new StyleLength(StyleKeyword.Auto);
                 chip.style.marginBottom = 3;
@@ -746,27 +779,6 @@ public class TodayWindow : MonoBehaviour
         return e;
     }
 
-    /// <summary>Image d'un visage, lue une fois par fichier (PNG ou JPG du PC du joueur, 4 Mo au plus).</summary>
-    Texture2D? Face(string path)
-    {
-        if (path.Length == 0) return null;
-        if (_faces.TryGetValue(path, out var known)) return known;
-        Texture2D? tex = null;
-        try
-        {
-            var ext = Path.GetExtension(path).ToLowerInvariant();
-            if (Path.IsPathRooted(path) && (ext == ".png" || ext == ".jpg") && File.Exists(path) && new FileInfo(path).Length <= 4 * 1024 * 1024)
-            {
-                tex = new Texture2D(2, 2);
-                if (ImageConversion.LoadImage(tex, File.ReadAllBytes(path))) tex.hideFlags = HideFlags.HideAndDontSave;
-                else tex = null;
-            }
-        }
-        catch (Exception e) { tex = null; Fail("visage", e); }
-        _faces[path] = tex;
-        return tex;
-    }
-
     // ---------- gazette et dépêches ----------
 
     void GazetteTab(VisualElement w, TodayData d)
@@ -830,7 +842,12 @@ public class TodayWindow : MonoBehaviour
         _errors++;
         Plugin.Log.LogWarning($"Aujourd'hui : erreur ({where}) {_errors}/20 : {e.GetType().Name} {e.Message}");
         if (_errors == 1) Plugin.Log.LogWarning(e.ToString());
-        if (_errors >= 20) { _stopped = true; Plugin.Log.LogError("Aujourd'hui : trop d'erreurs, panneau arrêté."); }
+        if (_errors >= 20)
+        {
+            _stopped = true;
+            Restore();
+            Plugin.Log.LogError("Aujourd'hui : trop d'erreurs, panneau arrêté et écrans du jeu remis d'origine.");
+        }
     }
 }
 
