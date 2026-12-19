@@ -7854,6 +7854,38 @@
           "risky": "Risky",
           "blind": "Too little known"
         }
+      },
+      "worth": {
+        "title": "Is he a good deal?",
+        "rank": "In your role",
+        "rankValue": "{{rank}} of {{total}} at the position",
+        "xi": "Against your eleven",
+        "xiValue": "{{gap}} on the average ({{avg}})",
+        "price": "His price",
+        "priceValue": "{{v}} for a level worth {{fair}}",
+        "age": "His age",
+        "ageValue": {
+          "rising": "{{n}} · will improve",
+          "growing": "{{n}} · still improving",
+          "prime": "{{n}} · at his best age",
+          "late": "{{n}} · little resale",
+          "old": "{{n}} · end of career"
+        },
+        "verdict": {
+          "unknown": "To assess",
+          "noBetter": "No better than yours",
+          "underrated": "Underrated",
+          "pricey": "Expensive for his level",
+          "good": "Good player for you",
+          "level": "Level of your squad"
+        }
+      },
+      "key": {
+        "level": "Level",
+        "worth": "Value",
+        "trust": "Reliability",
+        "identity": "Identity",
+        "project": "Project"
       }
     },
     "effectif": {

@@ -7,6 +7,7 @@ import {
   personalityTone,
   projectCompat,
   rankTargets,
+  valueModel,
   type FmPlayer,
   type IdentityRule,
   type Project,
@@ -50,6 +51,8 @@ export interface RecruitLine {
   /** Tous ses attributs par famille, face au joueur du duel (`b` null sans rival) ; `key` : l'attribut pèse dans le rôle du projet. */
   /** « Peut-on compter sur lui ? » : ce qu'on sait de sa fiabilité, ligne par ligne, et le verdict d'ensemble. */
   trust: { verdict: string; tone: 'good' | 'warn' | 'bad' | 'info'; rows: { label: string; value: string; tone: 'good' | 'warn' | 'bad' | 'info' }[] };
+  /** « Est-ce un bon coup ? » : son niveau dans le rôle face à ton groupe, son prix face à ce niveau, son âge ; et le verdict. */
+  worth: { verdict: string; tone: 'good' | 'warn' | 'bad' | 'info'; /** Note du rôle sur 20, en clair (« 11,4 »). */ fit: string; rows: { label: string; value: string; tone: 'good' | 'warn' | 'bad' | 'info' }[] };
   attrs: { group: string; rows: { label: string; a: number; b: number | null; key: boolean }[] }[];
 }
 
@@ -81,6 +84,29 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
   const judged = live.filter((p) => Object.keys(p.attributes).length);
   const unknown = live.filter((p) => !Object.keys(p.attributes).length);
   const rows = [...rankTargets(engine, judged, project, squad), ...unknown.map((target) => ({ target, best: null }))].slice(0, MAX_RECRUITS);
+  // Le niveau d'un joueur dans le projet : sa note de rôle (sur 20) au poste du onze. Sert à dire ce que vaut une cible
+  // face au groupe, et si son prix est juste : valeur ~ note et âge, ajustée sur l'effectif et les cibles chiffrés.
+  const fitAt = (pl: FmPlayer, sl: Project['slots'][number]) => {
+    const x = engine.roleFit(pl, sl.ip, 'ip', sl.pos);
+    const y = engine.roleFit(pl, sl.oop, 'oop', sl.pos);
+    return x == null || y == null ? null : (x + y) / 2;
+  };
+  const bestFit = (pl: FmPlayer) => {
+    let m: number | null = null;
+    for (const sl of project.slots) {
+      if (!pl.positions.includes(sl.pos)) continue;
+      const f = fitAt(pl, sl);
+      if (f != null && (m == null || f > m)) m = f;
+    }
+    return m;
+  };
+  const xiFits = project.slots.flatMap((sl) => (sl.fit == null ? [] : [sl.fit]));
+  const xiAvg = xiFits.length ? xiFits.reduce((x, y) => x + y, 0) / xiFits.length : null;
+  const priced = [
+    ...squad.map((pl) => ({ ca: bestFit(pl), age: pl.age, valueRaw: pl.value })),
+    ...rows.map(({ target, best }) => ({ ca: best?.fit ?? null, age: target.age, valueRaw: (target as StoredTarget).value })),
+  ].flatMap((r) => (r.ca == null ? [] : [{ ca: r.ca, age: r.age, valueRaw: r.valueRaw }]));
+  const market = valueModel(priced);
   return rows.map(({ target, best }) => {
     const p = target as StoredTarget;
     const hasAttrs = Object.keys(p.attributes).length > 0;
@@ -190,6 +216,39 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
           : good >= 3
             ? { verdict: t('ingameToday.recruit.trust.verdict.reliable'), tone: 'good', rows: trustRows }
             : { verdict: t('ingameToday.recruit.trust.verdict.check'), tone: 'warn', rows: trustRows };
+    // « Est-ce un bon coup ? » : rang au poste chez nous, écart au niveau du onze, prix face au niveau, âge.
+    const worthRows: RecruitLine['worth']['rows'] = [];
+    let levelTone: Tone = 'info';
+    let ratio: number | null = null;
+    if (best) {
+      const mates = squad.filter((pl) => pl.positions.includes(best.slot.pos)).flatMap((pl) => (fitAt(pl, best.slot) == null ? [] : [fitAt(pl, best.slot)!]));
+      const rank = 1 + mates.filter((f) => f > best.fit).length;
+      levelTone = rank === 1 ? 'good' : rank === 2 ? 'warn' : 'bad';
+      worthRows.push({ label: t('ingameToday.recruit.worth.rank'), value: t('ingameToday.recruit.worth.rankValue', { rank, total: mates.length + 1 }), tone: levelTone });
+      if (xiAvg != null) {
+        const d = best.fit - xiAvg;
+        worthRows.push({ label: t('ingameToday.recruit.worth.xi'), value: t('ingameToday.recruit.worth.xiValue', { gap: signed(d), avg: n1.format(xiAvg) }), tone: d >= 0.25 ? 'good' : d > -0.75 ? 'warn' : 'bad' });
+      }
+      const v = typeof p.value === 'number' && p.value > 0 ? p.value : null;
+      if (v != null && market.n > 0 && typeof p.age === 'number') {
+        const fair = market.value(best.fit, p.age);
+        ratio = v / fair;
+        worthRows.push({ label: t('ingameToday.recruit.worth.price'), value: t('ingameToday.recruit.worth.priceValue', { v: money.format(v), fair: money.format(fair) }), tone: ratio <= 0.7 ? 'good' : ratio >= 1.4 ? 'bad' : 'warn' });
+      } else {
+        worthRows.push({ label: t('ingameToday.recruit.worth.price'), value: t('ingameToday.recruit.trust.unknown'), tone: 'info' });
+      }
+    }
+    if (typeof p.age === 'number') {
+      const k = p.age <= 21 ? 'rising' : p.age <= 24 ? 'growing' : p.age <= 29 ? 'prime' : p.age <= 31 ? 'late' : 'old';
+      worthRows.push({ label: t('ingameToday.recruit.worth.age'), value: t(`ingameToday.recruit.worth.ageValue.${k}`, { n: p.age }), tone: k === 'rising' || k === 'growing' ? 'good' : k === 'prime' ? 'info' : k === 'late' ? 'warn' : 'bad' });
+    }
+    const wk = !best ? 'unknown' : levelTone === 'bad' ? 'noBetter' : ratio != null && ratio <= 0.7 ? 'underrated' : ratio != null && ratio >= 1.4 ? 'pricey' : levelTone === 'good' ? 'good' : 'level';
+    const worth: RecruitLine['worth'] = {
+      verdict: t(`ingameToday.recruit.worth.verdict.${wk}`),
+      tone: wk === 'underrated' || wk === 'good' ? 'good' : wk === 'noBetter' ? 'bad' : wk === 'unknown' ? 'info' : 'warn',
+      fit,
+      rows: worthRows,
+    };
     const pitch: RecruitLine['pitch'] = best ? { slots: project.slots.map((sl) => ({ x: Math.round(sl.x), y: Math.round(sl.y) })), at: project.slots.indexOf(best.slot), label: pos } : null;
     const nat = p.nationality ?? '';
     const chips = [
@@ -228,6 +287,7 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
       pitch,
       attrs,
       trust,
+      worth,
       money: {
         share: value != null && budget != null && budget > 0 ? Math.min(1, value / budget) : null,
         budget: budget != null ? t('ingameToday.recruit.money.budget', { v: money.format(budget) }) : '',
