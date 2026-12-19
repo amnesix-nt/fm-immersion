@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.1.278",
+    "date": "2026-12-19",
+    "fr": [
+      "Dans FM27, l'écran Recrutement commence par les besoins de ton onze : avec le plugin 0.21.0, tu vois poste par poste ce que vaut ton titulaire, s'il a une doublure, le poste à renforcer d'abord et la meilleure piste de ta liste. Un clic sur un poste ouvre cette piste."
+    ],
+    "en": [
+      "In FM27, the Recruitment screen now starts with what your eleven needs: with plugin 0.21.0, you see position by position how good your starter is, whether he has a backup, which position to strengthen first and the best lead on your list. Click a position to open that lead."
+    ]
+  },
+  {
     "version": "0.1.277",
     "date": "2026-12-19",
     "fr": [

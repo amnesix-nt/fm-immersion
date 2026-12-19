@@ -7905,7 +7905,7 @@
         },
         "watch": {
           "label": "Fais-le observer",
-          "why": "Trop d'inconnues pour signer : {{what}}."
+          "why": "Trop d'inconnues pour signer ({{what}})."
         },
         "haggle": {
           "label": "Négocie",
@@ -7928,6 +7928,17 @@
           "label": "À juger",
           "why": "Pas assez lu pour trancher."
         }
+      },
+      "needs": {
+        "title": "Les besoins de ton onze",
+        "none": "aucune piste",
+        "backup": "Doublure : {{name}} {{fit}}",
+        "noBackup": "Pas de doublure",
+        "vacant": "personne",
+        "leadNone": "Ton onze tient partout : ne recrute que pour faire mieux qu'un titulaire.",
+        "leadGood": "À renforcer d'abord : {{pos}} ({{name}}, {{fit}}). Ta meilleure piste : {{target}}, {{gain}} sur lui.",
+        "leadWeak": "À renforcer d'abord : {{pos}} ({{name}}, {{fit}}). Dans ta liste, {{target}} ne fait pas mieux ({{gain}}) : cherche ailleurs.",
+        "leadEmpty": "À renforcer d'abord : {{pos}} ({{name}}, {{fit}}). Tu ne suis personne à ce poste."
       }
     },
     "effectif": {

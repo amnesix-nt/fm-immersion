@@ -87,6 +87,86 @@ export interface RecruitInput {
 
 export const MAX_RECRUITS = 14;
 
+/** Un poste du onze vu par le recrutement : ce que vaut le titulaire, s'il a une doublure, et la meilleure piste suivie. */
+export interface RecruitNeed {
+  pos: string;
+  /** Titulaire (nom de famille), vide si le poste est vacant. */
+  name: string;
+  /** Sa note dans le rôle, en clair ; vide si inconnue. */
+  fit: string;
+  /** Écart à la moyenne du onze, signé (« −1,3 »). */
+  gap: string;
+  tone: 'good' | 'warn' | 'bad';
+  /** Rang d'urgence (1 = à renforcer d'abord), 0 si le poste tient. */
+  prio: number;
+  /** « Doublure : X 10,2 » ou « Pas de doublure ». */
+  backup: string;
+  backupTone: 'info' | 'bad';
+  /** La meilleure piste de la liste pour ce poste : son gain sur le titulaire. */
+  lead: { id: string; name: string; gain: string; tone: 'good' | 'warn' | 'bad' } | null;
+}
+
+/** Les besoins du onze, du gardien à l'attaque, et la phrase qui dit par où commencer. */
+export function recruitNeeds(t: TFunction, input: RecruitInput): { lead: string; items: RecruitNeed[] } {
+  const { engine, project, squad, lang } = input;
+  const n1 = new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const signed = (v: number) => `${v >= 0 ? '+' : '−'}${n1.format(Math.abs(v))}`;
+  const last = (name: string) => name.trim().split(/\s+/).slice(-1)[0] ?? name;
+  const fitAt = (pl: FmPlayer, sl: Project['slots'][number]) => {
+    const x = engine.roleFit(pl, sl.ip, 'ip', sl.pos);
+    const y = engine.roleFit(pl, sl.oop, 'oop', sl.pos);
+    return x == null || y == null ? null : (x + y) / 2;
+  };
+  const xiFits = project.slots.flatMap((sl) => (sl.fit == null ? [] : [sl.fit]));
+  const xiAvg = xiFits.length ? xiFits.reduce((x, y) => x + y, 0) / xiFits.length : null;
+  const starters = new Set(project.slots.flatMap((sl) => (sl.player ? [sl.player.id] : [])));
+  const judged = input.targets.filter((p) => !p.dismissed && Object.keys(p.attributes).length);
+  const ranked = rankTargets(engine, judged, project, squad);
+  const raw = project.slots.map((sl) => {
+    let bk: { name: string; fit: number } | null = null;
+    for (const pl of squad) {
+      if (starters.has(pl.id) || !pl.positions.includes(sl.pos)) continue;
+      const f = fitAt(pl, sl);
+      if (f != null && (!bk || f > bk.fit)) bk = { name: pl.name, fit: f };
+    }
+    let best: { id: string; name: string; fit: number } | null = null;
+    for (const r of ranked) if (r.best && r.best.slot === sl && (!best || r.best.fit > best.fit)) best = { id: String(r.target.id), name: r.target.name, fit: r.best.fit };
+    const gap = sl.fit != null && xiAvg != null ? sl.fit - xiAvg : null;
+    const thin = !bk || (sl.fit != null && bk.fit < sl.fit - 2);
+    const tone: RecruitNeed['tone'] = !sl.player || sl.status === 'recruit' || (gap != null && gap <= -0.75) ? 'bad' : (gap != null && gap <= -0.25) || thin ? 'warn' : 'good';
+    const gain = best ? best.fit - (sl.fit ?? 0) : null;
+    return { sl, bk, best, gap, thin, tone, gain };
+  });
+  // L'urgence : poste vacant, puis les plus loin sous la moyenne du onze ; à écart égal, celui qui n'a pas de doublure.
+  const urgent = raw
+    .filter((r) => r.tone !== 'good')
+    .sort((a, b) => Number(!!a.sl.player) - Number(!!b.sl.player) || (a.gap ?? 0) - (b.gap ?? 0) || Number(b.thin) - Number(a.thin));
+  const items = [...raw]
+    .sort((a, b) => b.sl.y - a.sl.y || a.sl.x - b.sl.x)
+    .map((r): RecruitNeed => ({
+      pos: POS_LABEL[r.sl.pos],
+      name: r.sl.player ? last(r.sl.player.name) : '',
+      fit: r.sl.fit != null ? n1.format(r.sl.fit) : '',
+      gap: r.gap != null ? signed(r.gap) : '',
+      tone: r.tone,
+      prio: urgent.indexOf(r) + 1,
+      backup: r.bk ? t('ingameToday.recruit.needs.backup', { name: last(r.bk.name), fit: n1.format(r.bk.fit) }) : t('ingameToday.recruit.needs.noBackup'),
+      backupTone: r.thin ? 'bad' : 'info',
+      lead: r.best && r.gain != null ? { id: r.best.id, name: last(r.best.name), gain: signed(r.gain), tone: r.gain >= 0.5 ? 'good' : r.gain >= 0 ? 'warn' : 'bad' } : null,
+    }));
+  const first = urgent[0];
+  const lead = !first
+    ? t('ingameToday.recruit.needs.leadNone')
+    : t(`ingameToday.recruit.needs.${!first.best ? 'leadEmpty' : (first.gain ?? 0) >= 0.5 ? 'leadGood' : 'leadWeak'}`, {
+        pos: POS_LABEL[first.sl.pos],
+        name: first.sl.player ? last(first.sl.player.name) : t('ingameToday.recruit.needs.vacant'),
+        fit: first.sl.fit != null ? n1.format(first.sl.fit) : '?',
+        target: first.best?.name ?? '',
+        gain: first.gain != null ? signed(first.gain) : '',
+      });
+  return { lead, items };
+}
+
 export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
   const { engine, project, squad, culture, budget, lang } = input;
   const n1 = new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -326,7 +406,7 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
         over: overName,
         v: priceNow != null ? money.format(priceNow) : '',
         fair: fairText,
-        what: trustRows.find((r) => r.tone === 'bad')?.label ?? '',
+        what: ((r) => (r ? `${r.label.toLowerCase()} : ${r.value}` : ''))(trustRows.find((r) => r.tone === 'bad')),
       }),
     };
     const pitch: RecruitLine['pitch'] = best ? { slots: project.slots.map((sl) => ({ x: Math.round(sl.x), y: Math.round(sl.y) })), at: project.slots.indexOf(best.slot), label: pos } : null;

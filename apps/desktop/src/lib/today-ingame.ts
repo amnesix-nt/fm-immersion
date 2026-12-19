@@ -11,7 +11,7 @@ import { useFmFolder } from './fm-sync';
 import { breakingText } from './breaking-page';
 import { storyText } from './gazette-text';
 import { inGameTime, type InGameTime } from './time-ingame';
-import type { RecruitLine } from './recruit-ingame';
+import type { RecruitLine, RecruitNeed } from './recruit-ingame';
 import { SQUAD_COLS, type SquadRow } from './squad-ingame';
 
 /**
@@ -68,7 +68,7 @@ export interface InGameToday {
   /** « Rentre-t-il chez nous ? » (plugin 0.14.0) : les joueurs suivis jugés pour le projet et l'identité du club, voir `recruit-ingame.ts`. */
   /** L'écran Effectif de FM27 : tout l'effectif en table, la donnée d'abord (plugin 0.16.0). */
   effectif?: { title: string; lead: string; cols: string[]; rows: (SquadRow & { face: string })[]; ui: { player: string; grade: string; strong: string; weak: string; game: string; back: string; starter: string; adjoint: string; legend: string } } | null;
-  recruit?: { title: string; lead: string; /** Couleur du club la plus vive (#RRGGBB), pour le halo derrière le joueur ; vide si elle n'est pas lue. */ tint: string; cultureTitle: string; culture: string[]; players: (RecruitLine & { face: string; overFace: string })[]; ui: { fits: string; identity: string; price: string; game: string; back: string; empty: string; duel: string; target: string; pitch: string; money: string; next: string; list: string; yes: string; no: string; adjoint: string; grade: string; trust: string; worth: string; kLevel: string; kWorth: string; kTrust: string; kIdentity: string; kProject: string; data: string; dataNone: string } } | null;
+  recruit?: { title: string; lead: string; /** Couleur du club la plus vive (#RRGGBB), pour le halo derrière le joueur ; vide si elle n'est pas lue. */ tint: string; cultureTitle: string; culture: string[]; /** Les besoins du onze (plugin 0.21.0). */ needs?: { title: string; lead: string; none: string; items: RecruitNeed[] }; players: (RecruitLine & { face: string; overFace: string })[]; ui: { fits: string; identity: string; price: string; game: string; back: string; empty: string; duel: string; target: string; pitch: string; money: string; next: string; list: string; yes: string; no: string; adjoint: string; grade: string; trust: string; worth: string; kLevel: string; kWorth: string; kTrust: string; kIdentity: string; kProject: string; data: string; dataNone: string } } | null;
   ui: {
     close: string;
     hint: string;
@@ -174,7 +174,7 @@ function posterBlock(t: TFunction, m: NextMatch | null, ourFace: string): InGame
 /** Le panneau tel que le plugin l'affiche, dans la langue du joueur. */
 export function inGameToday(
   t: TFunction,
-  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null; ourFace?: string; xi?: XiLine[]; faces?: Record<string, string>; scout?: Omit<InGameScout, 'face'>[]; time?: InGameTime | null; recruit?: { culture: string[]; items: RecruitLine[] }; squadTable?: SquadRow[]; tint?: string },
+  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null; ourFace?: string; xi?: XiLine[]; faces?: Record<string, string>; scout?: Omit<InGameScout, 'face'>[]; time?: InGameTime | null; recruit?: { culture: string[]; items: RecruitLine[]; needs?: { lead: string; items: RecruitNeed[] } }; squadTable?: SquadRow[]; tint?: string },
   lang?: string,
 ): InGameToday {
   const { issue } = input;
@@ -253,6 +253,7 @@ export function inGameToday(
           tint: input.tint ?? '',
           cultureTitle: t('ingameToday.recruit.culture'),
           culture: input.recruit.culture,
+          needs: input.recruit.needs ? { title: t('ingameToday.recruit.needs.title'), lead: input.recruit.needs.lead, none: t('ingameToday.recruit.needs.none'), items: input.recruit.needs.items } : undefined,
           players: input.recruit.items.map((p) => ({ ...p, face: input.faces?.[p.id] ?? '', overFace: (p.duel && input.faces?.[p.duel.overId]) || '' })),
           ui: {
             fits: t('ingameToday.recruit.col.fits'),

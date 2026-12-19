@@ -7905,7 +7905,7 @@
         },
         "watch": {
           "label": "Scout him first",
-          "why": "Too many unknowns to sign: {{what}}."
+          "why": "Too many unknowns to sign ({{what}})."
         },
         "haggle": {
           "label": "Negotiate",
@@ -7928,6 +7928,17 @@
           "label": "To assess",
           "why": "Not enough read to decide."
         }
+      },
+      "needs": {
+        "title": "What your eleven needs",
+        "none": "no lead",
+        "backup": "Backup: {{name}} {{fit}}",
+        "noBackup": "No backup",
+        "vacant": "nobody",
+        "leadNone": "Your eleven holds everywhere: only sign someone better than a starter.",
+        "leadGood": "Strengthen first: {{pos}} ({{name}}, {{fit}}). Your best lead: {{target}}, {{gain}} on him.",
+        "leadWeak": "Strengthen first: {{pos}} ({{name}}, {{fit}}). On your list, {{target}} is no better ({{gain}}): look elsewhere.",
+        "leadEmpty": "Strengthen first: {{pos}} ({{name}}, {{fit}}). You follow nobody at this position."
       }
     },
     "effectif": {
