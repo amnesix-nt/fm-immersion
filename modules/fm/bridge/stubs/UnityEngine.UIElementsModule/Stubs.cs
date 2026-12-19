@@ -30,6 +30,7 @@ namespace UnityEngine.UIElements
     public struct Length { public Length(float value, LengthUnit unit) => throw null; }
     public struct StyleLength
     {
+        public StyleLength(StyleKeyword keyword) => throw null;
         public static implicit operator StyleLength(float v) => throw null;
         public static implicit operator StyleLength(Length v) => throw null;
     }

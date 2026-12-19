@@ -879,7 +879,7 @@ dependencies = [
 
 [[package]]
 name = "fm-immersion"
-version = "0.1.268"
+version = "0.1.269"
 dependencies = [
  "aes",
  "ctr",
