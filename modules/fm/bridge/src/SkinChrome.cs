@@ -121,14 +121,29 @@ public class SkinChrome : MonoBehaviour
             second.style.borderBottomColor = Affiche.Line;
         }
         var back = GameUi.Child(root, "Background");
-        if (back != null && !back.ClassListContains(Done))
+        if (back != null)
         {
-            back.AddToClassList(Done);
-            var img = GameUi.Find(back, "background_image", 0);
-            if (img != null) img.style.display = DisplayStyle.None;
-            back.style.backgroundColor = Affiche.Night;
+            if (!back.ClassListContains(Done))
+            {
+                back.AddToClassList(Done);
+                var img = GameUi.Find(back, "background_image", 0);
+                if (img != null) img.style.display = DisplayStyle.None;
+            }
+            // Pendant un match, le terrain est dessiné SOUS l'interface : notre bleu nuit opaque le cachait (capture du
+            // joueur, 19/12/2026). L'écran de match est le seul à vivre dans « MenuBodyMatch » (relevé OverviewPrototype) :
+            // tant qu'il est rempli, pas de fond.
+            var live = GameUi.Child(root, "MenuBodyMatch");
+            var match = live != null && live.childCount > 0;
+            if (match != _match || !_backSet)
+            {
+                _match = match; _backSet = true;
+                back.style.backgroundColor = match ? Affiche.Clear : Affiche.Night;
+                if (match) Plugin.Log.LogInfo("Skin FM Immersion : match en cours, fond retiré.");
+            }
         }
     }
+
+    bool _match, _backSet;
 
     // Les panneaux du jeu se reconnaissent à leur style calculé plus qu'à leur nom (relevés du 19/12/2026 : Portail,
     // Effectif, Tactiques) : un fond sombre, des angles arrondis de 8 et un filet clair. Règles, sur tout élément visible :
