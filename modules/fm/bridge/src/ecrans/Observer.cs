@@ -27,7 +27,7 @@ static class GameScout
     internal static string Text { get; private set; } = "";
     internal static string Yes { get; private set; } = "Oui";
     internal static string No { get; private set; } = "Non";
-    static TypedValue? _data, _target;
+    static TypedValue? _data;
     static uint _event;
     static volatile bool _busy;
 
@@ -85,7 +85,7 @@ static class GameScout
             return null;
         });
         if (found == null) { Set(Step.Failed, ui.ScoutUnavailable); return; }
-        _data = found.Data; _event = found.Event; _target = speak;
+        _data = found.Data; _event = found.Event;
         if (found.Yes.Length > 0) Yes = found.Yes;
         if (found.No.Length > 0) No = found.No;
         var q = found.Question.Length > 0 ? found.Question : found.Title;
@@ -98,13 +98,13 @@ static class GameScout
     internal static void Confirm(RecruitUi ui)
     {
         if (State != Step.Confirm || _data == null || _busy) return;
-        var data = _data; var ev = _event; var target = _target; _data = null;
+        var data = _data; var ev = _event; _data = null;
         Set(Step.Sending, ui.ScoutReading);
         MainThread.Enqueue(() =>
         {
             try
             {
-                Send(Target(target), ev, data);
+                Send(Target(), ev, data);
                 Plugin.Log.LogInfo($"Observer : commande du jeu envoyée (événement {ev}, joueur {For}).");
                 Set(Step.Done, ui.ScoutSent);
             }
@@ -112,18 +112,13 @@ static class GameScout
         });
     }
 
-    // Destinataire de l'événement. Par défaut le jeu lui-même (FM.UI.GameReference) ; « observer.cible » dans le dossier
-    // de test permet d'en essayer un autre sans recompiler (game, speak).
-    static TypedValue Target(TypedValue? speak)
+    // Destinataire de l'événement : la référence « action » du jeu (FM.UI.ActionReference), comme pour toutes les
+    // actions que le jeu envoie lui-même (relevé dans archivix-actions.jsonl, 79 envois du 12 au 19/12/2026).
+    static TypedValue Target()
     {
-        var mode = "game";
-        try
-        {
-            var f = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "fmimmersion-ecrans", "observer.cible");
-            if (System.IO.File.Exists(f)) mode = System.IO.File.ReadAllText(f).Trim();
-        }
-        catch { }
-        return mode == "speak" && speak != null ? speak : Root()!;
+        var r = TypedValue.GetReferenceTypedValue();
+        r.SetValue(FM.UI.ActionReference.GetInstance() ?? new FM.UI.ActionReference());
+        return r;
     }
 
     static void Send(TypedValue target, uint id, TypedValue data)
