@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.1.270",
+    "date": "2026-12-19",
+    "fr": [
+      "Corrigé : depuis quelques versions, FM Immersion n'arrivait plus à envoyer à FM27 le « Jour de match » du Portail ni « Ton onze » de l'Effectif. Le jeu restait bloqué sur une ancienne partie. Tout arrive de nouveau, quelques secondes après chaque lecture de ta partie."
+    ],
+    "en": [
+      "Fixed: for a few versions, FM Immersion could no longer send the Portal's Matchday or the Squad screen's \"Your eleven\" to FM27. The game stayed stuck on an old save. Everything arrives again, a few seconds after each read of your save."
+    ]
+  },
+  {
     "version": "0.1.269",
     "date": "2026-12-19",
     "fr": [
