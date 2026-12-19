@@ -18,7 +18,7 @@ namespace Archivix;
 [BepInPlugin("fr.archivix.bridge", "Archivix Bridge", Version)]
 public class Plugin : BasePlugin
 {
-    public const string Version = "0.13.0";
+    public const string Version = "0.14.0";
     internal static ManualLogSource Log = null!;
     // Dossier où le plugin écrit ses instantanés (réglage BepInEx\config\fr.archivix.bridge.cfg,
     // que FM Immersion renseigne à l'installation ; par défaut le dossier de données FM27 dans Documents).
@@ -83,7 +83,8 @@ public class Plugin : BasePlugin
         AddComponent<MainThread>();
         AddComponent<Skin>();
         if (SkinSurvey) AddComponent<SkinSurvey>();
-        if (TodayInGame) { AddComponent<TodayWindow>(); AddComponent<TempsWindow>(); TodayWindow.StartWatcher(); }
+        if (TodayInGame) { AddComponent<TodayWindow>(); AddComponent<TempsWindow>();
+        AddComponent<Cadre>(); AddComponent<Recrue>(); TodayWindow.StartWatcher(); }
         if (PressInGame) { AddComponent<PressWindow>(); PressWindow.StartWatcher(); }
         if (PlaceTraining) TrainingPlacer.StartWatcher();
         if (ListenActions) ActionListener.Start();
