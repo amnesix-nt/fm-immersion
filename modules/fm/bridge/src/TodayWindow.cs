@@ -246,7 +246,9 @@ public class TodayWindow : MonoBehaviour
         // L'affiche : le match en très grand à gauche, le duel des deux hommes du match à droite.
         var hero = Affiche.Row();
         hero.style.alignItems = Align.Stretch;
-        hero.style.flexGrow = 1.25f; hero.style.flexShrink = 1; hero.style.flexBasis = 0;
+        // Sans match ni duel, l'affiche se réduit à son texte et les cartes prennent la place.
+        if (m != null || p?.Us != null || p?.Them != null) { hero.style.flexGrow = 1.25f; hero.style.flexShrink = 1; hero.style.flexBasis = 0; }
+        else hero.style.flexShrink = 0;
         hero.style.paddingLeft = 26; hero.style.paddingRight = 18; hero.style.paddingTop = 16; hero.style.paddingBottom = 14;
         _layer!.Add(hero);
 
