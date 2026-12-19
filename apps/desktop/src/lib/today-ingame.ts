@@ -68,7 +68,7 @@ export interface InGameToday {
   /** « Rentre-t-il chez nous ? » (plugin 0.14.0) : les joueurs suivis jugés pour le projet et l'identité du club, voir `recruit-ingame.ts`. */
   /** L'écran Effectif de FM27 : tout l'effectif en table, la donnée d'abord (plugin 0.16.0). */
   effectif?: { title: string; lead: string; cols: string[]; rows: (SquadRow & { face: string })[]; ui: { player: string; grade: string; strong: string; weak: string; game: string; back: string; starter: string; adjoint: string; legend: string } } | null;
-  recruit?: { title: string; lead: string; /** Couleur du club la plus vive (#RRGGBB), pour le halo derrière le joueur ; vide si elle n'est pas lue. */ tint: string; cultureTitle: string; culture: string[]; players: (RecruitLine & { face: string; overFace: string })[]; ui: { fits: string; identity: string; price: string; game: string; back: string; empty: string; duel: string; target: string; pitch: string; money: string; next: string; list: string; yes: string; no: string; adjoint: string; grade: string } } | null;
+  recruit?: { title: string; lead: string; /** Couleur du club la plus vive (#RRGGBB), pour le halo derrière le joueur ; vide si elle n'est pas lue. */ tint: string; cultureTitle: string; culture: string[]; players: (RecruitLine & { face: string; overFace: string })[]; ui: { fits: string; identity: string; price: string; game: string; back: string; empty: string; duel: string; target: string; pitch: string; money: string; next: string; list: string; yes: string; no: string; adjoint: string; grade: string; trust: string } } | null;
   ui: {
     close: string;
     hint: string;
@@ -270,6 +270,7 @@ export function inGameToday(
             yes: t('ingameToday.recruit.stamp.yes'),
             no: t('ingameToday.recruit.stamp.no'),
             adjoint: t('ingameToday.recruit.adjoint'),
+            trust: t('ingameToday.recruit.trust.title'),
             grade: t('ingameToday.recruit.grade', { letter: '{0}' }),
           },
         }

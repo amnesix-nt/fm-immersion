@@ -16,12 +16,11 @@ namespace Archivix;
 // - Lecture seule : tout est calculé par FM Immersion (bloc « effectif » de fmimmersion-aujourdhui.json).
 // - « Écran du jeu » rend l'Effectif de FM27 (pour agir sur un joueur) ; une pastille ambre ramène la vue.
 // - La vue en lignes « Le Temps » s'ouvre d'ici, par un bouton. F9 rend le jeu d'origine.
-public class Effectif : MonoBehaviour
+public sealed class Effectif
 {
-    public Effectif(IntPtr p) : base(p) { }
+    /// <summary>Retire la vue (rechargement à chaud, arrêt).</summary>
+    public void Stop() { try { Ecrans.EffectifCovering = false; Detach(); DropPill(); } catch { } }
 
-    /// <summary>La vue couvre-t-elle l'Effectif du jeu ? (La pastille du Temps ne se pose alors pas : son bouton est ici.)</summary>
-    internal static bool Covering;
 
     static readonly Color Bg = new(0.027f, 0.043f, 0.063f, 1f);        // #070B10
     static readonly Color Rule = new(0.094f, 0.122f, 0.153f, 1f);
@@ -41,30 +40,30 @@ public class Effectif : MonoBehaviour
     float _w, _h, _scanAt, S = 1f;
     bool _gameView, _stopped, _logged;
 
-    void Update()
+    public void Frame()
     {
         if (_stopped || Time.unscaledTime < _scanAt) return;
         _scanAt = Time.unscaledTime + 0.25f;
         var t0 = Meter.Start();
         try { Tick(); }
-        catch (Exception e) { Covering = false; Detach(); DropPill(); Fail(e); }
+        catch (Exception e) { Ecrans.EffectifCovering = false; Detach(); DropPill(); Fail(e); }
         finally { Meter.Stop(t0); }
     }
 
     void Tick()
     {
         var today = TodayWindow.Current;
-        var d = today?.Effectif;
+        var d = today == null ? null : Vues.Data?.Effectif;
         var root = GameUi.Root();
-        if (!Skin.On || root == null || d == null || d.Rows.Count == 0) { Covering = false; Detach(); DropPill(); return; }
+        if (!Skin.On || root == null || d == null || d.Rows.Count == 0) { Ecrans.EffectifCovering = false; Detach(); DropPill(); return; }
         var body = GameUi.Child(root, "MenuBody");
         var screen = body != null && body.childCount > 0 ? body[0] : null;
         var match = GameUi.Child(root, "MenuBodyMatch");
         var here = screen != null && screen.name == "SquadScreen" && (match == null || match.childCount == 0);
-        if (!here) { Covering = false; Detach(); DropPill(); _gameView = false; return; }
-        if (TempsWindow.Open) { Covering = true; Detach(); DropPill(); return; }
-        if (_gameView) { Covering = false; Detach(); Pill(root, body!, d); return; }
-        Covering = true;
+        if (!here) { Ecrans.EffectifCovering = false; Detach(); DropPill(); _gameView = false; return; }
+        if (TempsWindow.Open) { Ecrans.EffectifCovering = true; Detach(); DropPill(); return; }
+        if (_gameView) { Ecrans.EffectifCovering = false; Detach(); Pill(root, body!, d); return; }
+        Ecrans.EffectifCovering = true;
         DropPill();
         var bb = body!.worldBound;
         var rb = root.worldBound;
@@ -118,7 +117,7 @@ public class Effectif : MonoBehaviour
         var H = h / S;
         if (_sel >= d.Rows.Count) _sel = 0;
         var p = d.Rows[_sel];
-        var club = Recrue.Tint(today.Recruit?.Tint ?? "");
+        var club = Recrue.Tint(Vues.Data?.Recruit?.Tint ?? "");
 
         // ---------- la table ----------
         const float TW = 1640f, NameX = 78f, NameW = 226f, PosX = 306f, PosW = 150f, AgeX = 458f, GradeX = 498f, CellX = 552f;
@@ -277,7 +276,7 @@ public class Effectif : MonoBehaviour
         _errors++;
         Plugin.Log.LogWarning($"Effectif : erreur {_errors}/10 : {e.GetType().Name} {e.Message}");
         if (_errors == 1) Plugin.Log.LogWarning(e.ToString());
-        if (_errors >= 10) { _stopped = true; Covering = false; Plugin.Log.LogError("Effectif : trop d'erreurs, vue arrêtée, le jeu reste d'origine."); }
+        if (_errors >= 10) { _stopped = true; Ecrans.EffectifCovering = false; Plugin.Log.LogError("Effectif : trop d'erreurs, vue arrêtée, le jeu reste d'origine."); }
     }
 }
 

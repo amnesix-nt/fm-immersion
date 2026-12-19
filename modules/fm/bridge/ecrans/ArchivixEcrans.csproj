@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Les vues du skin, à part, pour le rechargement à chaud en test (voir src/Ecrans.cs). Jamais publié : le plugin
+    contient déjà ces vues. Se compile après le plugin, contre lui et contre l'interop du jeu :
+      dotnet build ecrans/ArchivixEcrans.csproj -c Release -p:FMDir="..."
+    puis bin/Release/net6.0/ArchivixEcrans.dll va dans BepInEx\config\fmimmersion-ecrans\ du jeu.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>ArchivixEcrans</AssemblyName>
+    <RootNamespace>Archivix</RootNamespace>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <FMDir Condition="'$(FMDir)' == ''">$(FM27_DIR)</FMDir>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- Les mêmes classes existent dans le plugin : la copie d'ici l'emporte (CS0436 attendu). -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\src\ecrans\*.cs" />
+    <Reference Include="..\bin\Release\net6.0\ArchivixBridge.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(FMDir)\BepInEx\core\BepInEx.Core.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\core\BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\core\Il2CppInterop.Runtime.dll" Private="false" />
+    <!-- HarmonyX (écoute des actions, 0.7.0) : fourni par BepInEx, comme le paquet NuGet le fournit en mode stubs. -->
+    <Reference Include="$(FMDir)\BepInEx\core\0Harmony.dll" Private="false" />
+    <!-- Alias : cette DLL expose publiquement System.Runtime.CompilerServices.NullableAttribute (conflit CS0656). -->
+    <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.CoreModule.dll" Private="false" Aliases="UnityCore" />
+    <Reference Include="$(FMDir)\BepInEx\interop\Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\interop\SI.Core.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\interop\SI.Bindable.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\interop\SI.Bindable.Reference.Core.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\interop\SI.Interop.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\interop\FM.UI.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.UIElementsModule.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.TextCoreTextEngineModule.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.TextCoreFontEngineModule.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\interop\Unity.InputSystem.dll" Private="false" />
+  </ItemGroup>
+</Project>

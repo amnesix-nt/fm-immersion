@@ -877,17 +877,19 @@ sealed class TodayData
     /// <summary>« Le Temps » (0.13.0, facultatif) : la partie sur une ligne de jours.</summary>
     [JsonPropertyName("time")] public TimeData? Temps { get; set; }
     /// <summary>« Rentre-t-il chez nous ? » (0.14.0, facultatif) : les joueurs suivis jugés pour le projet et l'identité du club.</summary>
-    public RecruitData? Recruit { get; init; }
-    /// <summary>L'effectif en table (0.16.0), voir Effectif.cs.</summary>
-    public EffectifData? Effectif { get; init; }
     public TodayUi Ui { get; init; } = new();
 
     const int MaxItems = 8, MaxOthers = 3, MaxStories = 6, MaxBreaking = 5, MaxRows = 8;
     static readonly JsonSerializerOptions Opts = new() { PropertyNameCaseInsensitive = true };
 
+    /// <summary>Le texte du fichier, tel qu'écrit par l'appli : les vues rechargeables y lisent leurs propres blocs (Vues.cs).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Raw { get; private set; } = "";
+
     internal static TodayData? Parse(string text)
     {
         var d = JsonSerializer.Deserialize<TodayData>(text, Opts);
+        if (d != null) d.Raw = text;
         if (d == null || (d.Format != "fmi-aujourdhui/1" && d.Format != "fmi-aujourdhui/2") || string.IsNullOrEmpty(d.Key)) return null;
         // Bornes : le panneau n'a pas d'ascenseur, il doit tenir à l'écran.
         Cap(d.Brief.Items, MaxItems);
@@ -897,8 +899,6 @@ sealed class TodayData
         if (d.Poster != null) Cap(d.Poster.Chips, 4);
         if (d.Squad != null) Cap(d.Squad.Players, 11);
         if (d.Scout != null) Cap(d.Scout.Players, 10);
-        d.Recruit?.Trim();
-        d.Effectif?.Trim();
         if (d.Temps != null && !d.Temps.Valid()) d.Temps = null;
         return d;
     }

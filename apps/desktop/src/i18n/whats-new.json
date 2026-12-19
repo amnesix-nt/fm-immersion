@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.1.275",
+    "date": "2026-12-19",
+    "fr": [
+      "Dans FM27, l'écran Recrutement donne plus de données : avec le plugin 0.17.0, tous les attributs du joueur suivi sont affichés par famille et comparés à ton titulaire, en vert quand il est meilleur et en rouge quand il est moins bon. Son visage passe en vignette pour laisser la place aux chiffres."
+    ],
+    "en": [
+      "In FM27, the Recruitment screen gives more data: with plugin 0.17.0, every attribute of the followed player is shown by family and compared with your starter, green when he is better and red when he is worse. His face becomes a thumbnail to leave room for the numbers."
+    ]
+  },
+  {
     "version": "0.1.274",
     "date": "2026-12-19",
     "fr": [

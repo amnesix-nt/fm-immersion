@@ -18,3 +18,5 @@ modules/fm/bridge/stubs/bin/
 modules/fm/bridge/stubs/*/obj/
 modules/fm/fiche/bin/
 modules/fm/fiche/obj/
+modules/fm/bridge/ecrans/bin/
+modules/fm/bridge/ecrans/obj/

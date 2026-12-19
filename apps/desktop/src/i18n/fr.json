@@ -7838,7 +7838,23 @@
       "next": "Joueur suivant",
       "list": "Ta liste",
       "grade": "Note de projet {{letter}}",
-      "adjoint": "Ton adjoint"
+      "adjoint": "Ton adjoint",
+      "trust": {
+        "title": "Peut-on compter sur lui ?",
+        "unknown": "pas lu",
+        "knowledge": "Connu du recrutement",
+        "personality": "Personnalité",
+        "serious": "Sérieux au travail",
+        "body": "Tient la saison",
+        "played": "Sa saison",
+        "playedValue": "{{count}} matchs · note {{rating}}",
+        "verdict": {
+          "reliable": "Fiable",
+          "check": "À vérifier",
+          "risky": "Risqué",
+          "blind": "Trop peu connu"
+        }
+      }
     },
     "effectif": {
       "title": "L'effectif",
