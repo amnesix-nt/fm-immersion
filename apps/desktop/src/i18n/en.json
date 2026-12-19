@@ -7838,7 +7838,23 @@
       "next": "Next player",
       "list": "Your list",
       "grade": "Plan grade {{letter}}",
-      "adjoint": "Your assistant"
+      "adjoint": "Your assistant",
+      "trust": {
+        "title": "Can we rely on him?",
+        "unknown": "not read",
+        "knowledge": "Known by scouts",
+        "personality": "Personality",
+        "serious": "Work ethic",
+        "body": "Lasts the season",
+        "played": "His season",
+        "playedValue": "{{count}} games · rating {{rating}}",
+        "verdict": {
+          "reliable": "Reliable",
+          "check": "To check",
+          "risky": "Risky",
+          "blind": "Too little known"
+        }
+      }
     },
     "effectif": {
       "title": "The squad",
