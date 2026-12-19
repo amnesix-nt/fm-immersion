@@ -25,6 +25,9 @@ internal static class Affiche
     internal static readonly Color Green = new(0.239f, 0.863f, 0.518f, 1f);      // #3DDC84
     internal static readonly Color Clear = new(0f, 0f, 0f, 0f);
 
+    // Police des titres du jeu (celle de son menu principal), relevée quand on s'installe dans son interface.
+    internal static VisualElement? FontSource;
+
     internal static Color Tone(string tone) => tone switch { "bad" => Red, "warn" => Amber, "good" => Green, _ => Soft };
 
     internal static Label Text(string t, int size, Color c, bool bold = false)
@@ -43,6 +46,7 @@ internal static class Affiche
     internal static Label Cap(string t, Color c)
     {
         var l = Text(t.ToUpperInvariant(), 12, c, true);
+        if (FontSource != null) l.style.unityFontDefinition = FontSource.resolvedStyle.unityFontDefinition;
         l.style.letterSpacing = 3;
         return l;
     }
@@ -51,6 +55,7 @@ internal static class Affiche
     internal static Label Big(string t, int size, Color c)
     {
         var l = Text(t.ToUpperInvariant(), size, c, true);
+        if (FontSource != null) l.style.unityFontDefinition = FontSource.resolvedStyle.unityFontDefinition;
         l.style.marginTop = -size * 0.12f;
         return l;
     }

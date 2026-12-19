@@ -320,8 +320,11 @@ hors jeu) : `StyleSheet.colors`, `contentHash`, `MarkAsChanged()`, `VisualElemen
 `Object.GetInstanceID()`, `Keyboard.f9Key`. **Non encore essayé en jeu** : à vérifier, que les écrans déjà ouverts
 se repeignent bien (sinon, seuls les écrans ouverts ensuite le seront).
 
-**0.10.0** : accueil « Jour de match » (`Affiche.cs`, `TodayWindow.cs`). F7 ouvre maintenant FM Immersion en plein écran
-dans FM27 : affiche du prochain match (notre club en ambre), duel de notre buteur et du leur (photo lue sur le PC du
+**0.10.0** : accueil « Jour de match » (`Affiche.cs`, `TodayWindow.cs`), fondu dans l'interface du jeu, sans touche : une
+entrée « FM Immersion » est ajoutée en tête du menu principal de FM27 (`ManagingClubButtons`) et la page est une couche
+du document du jeu, au-dessus de `MenuBody`/`ReportBody`, avec la police de son menu ; un clic dans la barre de titre du
+jeu la referme. Attention : une compilation `-p:Stubs=true` ne tourne pas en jeu (types de style différents), il faut
+compiler avec les vraies DLL du jeu. Contenu : affiche du prochain match (notre club en ambre), duel de notre buteur et du leur (photo lue sur le PC du
 joueur par `ImageConversion.LoadImage`, chemin donné par l'appli dans le bloc facultatif `poster`, initiale en grand
 sans photo), mot de l'adjoint, cartes gazette, dépêches et avant-match, fil en bas. Gazette et dépêches en colonne de
 lecture sombre. La conférence de presse garde la feuille de papier. Toujours rien d'envoyé au jeu.

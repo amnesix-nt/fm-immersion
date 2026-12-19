@@ -15,6 +15,7 @@ namespace UnityEngine.UIElements
     public enum LengthUnit { Pixel, Percent }
     [Flags] public enum VersionChangeType { StyleSheet = 16, Styles = 32, Repaint = 2048 }
 
+    public enum TrickleDown { NoTrickleDown, TrickleDown }
     public enum Overflow { Visible, Hidden }
     public enum BackgroundSizeType { Length, Cover, Contain }
     public enum BackgroundPositionKeyword { Center, Top, Bottom, Left, Right }
@@ -96,6 +97,13 @@ namespace UnityEngine.UIElements
         public StyleFontDefinition unityFontDefinition { get => throw null; set => throw null; }
     }
 
+    public class IResolvedStyle : Il2CppSystem.Object
+    {
+        public IResolvedStyle(IntPtr pointer) : base(pointer) { }
+        public float fontSize => throw null;
+        public StyleFontDefinition unityFontDefinition => throw null;
+    }
+
     public class EventCallback<T> : Il2CppSystem.MulticastDelegate
     {
         public EventCallback(IntPtr pointer) : base(pointer) { }
@@ -103,6 +111,8 @@ namespace UnityEngine.UIElements
     }
 
     public class EventBase : Il2CppSystem.Object { public EventBase(IntPtr pointer) : base(pointer) { } }
+    public class ClickEvent : EventBase { public ClickEvent(IntPtr pointer) : base(pointer) { } }
+    public class PointerDownEvent : EventBase { public PointerDownEvent(IntPtr pointer) : base(pointer) { } }
     public class MouseEnterEvent : EventBase { public MouseEnterEvent(IntPtr pointer) : base(pointer) { } }
     public class MouseLeaveEvent : EventBase { public MouseLeaveEvent(IntPtr pointer) : base(pointer) { } }
 
@@ -111,6 +121,15 @@ namespace UnityEngine.UIElements
         public VisualElement(IntPtr pointer) : base(pointer) { }
         public VisualElement() : base(IntPtr.Zero) => throw null;
         public PickingMode pickingMode { get => throw null; set => throw null; }
+        public string name { get => throw null; set => throw null; }
+        public Il2CppSystem.Object panel => throw null;
+        public Rect worldBound => throw null;
+        public IResolvedStyle resolvedStyle => throw null;
+        public VisualElement this[int index] => throw null;
+        public void Insert(int index, VisualElement element) => throw null;
+        public int IndexOf(VisualElement element) => throw null;
+        public void RemoveFromHierarchy() => throw null;
+        public void RegisterCallback<TEventType>(EventCallback<TEventType> callback, TrickleDown useTrickleDown) where TEventType : EventBase => throw null;
         public IStyle style => throw null;
         public void Add(VisualElement child) => throw null;
         public void Clear() => throw null;

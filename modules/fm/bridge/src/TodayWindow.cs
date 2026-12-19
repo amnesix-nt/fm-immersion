@@ -6,9 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using UnityCore::UnityEngine;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
-using FontAsset = UnityEngine.TextCore.Text.FontAsset;
 
 namespace Archivix;
 
@@ -18,8 +16,8 @@ namespace Archivix;
 //
 // - FM Immersion écrit dans <Dossier>\fmimmersion-aujourdhui.json (format fmi-aujourdhui/2, /1 encore lu) le briefing
 //   de l'adjoint, la gazette (une et articles), les dépêches récentes et l'avant-match, déjà rédigés dans la langue du joueur.
-// - Le plugin relit ce fichier toutes les 5 s (thread à part). Le panneau ne s'ouvre jamais tout seul : F7 l'ouvre ou
-//   le ferme, le bouton « Fermer » aussi. Trois écrans : Jour de match (affiche, adjoint, cartes), Gazette, Dépêches.
+// - Le plugin relit ce fichier toutes les 5 s (thread à part). Pas de touche : une entrée « FM Immersion » est ajoutée
+//   au menu principal du jeu, et la page s'affiche dans la zone de contenu du jeu (voir Attach). Trois écrans : Jour de match (affiche, adjoint, cartes), Gazette, Dépêches.
 public class TodayWindow : MonoBehaviour
 {
     public TodayWindow(IntPtr p) : base(p) { }
@@ -31,10 +29,12 @@ public class TodayWindow : MonoBehaviour
     TodayData? _data;
     string _tab = "today";
     int _page;
-    bool _open, _stopped, _fontOk;
+    bool _open, _stopped;
     int _errors;
-    float _retryAt;
-    GameObject? _go;
+    float _scanAt;
+    // Nos éléments posés DANS l'interface du jeu : l'entrée du menu principal et la page, sous les barres du jeu.
+    VisualElement? _nav, _body;
+    Label? _navText;
     readonly Dictionary<string, Texture2D?> _faces = new();
     VisualElement? _layer;
 
@@ -82,9 +82,8 @@ public class TodayWindow : MonoBehaviour
                 _data = fresh;
                 if (_layer != null) Rebuild();
             }
-            var kb = Keyboard.current;
-            if (kb != null && kb.f7Key.wasPressedThisFrame) Show(!_open);
-            if (_open && _layer == null && Time.unscaledTime > _retryAt) { _retryAt = Time.unscaledTime + 3f; Rebuild(); }
+            // Plus de touche : on s'installe dans le menu du jeu, et on s'y réinstalle si le jeu reconstruit son interface.
+            if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 1.5f; Attach(); }
         }
         catch (Exception e) { Fail("image", e); }
     }
@@ -92,10 +91,110 @@ public class TodayWindow : MonoBehaviour
     void Show(bool open)
     {
         _open = open;
-        if (open && _layer == null) Rebuild();
+        if (_navText != null)
+        {
+            _navText.style.color = open ? Affiche.Amber : Affiche.Text_;
+            _navText.style.borderBottomColor = open ? Affiche.Amber : Affiche.Clear;
+        }
+        if (open) Rebuild();
         if (_layer == null) return;
-        if (open) EnsureFont();
+        if (open && _body != null) _layer.style.top = _body.worldBound.y;
         _layer.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
+    }
+
+    // ---------- installation dans l'interface du jeu ----------
+
+    // L'interface de FM27 (relevée le 19/12/2026) : un document « MainUIDocument-container » avec la barre de titre
+    // (« MenuTitle », qui porte le menu principal « ManagingClubButtons » : Portail, Effectif...) puis le contenu
+    // (« MenuBody », « ReportBody »). On ajoute une entrée « FM Immersion » en tête du menu, et notre page comme une
+    // couche du jeu, juste au-dessus du contenu et sous ses fenêtres (cartes, dialogues). Un clic dans la barre de titre
+    // du jeu (autre menu, Continuer) referme notre page : on se comporte comme un écran du jeu. Rien n'est envoyé au jeu.
+    void Attach()
+    {
+        if (_nav != null && _nav.panel != null && _layer != null && _layer.panel != null) return;
+        var docs = UnityCore::UnityEngine.Object.FindObjectsOfType<UIDocument>();
+        if (docs == null) return;
+        VisualElement? root = null;
+        foreach (var doc in docs)
+        {
+            var r = doc == null ? null : doc.rootVisualElement;
+            if (r != null && r.name == "MainUIDocument-container") { root = r; break; }
+        }
+        if (root == null) return;
+        var title = Child(root, "MenuTitle");
+        var body = Child(root, "MenuBody");
+        var buttons = title == null ? null : Find(title, "ManagingClubButtons", 0);
+        // Pas de club (sans emploi, menu de démarrage) : pas de menu, on attend.
+        if (title == null || body == null || buttons == null) return;
+
+        _nav?.RemoveFromHierarchy();
+        _layer?.RemoveFromHierarchy();
+        _body = body;
+
+        _nav = new VisualElement { name = "FMImmersionNav" };
+        _nav.style.justifyContent = Justify.Center;
+        _nav.style.paddingLeft = 14; _nav.style.paddingRight = 14;
+        _navText = Affiche.Text("FM IMMERSION", 15, Affiche.Text_, true);
+        _navText.style.borderBottomWidth = 2;
+        _navText.style.borderBottomColor = Affiche.Clear;
+        // Même police et même taille que les entrées du jeu.
+        var sample = Find(buttons, "text", 0);
+        if (sample != null)
+        {
+            Affiche.FontSource = sample;
+            _navText.style.unityFontDefinition = sample.resolvedStyle.unityFontDefinition;
+            if (sample.resolvedStyle.fontSize > 6f) _navText.style.fontSize = sample.resolvedStyle.fontSize;
+        }
+        _nav.Add(_navText);
+        _nav.RegisterCallback<ClickEvent>((EventCallback<ClickEvent>)(_ =>
+        {
+            try { Show(true); } catch (Exception e) { Fail("menu", e); }
+        }));
+        buttons.Insert(0, _nav);
+
+        // Un clic ailleurs dans la barre du jeu : on rend la main au jeu (notre propre entrée rouvre aussitôt la page).
+        title.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ =>
+        {
+            try { if (_open) Show(false); } catch (Exception e) { Fail("menu", e); }
+        }), TrickleDown.TrickleDown);
+
+        _layer = new VisualElement { name = "FMImmersionPage", pickingMode = PickingMode.Position };
+        _layer.style.position = Position.Absolute;
+        _layer.style.left = 0; _layer.style.right = 0; _layer.style.bottom = 0;
+        _layer.style.top = body.worldBound.y;
+        _layer.style.backgroundColor = Affiche.Night;
+        _layer.style.display = DisplayStyle.None;
+        var report = Child(root, "ReportBody");
+        root.Insert(root.IndexOf(report ?? body) + 1, _layer);
+        Plugin.Log.LogInfo("FM Immersion : entrée ajoutée au menu du jeu.");
+        if (_open) Show(true);
+    }
+
+    static VisualElement? Child(VisualElement parent, string name)
+    {
+        var n = parent.childCount;
+        for (var i = 0; i < n; i++)
+        {
+            var c = parent[i];
+            if (c != null && c.name == name) return c;
+        }
+        return null;
+    }
+
+    /// <summary>Premier descendant de ce nom (parcours en profondeur, borné).</summary>
+    static VisualElement? Find(VisualElement e, string name, int depth)
+    {
+        if (depth > 40) return null;
+        var n = e.childCount;
+        for (var i = 0; i < n; i++)
+        {
+            var c = e[i];
+            if (c == null) continue;
+            if (c.name == name) return c;
+            var f = Find(c, name, depth + 1);
+            if (f != null) return f;
+        }
+        return null;
     }
 
     // ---------- construction ----------
@@ -104,31 +203,14 @@ public class TodayWindow : MonoBehaviour
     {
         try
         {
-            if (_layer == null)
-            {
-                var root = OwnPanel();
-                if (root == null) return;
-                // Plein écran, opaque : l'accueil FM Immersion remplace l'écran du jeu tant qu'il est ouvert (F7 le referme).
-                _layer = new VisualElement { pickingMode = PickingMode.Position };
-                _layer.style.position = Position.Absolute;
-                _layer.style.left = 0; _layer.style.top = 0; _layer.style.right = 0; _layer.style.bottom = 0;
-                _layer.style.backgroundColor = Affiche.Night;
-                root.Add(_layer);
-                _layer.BringToFront();
-                EnsureFont();
-            }
+            if (_layer == null) return;
             _layer.Clear();
-            _layer.style.display = _open ? DisplayStyle.Flex : DisplayStyle.None;
-
             var d = _data;
-            // Barre du haut : FM Immersion, le menu, le club et la date, Fermer.
+            // Notre barre, sous celles du jeu : les écrans de FM Immersion, le club et la date du relevé.
             var bar = Affiche.Row();
             bar.style.backgroundColor = Affiche.Bar;
             bar.style.flexShrink = 0;
             Affiche.Pad(bar, 28, 10);
-            var brand = Affiche.Cap("FM Immersion", Affiche.Amber);
-            brand.style.marginRight = 34;
-            bar.Add(brand);
             if (d != null)
                 foreach (var (id, label) in new[] { ("today", d.Ui.Tabs.Home), ("gazette", d.Ui.Tabs.Gazette), ("breaking", d.Ui.Tabs.Breaking) })
                     bar.Add(Affiche.Nav(label, _tab == id, () => Go(id), e => Fail("clic", e)));
@@ -141,7 +223,6 @@ public class TodayWindow : MonoBehaviour
                 sub.style.marginRight = 18;
                 bar.Add(sub);
             }
-            bar.Add(Affiche.Ghost(d?.Ui.Close ?? "Fermer", () => Show(false), e => Fail("clic", e)));
             _layer.Add(bar);
 
             if (d == null)
@@ -159,7 +240,7 @@ public class TodayWindow : MonoBehaviour
                 default: Home(d); break;
             }
         }
-        catch (Exception e) { _layer = null; Fail("construction", e); }
+        catch (Exception e) { Fail("construction", e); }
     }
 
     void Go(string tab)
@@ -363,17 +444,6 @@ public class TodayWindow : MonoBehaviour
             tt.style.whiteSpace = WhiteSpace.NoWrap;
             tick.Add(tt);
         }
-        if (d.Ui.Hint.Length > 0)
-        {
-            var sp = new VisualElement();
-            sp.style.flexGrow = 1;
-            tick.Add(sp);
-            var h = Affiche.Text(d.Ui.Hint, 12, Affiche.Soft);
-            h.style.marginRight = 16; h.style.marginLeft = 22; h.style.flexShrink = 0;
-            h.style.whiteSpace = WhiteSpace.NoWrap;
-            h.style.backgroundColor = Affiche.Bar;
-            tick.Add(h);
-        }
         _layer.Add(tick);
     }
 
@@ -501,65 +571,6 @@ public class TodayWindow : MonoBehaviour
             w.Add(Spaced(Affiche.Text(n.Title, 20, Affiche.Text_, true), 4));
             if (n.Body.Length > 0) w.Add(Spaced(Affiche.Text(n.Body, 15, Affiche.Soft), 4));
         }
-    }
-
-    // Notre panneau, avec les réglages du panneau FM le plus haut (thème), au-dessus de toute l'interface du jeu.
-    // Même méthode que PressWindow (validée en jeu le 11/11/2026), ordre +90 : la conférence reste au-dessus.
-    VisualElement? OwnPanel()
-    {
-        var docs = UnityCore::UnityEngine.Object.FindObjectsOfType<UIDocument>();
-        if (docs == null || docs.Length == 0) return null;
-        UIDocument? best = null; float order = float.MinValue;
-        foreach (var doc in docs)
-        {
-            if (doc == null || doc.panelSettings == null || doc.rootVisualElement == null) continue;
-            if (doc.panelSettings.name == "FMImmersionPresse") continue;
-            if (doc.panelSettings.sortingOrder > order) { order = doc.panelSettings.sortingOrder; best = doc; }
-        }
-        if (best == null) return null;
-        try
-        {
-            var settings = UnityCore::UnityEngine.Object.Instantiate(best.panelSettings);
-            settings.name = "FMImmersionAujourdhui";
-            settings.sortingOrder = order + 90f;
-            settings.targetTexture = null;
-            _go = new GameObject("FMImmersionAujourdhui");
-            UnityCore::UnityEngine.Object.DontDestroyOnLoad(_go);
-            _go.hideFlags = HideFlags.HideAndDontSave;
-            var ui = _go.AddComponent<UIDocument>();
-            ui.panelSettings = settings;
-            ui.sortingOrder = 990;
-            var r = ui.rootVisualElement;
-            if (r != null)
-            {
-                r.pickingMode = PickingMode.Ignore;
-                r.style.position = Position.Absolute;
-                r.style.left = 0; r.style.top = 0; r.style.right = 0; r.style.bottom = 0;
-                return r;
-            }
-        }
-        catch (Exception e) { Fail("panneau", e); }
-        return best.rootVisualElement;
-    }
-
-    void EnsureFont()
-    {
-        if (_fontOk || _layer == null) return;
-        try
-        {
-            var all = Resources.FindObjectsOfTypeAll<FontAsset>();
-            if (all != null && all.Length > 0)
-            {
-                FontAsset pick = all[0];
-                foreach (var a in all) if (a != null && a.name != null && a.name.Contains("Regular")) { pick = a; break; }
-                _layer.style.unityFontDefinition = FontDefinition.FromSDFFont(pick);
-                _fontOk = true;
-                return;
-            }
-            var f = Font.CreateDynamicFontFromOSFont("Segoe UI", 18) ?? Font.CreateDynamicFontFromOSFont("Arial", 18);
-            if (f != null) { _layer.style.unityFontDefinition = FontDefinition.FromFont(f); _fontOk = true; }
-        }
-        catch (Exception e) { Fail("police", e); }
     }
 
     void Fail(string where, Exception e)
