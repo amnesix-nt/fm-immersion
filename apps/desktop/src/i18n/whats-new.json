@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.1.266",
+    "date": "2026-12-19",
+    "fr": [
+      "Nouveau skin FM Immersion dans FM27 : appuie sur F7 en jeu pour ouvrir nos écrans à l'allure de feuille de match, avec quatre onglets (Aujourd'hui, Gazette, Dépêches, Avant-match).",
+      "La gazette se lit en entier dans le jeu, article par article, et l'avant-match te montre l'adversaire, son entraîneur, son buteur et l'avis du jeu. La conférence de presse prend le même style. Il faut la nouvelle version du plugin."
+    ],
+    "en": [
+      "New FM Immersion skin in FM27: press F7 in game to open our match-sheet style screens, with four tabs (Today, Gazette, Breaking, Pre-match).",
+      "Read the whole gazette in game, story by story, and the pre-match tab shows the opponent, their manager, their top scorer and the game's verdict. The press conference gets the same look. Requires the new plugin version."
+    ]
+  },
+  {
     "version": "0.1.265",
     "date": "2026-12-12",
     "fr": [

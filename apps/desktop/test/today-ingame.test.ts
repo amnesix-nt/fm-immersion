@@ -21,7 +21,7 @@ describe('panneau « Aujourd’hui » dans FM27', () => {
       written: { title: 'Dender renverse Genk', article: 'x'.repeat(1000) },
     } as unknown as GazetteIssue;
     const d = inGameToday(i18n.t, { saveId: 's1', gameDate: '2026-08-15', club: 'Dender', brief, issue }, 'fr');
-    expect(d.format).toBe('fmi-aujourdhui/1');
+    expect(d.format).toBe('fmi-aujourdhui/2');
     expect(d.key).toBe('s1|2026-08-15|7');
     expect(d.sub).toContain('Dender');
     expect(d.sub).toContain('2026');
@@ -31,6 +31,12 @@ describe('panneau « Aujourd’hui » dans FM27', () => {
     expect(d.gazette?.label).toContain('7');
     expect(d.gazette!.lede.length).toBeLessThanOrEqual(320);
     expect(d.gazette?.others).toHaveLength(3);
+    expect(d.gazette?.stories).toHaveLength(5);
+    expect(d.gazette?.stories[0]!.title).toBe('Dender renverse Genk');
+    expect(d.gazette!.stories[0]!.body.length).toBeLessThanOrEqual(420);
+    expect(d.ui.page).toBe('{{n}} / {{total}}');
+    expect(d.match).toBeNull();
+    expect(d.breaking.items).toEqual([]);
     for (const s of [d.heading, d.brief.title, d.brief.empty, d.ui.close, d.ui.hint, d.gazette!.also]) expect(s).not.toMatch(/^(ingameToday|fm|layout)\./);
   });
 
@@ -42,5 +48,40 @@ describe('panneau « Aujourd’hui » dans FM27', () => {
     expect(d.brief.items).toEqual([]);
     expect(d.brief.empty).toBe('Nothing urgent today, boss.');
     expect(d.key).toBe('s1|2026-08-15|0');
+  });
+
+  it('onglets Dépêches et Avant-match : récentes seulement, lignes de formulaire', async () => {
+    const i18n = i18next.createInstance();
+    await i18n.init({ lng: 'fr', resources: { fr: { translation: fr } }, interpolation: { escapeValue: false } });
+    const news = (date: string, kind: 'signing' | 'injury') =>
+      ({ kind, date, club: 'Dender', id: '1', name: 'Jean Test', age: 24, position: 'BU', rank: 2, injury: 'Entorse', days: 30 }) as const;
+    const match = {
+      kind: 'rival' as const,
+      friendly: false,
+      date: '2026-08-18',
+      inDays: 3,
+      club: 'Dender',
+      opponent: 'Genk',
+      competition: 'Pro League',
+      home: false,
+      position: 4,
+      opponentPosition: 5,
+      opponentManager: 'Thorsten Fink',
+      ourScorer: { id: '1', name: 'Jean Test', goals: 6 },
+      theirScorer: { name: 'Tolu', goals: 9 },
+      threat: 'Ce match s’annonce disputé.',
+    };
+    const d = inGameToday(
+      i18n.t,
+      { saveId: 's1', gameDate: '2026-08-15', club: 'Dender', brief: [], issue: null, breaking: [news('2026-08-10', 'signing'), news('2026-06-01', 'injury')], match },
+      'fr',
+    );
+    expect(d.breaking.items).toHaveLength(1);
+    expect(d.breaking.items[0]!.tone).toBe('good');
+    expect(d.match?.headline).toBe('Genk – Dender');
+    expect(d.match?.when).toBe('Dans 3 jours');
+    expect(d.match?.rows.map((r) => r.label)).toEqual(['Compétition', 'Lieu', 'Classement', 'Leur entraîneur', 'Notre buteur', 'Leur buteur']);
+    expect(d.match?.rows[2]!.value).toBe('4e contre 5e');
+    expect(d.match?.threat).toContain('disputé');
   });
 });

@@ -7643,10 +7643,35 @@
     }
   },
   "ingameToday": {
-    "heading": "Today · FM Immersion",
+    "heading": "FM Immersion",
     "empty": "Nothing urgent today, boss.",
     "close": "Close",
-    "hint": "F7 opens or closes this panel."
+    "hint": "F7 to open or close. Nothing is sent to the game.",
+    "breakingEmpty": "No breaking news in the last three weeks.",
+    "prev": "‹ Previous",
+    "next": "Next ›",
+    "page": "{{n}} / {{total}}",
+    "tabs": {
+      "today": "Today",
+      "gazette": "Gazette",
+      "breaking": "Breaking",
+      "match": "Pre-match"
+    },
+    "match": {
+      "empty": "No match scheduled yet.",
+      "next": "Next match",
+      "friendly": "Friendly",
+      "competition": "Competition",
+      "venue": "Venue",
+      "home": "At home",
+      "away": "Away",
+      "table": "Table",
+      "tableValue": "{{us}} vs {{them}}",
+      "manager": "Their manager",
+      "ourScorer": "Our top scorer",
+      "theirScorer": "Their top scorer"
+    },
+    "gazetteEmpty": "No gazette for this save yet."
   },
   "social": {
     "title": "The Feed",

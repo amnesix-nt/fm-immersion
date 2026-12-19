@@ -1,4 +1,4 @@
-import { gazetteIssues, type GazetteIssue } from '@fm-immersion/module-fm';
+import { breakingNews, gazetteIssues, nextMatchOf, type BreakingNews, type GazetteIssue, type NextMatch } from '@fm-immersion/module-fm';
 import { invoke } from '@tauri-apps/api/core';
 import type { TFunction } from 'i18next';
 import { useEffect, useMemo, useRef } from 'react';
@@ -6,27 +6,53 @@ import { useTranslation } from 'react-i18next';
 import { useCareer, useCareerStore, type BriefLine } from './career';
 import { useHistory } from './fm-cache';
 import { useFmFolder } from './fm-sync';
+import { breakingText } from './breaking-page';
 import { storyText } from './gazette-text';
 
 /**
- * Panneau « Aujourd'hui » dans FM27 (plugin 0.6.5, preuve de concept) : FM Immersion dépose dans le dossier du plugin
- * (`fmimmersion-aujourdhui.json`) le briefing de l'adjoint et la une de la dernière gazette, déjà rédigés. Le plugin
- * l'affiche par-dessus le jeu quand le joueur appuie sur F7. Rien n'est envoyé au jeu, rien ne revient.
+ * Écrans FM Immersion dans FM27 (skin « Feuille de match », plugin 0.8.0) : FM Immersion dépose dans le dossier du plugin
+ * (`fmimmersion-aujourdhui.json`, format fmi-aujourdhui/2) tout ce qu'il faut, déjà rédigé : le briefing de l'adjoint,
+ * la gazette (une et articles), les dépêches récentes et l'avant-match. Le plugin l'affiche par-dessus le jeu quand le
+ * joueur appuie sur F7, en onglets. Rien n'est envoyé au jeu, rien ne revient.
  */
 
 /** Le panneau n'a pas d'ascenseur : il doit tenir à l'écran. Le plugin applique les mêmes bornes. */
 const MAX_ITEMS = 8;
 const MAX_OTHERS = 3;
 const MAX_LEDE = 320;
+const MAX_STORIES = 6;
+const MAX_BODY = 420;
+const MAX_BREAKING = 5;
+/** Dépêches montrées : celles des trois dernières semaines de jeu. */
+const BREAKING_DAYS = 21;
 
 export interface InGameToday {
-  format: 'fmi-aujourdhui/1';
+  format: 'fmi-aujourdhui/2';
   key: string;
   heading: string;
   sub: string;
   brief: { title: string; empty: string; items: { tone: BriefLine['tone']; text: string }[] };
-  gazette: { label: string; title: string; lede: string; also: string; others: string[] } | null;
-  ui: { close: string; hint: string };
+  gazette: {
+    label: string;
+    title: string;
+    lede: string;
+    also: string;
+    others: string[];
+    /** Articles du numéro, une comprise, pour l'onglet Gazette (page par page). */
+    stories: { title: string; body: string }[];
+  } | null;
+  breaking: { title: string; empty: string; items: { tag: string; title: string; body: string; date: string; tone: 'good' | 'bad' | 'info' }[] };
+  match: { tag: string; headline: string; when: string; rows: { label: string; value: string }[]; threat: string } | null;
+  ui: {
+    close: string;
+    hint: string;
+    tabs: { today: string; gazette: string; breaking: string; match: string };
+    prev: string;
+    next: string;
+    page: string;
+    gazetteEmpty: string;
+    matchEmpty: string;
+  };
 }
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
@@ -34,8 +60,41 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trim
 const dateLabel = (iso: string, lang?: string) =>
   /^\d{4}-\d{2}-\d{2}/.test(iso) ? new Intl.DateTimeFormat(lang, { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`)) : '';
 
+const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+const breakingTone = (n: BreakingNews): 'good' | 'bad' | 'info' => (n.kind === 'signing' ? 'good' : n.kind === 'injury' ? 'bad' : 'info');
+
+/** Avant-match : adversaire, lieu, échéance et rapport du jeu, en lignes « étiquette : valeur ». */
+function matchBlock(t: TFunction, m: NextMatch | null): InGameToday['match'] {
+  if (!m) return null;
+  const rank = (n: number) => (n === 1 ? t('bigmatch.rank1') : t('bigmatch.rank', { n }));
+  const rows: { label: string; value: string }[] = [];
+  if (m.competition) rows.push({ label: t('ingameToday.match.competition'), value: m.competition });
+  if (m.home != null) rows.push({ label: t('ingameToday.match.venue'), value: m.home ? t('ingameToday.match.home') : t('ingameToday.match.away') });
+  if (m.position && m.opponentPosition)
+    rows.push({ label: t('ingameToday.match.table'), value: t('ingameToday.match.tableValue', { us: rank(m.position), them: rank(m.opponentPosition) }) });
+  if (m.opponentManager) rows.push({ label: t('ingameToday.match.manager'), value: m.opponentManager });
+  if (m.ourScorer) rows.push({ label: t('ingameToday.match.ourScorer'), value: `${m.ourScorer.name} (${t('bigmatch.ourScorer', { count: m.ourScorer.goals })})` });
+  if (m.theirScorer)
+    rows.push({
+      label: t('ingameToday.match.theirScorer'),
+      value: m.theirScorer.goals != null ? `${m.theirScorer.name} (${t('bigmatch.theirScorer', { count: m.theirScorer.goals })})` : m.theirScorer.name,
+    });
+  return {
+    tag: m.kind ? t(`bigmatch.tag.${m.kind}`) : m.friendly ? t('ingameToday.match.friendly') : t('ingameToday.match.next'),
+    headline: m.home === false ? `${m.opponent} – ${m.club}` : `${m.club} – ${m.opponent}`,
+    when: m.inDays === 0 ? t('bigmatch.today') : t('bigmatch.inDays', { count: m.inDays }),
+    rows,
+    threat: m.threat ?? '',
+  };
+}
+
 /** Le panneau tel que le plugin l'affiche, dans la langue du joueur. */
-export function inGameToday(t: TFunction, input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null }, lang?: string): InGameToday {
+export function inGameToday(
+  t: TFunction,
+  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null },
+  lang?: string,
+): InGameToday {
   const { issue } = input;
   let gazette: InGameToday['gazette'] = null;
   if (issue) {
@@ -49,11 +108,26 @@ export function inGameToday(t: TFunction, input: { saveId: string; gameDate: str
         .filter((x) => x !== issue.headline)
         .slice(0, MAX_OTHERS)
         .map((x) => storyText(t, issue.club, x, lang).title),
+      stories: [issue.headline, ...issue.stories.filter((x) => x !== issue.headline)].slice(0, MAX_STORIES).map((x, i) => {
+        const st = storyText(t, issue.club, x, lang);
+        // La une garde l'article rédigé (par l'IA s'il y en a un), les autres leur texte calculé.
+        const body = i === 0 ? issue.written?.article || st.body || '' : st.body || '';
+        return { title: i === 0 ? (issue.written?.title || st.title) : st.title, body: clip(flat(body), MAX_BODY) };
+      }),
     };
   }
+  const since = input.gameDate.slice(0, 10);
+  const cutoff = /^\d{4}-\d{2}-\d{2}$/.test(since) ? new Date(Date.parse(`${since}T00:00:00Z`) - BREAKING_DAYS * 86_400_000).toISOString().slice(0, 10) : '';
+  const breaking = (input.breaking ?? [])
+    .filter((n) => n.date.slice(0, 10) >= cutoff)
+    .slice(0, MAX_BREAKING)
+    .map((n) => {
+      const b = breakingText(t, n, lang);
+      return { tag: b.tag, title: b.title, body: clip(flat(`${b.body} ${b.weight}`), MAX_BODY), date: b.date, tone: breakingTone(n) };
+    });
   const date = dateLabel(input.gameDate, lang);
   return {
-    format: 'fmi-aujourdhui/1',
+    format: 'fmi-aujourdhui/2',
     key: `${input.saveId}|${input.gameDate}|${issue?.number ?? 0}`,
     heading: t('ingameToday.heading'),
     sub: [input.club, date].filter(Boolean).join(' · '),
@@ -63,7 +137,18 @@ export function inGameToday(t: TFunction, input: { saveId: string; gameDate: str
       items: input.brief.slice(0, MAX_ITEMS).map((b) => ({ tone: b.tone, text: b.text })),
     },
     gazette,
-    ui: { close: t('ingameToday.close'), hint: t('ingameToday.hint') },
+    breaking: { title: t('ingameToday.tabs.breaking'), empty: t('ingameToday.breakingEmpty'), items: breaking },
+    match: matchBlock(t, input.match ?? null),
+    ui: {
+      close: t('ingameToday.close'),
+      hint: t('ingameToday.hint'),
+      tabs: { today: t('ingameToday.tabs.today'), gazette: t('ingameToday.tabs.gazette'), breaking: t('ingameToday.tabs.breaking'), match: t('ingameToday.tabs.match') },
+      prev: t('ingameToday.prev'),
+      next: t('ingameToday.next'),
+      page: t('ingameToday.page', { n: '{{n}}', total: '{{total}}' }),
+      gazetteEmpty: t('ingameToday.gazetteEmpty'),
+      matchEmpty: t('ingameToday.match.empty'),
+    },
   };
 }
 
@@ -77,15 +162,17 @@ export function useTodayInGame() {
   // Le briefing est calculé par l'accueil (`FmBriefing`), qui le range ici avec sa date de jeu.
   const brief = useCareerStore((s) => s.brief);
   const issue = useMemo(() => gazetteIssues(history)[0] ?? null, [history]);
+  const breaking = useMemo(() => breakingNews(history), [history]);
   const last = history.at(-1);
+  const match = useMemo(() => (last ? nextMatchOf(last.data) : null), [last]);
   const [briefSave, briefDate] = brief.at.split('|');
   const ready = !!saveId && briefSave === saveId && !!briefDate;
   const json = useMemo(
     () =>
       ready
-        ? JSON.stringify(inGameToday(t, { saveId, gameDate: briefDate!, club: last?.data.club ?? issue?.club ?? '', brief: brief.items, issue }, lang), null, 1)
+        ? JSON.stringify(inGameToday(t, { saveId, gameDate: briefDate!, club: last?.data.club ?? issue?.club ?? '', brief: brief.items, issue, breaking, match }, lang), null, 1)
         : undefined,
-    [ready, t, saveId, briefDate, last, issue, brief.items, lang],
+    [ready, t, saveId, briefDate, last, issue, brief.items, breaking, match, lang],
   );
   const written = useRef<string | undefined>(undefined);
   useEffect(() => {

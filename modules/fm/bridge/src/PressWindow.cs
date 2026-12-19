@@ -32,11 +32,10 @@ public class PressWindow : MonoBehaviour
     internal const string QuestionFile = "fmimmersion-presse.json";
     internal const string AnswerFile = "fmimmersion-presse-reponse.json";
 
-    static readonly Color Night = new(0.06f, 0.11f, 0.18f, 0.97f);
-    static readonly Color Amber = new(1f, 0.71f, 0.28f);
-    static readonly Color AmberLight = new(1f, 0.92f, 0.78f);
-    static readonly Color Ink = new(0.06f, 0.11f, 0.18f);
-    static readonly Color Soft = new(0.8f, 0.84f, 0.9f);
+    // Skin « Feuille de match » depuis 0.8.0 (Feuille.cs) : papier, encre bleu nuit, ambre en surligneur.
+    static readonly Color Ink = Feuille.Ink;
+    static readonly Color Soft = Feuille.InkSoft;
+    static readonly Color Mark = Feuille.AmberDark;
 
     // Échanges avec le thread de lecture du fichier.
     static volatile Conference? _incoming;
@@ -149,39 +148,34 @@ public class PressWindow : MonoBehaviour
             _layer.Clear();
             _layer.style.display = _open ? DisplayStyle.Flex : DisplayStyle.None;
 
-            var w = new VisualElement();
-            w.style.width = new Length(46, LengthUnit.Percent);
-            w.style.minWidth = 600;
-            w.style.backgroundColor = Night;
-            Border(w, Amber, 2);
-            Round(w, 10);
-            Pad(w, 26, 22);
+            var w = Feuille.Sheet(46, 600);
+            Feuille.Pad(w, 26, 20);
             _layer.Add(w);
 
             var c = _conf;
             if (c == null)
             {
-                w.Add(Text("FM Immersion", 22, Amber, true));
+                w.Add(Text("FM IMMERSION", 20, Ink, true));
                 w.Add(Text("Aucune conférence de presse en attente.", 16, Soft, false));
                 w.Add(Btn("OK", () => Show(false), false));
                 return;
             }
-            var head = Text(c.Title, 22, Amber, true);
+            var head = Text(c.Title, 22, Ink, true);
             head.style.marginBottom = 2;
             w.Add(head);
             var sub = Text(c.Subtitle + (c.Questions.Count > 1 ? $"  ·  {_index + 1}/{c.Questions.Count}" : ""), 13, Soft, false);
-            sub.style.marginBottom = 14;
             w.Add(sub);
+            w.Add(Feuille.Rule(2, 10));
 
             _body = new VisualElement();
             w.Add(_body);
-            if (_index >= c.Questions.Count) { _body.Add(Text(c.Ui.Thanks, 18, Amber, true)); return; }
+            if (_index >= c.Questions.Count) { _body.Add(Feuille.Marked(c.Ui.Thanks, 18)); return; }
 
             var q = c.Questions[_index];
-            var by = Text(q.By, 13, Amber, true);
+            var by = Text(q.By.ToUpperInvariant(), 12, Mark, true);
             by.style.marginBottom = 4;
             _body.Add(by);
-            var qt = Text("« " + q.Text + " »", 18, Color.white, false);
+            var qt = Text("« " + q.Text + " »", 18, Ink, false);
             qt.style.marginBottom = 14;
             _body.Add(qt);
             foreach (var a in q.Answers)
@@ -201,7 +195,7 @@ public class PressWindow : MonoBehaviour
             field.style.fontSize = 16;
             field.style.color = Ink;
             field.style.backgroundColor = Color.white;
-            Round(field, 6);
+            Border(field, Ink, 1);
             row.Add(field);
             var send = Btn(c.Ui.Send, () =>
             {
@@ -342,16 +336,16 @@ public class PressWindow : MonoBehaviour
         var b = new Button { text = t };
         b.style.fontSize = 15;
         b.style.color = Ink;
-        b.style.backgroundColor = AmberLight;
+        b.style.backgroundColor = Feuille.Paper;
         b.style.whiteSpace = WhiteSpace.Normal;
         b.style.unityTextAlign = wide ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
         b.style.minHeight = 40;
         b.style.marginBottom = 8;
         Pad(b, 14, 8);
-        Round(b, 6);
-        Border(b, AmberLight, 0);
-        b.RegisterCallback<MouseEnterEvent>((EventCallback<MouseEnterEvent>)(_ => b.style.backgroundColor = Amber));
-        b.RegisterCallback<MouseLeaveEvent>((EventCallback<MouseLeaveEvent>)(_ => b.style.backgroundColor = AmberLight));
+        Round(b, 0);
+        Border(b, Ink, 1);
+        b.RegisterCallback<MouseEnterEvent>((EventCallback<MouseEnterEvent>)(_ => b.style.backgroundColor = Feuille.Highlight));
+        b.RegisterCallback<MouseLeaveEvent>((EventCallback<MouseLeaveEvent>)(_ => b.style.backgroundColor = Feuille.Paper));
         b.add_clicked((Il2CppSystem.Action)(() =>
         {
             try { click(); } catch (Exception e) { Fail("clic", e); }
