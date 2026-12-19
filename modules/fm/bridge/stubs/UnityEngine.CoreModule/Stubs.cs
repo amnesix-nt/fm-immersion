@@ -45,7 +45,10 @@ namespace UnityEngine
     public class Texture : Object
     {
         public Texture(IntPtr pointer) : base(pointer) { }
+        public TextureWrapMode wrapMode { get => throw null; set => throw null; }
     }
+
+    public enum TextureWrapMode { Repeat, Clamp, Mirror, MirrorOnce }
 
     public sealed class Sprite : Object { public Sprite(IntPtr pointer) : base(pointer) { } }
 
@@ -53,6 +56,8 @@ namespace UnityEngine
     {
         public Texture2D(IntPtr pointer) : base(pointer) { }
         public Texture2D(int width, int height) : base(IntPtr.Zero) => throw null;
+        public void SetPixel(int x, int y, Color color) => throw null;
+        public void Apply() => throw null;
     }
 
     public class RenderTexture : Texture

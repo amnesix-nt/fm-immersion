@@ -7661,7 +7661,7 @@
     "wire": "Le fil",
     "gameView": "Vue du jeu",
     "squad": {
-      "title": "Ton onze",
+      "title": "La compo du coach",
       "injured": "Blessé",
       "suspended": "Suspendu",
       "swap": "L'adjoint préfère {{better}}",

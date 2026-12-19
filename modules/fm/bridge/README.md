@@ -320,6 +320,15 @@ hors jeu) : `StyleSheet.colors`, `contentHash`, `MarkAsChanged()`, `VisualElemen
 `Object.GetInstanceID()`, `Keyboard.f9Key`. **Non encore essayé en jeu** : à vérifier, que les écrans déjà ouverts
 se repeignent bien (sinon, seuls les écrans ouverts ensuite le seront).
 
+**0.12.0, skin « Direct TV »** (`Direct.cs`, direction choisie par le joueur le 19/12/2026) : l'habillage d'une soirée de
+match à la télévision. Bandeaux penchés rouge / blanc / bleu, très gros titres, portraits sur fond bleu avec numéro et
+synthé blanc, fil blanc en bas du Portail, fond de plateau derrière tous les écrans. UI Toolkit n'incline pas un
+élément : les bords penchés sont de petites textures triangulaires faites en mémoire. Police des titres : Big Shoulders
+Display ExtraBold (SIL Open Font License 1.1, `assets/BigShouldersDisplay-OFL.txt`), embarquée dans la DLL, copiée dans
+`BepInEx\cache` et chargée par `FontAsset.CreateFontAsset` ; si le jeu la refuse, les titres gardent la police de son
+menu. Dans l'Effectif, « La compo du coach » remplace « Ton onze » (numéro de maillot dans `squad.players[].num`, appli
+0.1.271). **Non encore essayé en jeu.**
+
 **0.11.0, « Ton onze »** (`TodayWindow.cs`, `AttachSquad`) : dans l'écran Effectif du jeu, un bandeau posé en tête de la
 case `FirstTeamOverview` montre les portraits des titulaires (pack de visages) et le verdict de l'adjoint sous chacun
 (bloc facultatif `squad` de `fmimmersion-aujourdhui.json`, écrit par l'appli 0.1.269). Le tableau du jeu est descendu

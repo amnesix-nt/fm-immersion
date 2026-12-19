@@ -141,12 +141,19 @@ export function FmSheet({
 
   // Le onze et le verdict de l'adjoint sur chaque titulaire, en quelques mots : repris dans l'écran Effectif de FM27.
   const setXi = useCareerStore((s) => s.setXi);
+  const { i18n } = useTranslation();
   const xiJson = JSON.stringify(
     (plan?.slots ?? []).flatMap((sl, i): XiLine[] => {
       const p = sl.player;
       if (!p) return [];
       const swap = openSwaps.find((a) => a.slot === i);
-      const rating = p.avgRating != null ? p.avgRating.toFixed(2) : null;
+      const rating =
+        p.avgRating != null
+          ? new Intl.NumberFormat(i18n.resolvedLanguage, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(p.avgRating)
+          : null;
+      // Le numéro du maillot, lu dans le relevé du jeu (absent : pas de numéro sur la carte).
+      const raw = ((Array.isArray(snap.players) ? snap.players : []) as { id?: unknown; squadNumber?: unknown }[]).find((r) => String(r.id) === String(p.id))?.squadNumber;
+      const num = typeof raw === 'number' && raw > 0 ? raw : 0;
       const [tone, line]: [XiLine['tone'], string] = p.injury
         ? ['bad', t('ingameToday.squad.injured')]
         : p.suspension
@@ -160,7 +167,7 @@ export function FmSheet({
                 : rating
                   ? ['info', t('ingameToday.squad.rating', { rating })]
                   : ['info', t('ingameToday.squad.ready')];
-      return [{ id: String(p.id), pos: POS_LABEL[sl.pos], name: p.name, line, tone }];
+      return [{ id: String(p.id), pos: POS_LABEL[sl.pos], name: p.name, line, tone, num }];
     }),
   );
   useEffect(() => setXi({ at: `${scope.saveId}|${snap.gameDate}`, items: JSON.parse(xiJson) }), [xiJson, scope.saveId, snap.gameDate, setXi]);

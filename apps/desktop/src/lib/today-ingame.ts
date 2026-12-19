@@ -54,8 +54,8 @@ export interface InGameToday {
     us: InGameFace | null;
     them: InGameFace | null;
   } | null;
-  /** Le onze du prochain match pour l'écran Effectif du jeu (plugin 0.11.0) : portraits et verdict de l'adjoint. */
-  squad: { title: string; players: { pos: string; name: string; line: string; tone: XiLine['tone']; face: string }[] } | null;
+  /** Le onze du prochain match pour l'écran Effectif du jeu (plugin 0.11.0) : portraits et verdict de l'adjoint ; numéro de maillot pour le plugin 0.12.0. */
+  squad: { title: string; players: { pos: string; name: string; line: string; tone: XiLine['tone']; face: string; num: number }[] } | null;
   ui: {
     close: string;
     hint: string;
@@ -192,7 +192,7 @@ export function inGameToday(
     match: matchBlock(t, input.match ?? null),
     poster: posterBlock(t, input.match ?? null, input.ourFace ?? ''),
     squad: input.xi?.length
-      ? { title: t('ingameToday.squad.title'), players: input.xi.slice(0, 11).map((x) => ({ pos: x.pos, name: x.name, line: x.line, tone: x.tone, face: input.faces?.[x.id] ?? '' })) }
+      ? { title: t('ingameToday.squad.title'), players: input.xi.slice(0, 11).map((x) => ({ pos: x.pos, name: x.name, line: x.line, tone: x.tone, face: input.faces?.[x.id] ?? '', num: x.num ?? 0 })) }
       : null,
     ui: {
       close: t('ingameToday.close'),

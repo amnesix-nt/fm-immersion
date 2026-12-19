@@ -88,6 +88,7 @@ namespace UnityEngine.UIElements
         public StyleLength maxWidth { get => throw null; set => throw null; }
         public StyleLength letterSpacing { get => throw null; set => throw null; }
         public StyleFloat opacity { get => throw null; set => throw null; }
+        public StyleColor unityBackgroundImageTintColor { get => throw null; set => throw null; }
         public StyleEnum<Overflow> overflow { get => throw null; set => throw null; }
         public StyleBackground backgroundImage { get => throw null; set => throw null; }
         public StyleBackgroundSize backgroundSize { get => throw null; set => throw null; }

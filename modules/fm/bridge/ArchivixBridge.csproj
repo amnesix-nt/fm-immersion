@@ -12,13 +12,15 @@
     <RootNamespace>Archivix</RootNamespace>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <Version>0.11.0</Version>
+    <Version>0.12.0</Version>
     <FMDir Condition="'$(FMDir)' == ''">$(FM27_DIR)</FMDir>
     <FMDir Condition="'$(FMDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Football Manager 27</FMDir>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src\*.cs" />
+    <!-- Police des titres du skin « Direct TV » : Big Shoulders Display ExtraBold, SIL Open Font License (assets/). -->
+    <EmbeddedResource Include="assets\BigShouldersDisplay-ExtraBold.ttf" LogicalName="fmi.titres.ttf" />
   </ItemGroup>
   <!-- Compilation sans le jeu (CI) : -p:Stubs=true. BepInEx et Il2CppInterop viennent de NuGet (logiciels libres),
        les DLL d'interop du jeu sont remplacées par nos modèles de compilation (stubs/, signatures seulement). -->
@@ -38,6 +40,7 @@
     <ProjectReference Include="stubs\UnityEngine.ImageConversionModule\UnityEngine.ImageConversionModule.csproj" Private="false" />
     <ProjectReference Include="stubs\UnityEngine.TextCoreTextEngineModule\UnityEngine.TextCoreTextEngineModule.csproj" Private="false" />
     <ProjectReference Include="stubs\UnityEngine.TextRenderingModule\UnityEngine.TextRenderingModule.csproj" Private="false" />
+    <ProjectReference Include="stubs\UnityEngine.TextCoreFontEngineModule\UnityEngine.TextCoreFontEngineModule.csproj" Private="false" />
     <ProjectReference Include="stubs\Unity.InputSystem\Unity.InputSystem.csproj" Private="false" />
   </ItemGroup>
   <ItemGroup Condition="'$(Stubs)' != 'true'">
@@ -58,6 +61,7 @@
     <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.ImageConversionModule.dll" Private="false" />
     <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.TextCoreTextEngineModule.dll" Private="false" />
     <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="$(FMDir)\BepInEx\interop\UnityEngine.TextCoreFontEngineModule.dll" Private="false" />
     <Reference Include="$(FMDir)\BepInEx\interop\Unity.InputSystem.dll" Private="false" />
   </ItemGroup>
 </Project>

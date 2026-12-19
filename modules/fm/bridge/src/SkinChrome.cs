@@ -9,9 +9,9 @@ namespace Archivix;
 // Skin FM Immersion, couche « habillage » (0.10.0, avec le réglage SkinEnJeu) : donne aux écrans de FM27 eux-mêmes
 // l'allure « Jour de match ». La palette (SkinPalette) ne change que les couleurs des feuilles de style ; ici on
 // retouche l'interface du jeu là où elle est construite, en mémoire, par des styles posés sur ses éléments :
-// - barres du haut : le dégradé aux couleurs du club est retiré, fond presque noir, filet ambre sous le menu ;
-// - fond des écrans : l'image du jeu est masquée, fond bleu nuit uni ;
-// - tuiles (blocs de tous les écrans) : panneau bleu nuit à angles vifs, liseré ambre en tête.
+// - barres du haut : le dégradé aux couleurs du club est retiré, fond noir, filet bleu sous le menu ;
+// - fond des écrans : l'image du jeu est masquée, remplacée par le fond de plateau « Direct TV » (Direct.cs, 0.12.0) ;
+// - tuiles (blocs de tous les écrans) : panneau de verre sombre à angles vifs, filet bleu en tête, titres blancs penchés.
 // Les éléments sont retrouvés par leur nom dans l'arbre du jeu (relevé du 19/12/2026). Aucun fichier du jeu n'est
 // modifié et rien n'est envoyé au jeu ; relancer FM27 sans SkinEnJeu remet tout. Création originale de FM Immersion.
 public class SkinChrome : MonoBehaviour
@@ -19,7 +19,6 @@ public class SkinChrome : MonoBehaviour
     public SkinChrome(IntPtr p) : base(p) { }
 
     const string Done = "fmi-habille";
-    static readonly Color Tile = new(0.067f, 0.118f, 0.2f, 0.94f);
 
     bool _stopped;
     int _errors, _tiles;
@@ -105,9 +104,9 @@ public class SkinChrome : MonoBehaviour
             nav.AddToClassList(Done);
             var g = GameUi.Child(nav, "Gradients");
             if (g != null) g.style.display = DisplayStyle.None;
-            nav.style.backgroundColor = Affiche.Bar;
+            nav.style.backgroundColor = new Color(0f, 0f, 0f, 0.86f);
             nav.style.borderBottomWidth = 2;
-            nav.style.borderBottomColor = Affiche.Amber;
+            nav.style.borderBottomColor = Direct.BlueHi;
             Plugin.Log.LogInfo("Skin FM Immersion : barre du menu habillée.");
         }
         var second = title == null ? null : GameUi.Find(title, "SecondaryNavigationBar", 0);
@@ -116,9 +115,9 @@ public class SkinChrome : MonoBehaviour
             second.AddToClassList(Done);
             var g = GameUi.Find(second, "EntityGradient", 0);
             if (g != null) g.style.display = DisplayStyle.None;
-            second.style.backgroundColor = Affiche.Night;
+            second.style.backgroundColor = Direct.Glass;
             second.style.borderBottomWidth = 1;
-            second.style.borderBottomColor = Affiche.Line;
+            second.style.borderBottomColor = Direct.Edge;
         }
         var back = GameUi.Child(root, "Background");
         if (back != null)
@@ -137,7 +136,13 @@ public class SkinChrome : MonoBehaviour
             if (match != _match || !_backSet)
             {
                 _match = match; _backSet = true;
-                back.style.backgroundColor = match ? Affiche.Clear : Affiche.Night;
+                // Hors match : le fond de plateau (noir bleuté, halos et faisceaux) derrière tous les écrans du jeu.
+                if (match)
+                {
+                    back.style.backgroundColor = Affiche.Clear;
+                    back.style.backgroundImage = new StyleBackground(StyleKeyword.None);
+                }
+                else Direct.StudioOn(back);
                 if (match) Plugin.Log.LogInfo("Skin FM Immersion : match en cours, fond retiré.");
             }
         }
@@ -188,10 +193,10 @@ public class SkinChrome : MonoBehaviour
 
     static void Panel(VisualElement c)
     {
-        c.style.backgroundColor = Tile;
-        Affiche.Border(c, Affiche.Line, 1);
+        c.style.backgroundColor = Direct.Glass;
+        Affiche.Border(c, Direct.Edge, 1);
         c.style.borderTopWidth = 3;
-        c.style.borderTopColor = Affiche.Amber;
+        c.style.borderTopColor = Direct.BlueHi;
     }
 
     const string Back = "FMImmersionFond";
@@ -249,7 +254,8 @@ public class SkinChrome : MonoBehaviour
         head.AddToClassList(Done);
         var t = head[0];
         if (t == null) return;
-        t.style.color = Affiche.Amber;
+        t.style.color = Direct.White;
+        t.style.unityFontStyleAndWeight = FontStyle.BoldAndItalic;
         t.style.letterSpacing = 1.5f;
     }
 
