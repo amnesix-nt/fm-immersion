@@ -59,3 +59,12 @@ describe('« Le Temps » dans FM27', () => {
     expect(readFileSync(new URL('../src/lib/time-ingame.ts', import.meta.url), 'utf8')).not.toMatch(/'ex\.'/);
   });
 });
+
+describe('couleur du club pour le halo', () => {
+  it('prend la couleur la plus vive, pas le blanc', async () => {
+    const { clubTint } = await import('../src/lib/today-ingame');
+    expect(clubTint({ couleur1: 'RGBA(248, 248, 248, 255)', couleur2: 'RGBA(0, 88, 152, 255)', couleur3: 'RGBA(40, 96, 160, 255)' })).toBe('#005898');
+    expect(clubTint({ couleur1: 'RGBA(255, 255, 255, 255)' })).toBe('');
+    expect(clubTint(undefined)).toBe('');
+  });
+});

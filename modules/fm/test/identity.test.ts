@@ -29,6 +29,7 @@ describe("identité du club", () => {
     const lines = clubIdentity(snap);
     const known = ['allemand', 'italien', 'turc'];
     expect(identityCheck(lines, { age: 21, nationality: 'allemand' }, known).map((r) => r.ok)).toEqual([null, true, true, null]);
+    expect(identityCheck(lines, { age: 21, nationality: 'allemand' }, known).map((r) => r.kind)).toEqual(['other', 'nationality', 'age', 'other']);
     expect(identityCheck(lines, { age: 27, nationality: 'italien' }, known).map((r) => r.ok)).toEqual([null, false, false, null]);
     expect(identityCheck(lines, { age: null, nationality: null }, known).map((r) => r.ok)).toEqual([null, null, null, null]);
   });

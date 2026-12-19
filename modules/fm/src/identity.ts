@@ -15,6 +15,8 @@ export interface IdentityRule {
   text: string;
   /** true : respectée ; false : non ; null : on ne sait pas juger cette ligne. */
   ok: boolean | null;
+  /** Règle reconnue : `age` (limite d'âge), `nationality`, ou `other` (non jugée). */
+  kind: 'age' | 'nationality' | 'other';
 }
 
 /** Les lignes de la culture du club, nettoyées des balises du jeu. */
@@ -40,10 +42,10 @@ export function identityCheck(lines: string[], p: { age?: number | null; nationa
   const mine = p.nationality?.toLowerCase().trim() ?? '';
   return lines.map((text) => {
     const age = AGE.exec(text);
-    if (age) return { text, ok: typeof p.age === 'number' ? p.age < Number(age[1]) : null };
+    if (age) return { text, ok: typeof p.age === 'number' ? p.age < Number(age[1]) : null, kind: 'age' as const };
     const ws = words(text);
     const hit = nats.filter((n) => ws.some((w) => w.startsWith(n)));
-    if (hit.length) return { text, ok: mine ? hit.includes(mine) : null };
-    return { text, ok: null };
+    if (hit.length) return { text, ok: mine ? hit.includes(mine) : null, kind: 'nationality' as const };
+    return { text, ok: null, kind: 'other' as const };
   });
 }

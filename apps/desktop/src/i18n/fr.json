@@ -7807,7 +7807,38 @@
         "noneFree": "{{fit}}/20 en {{pos}} : il ne change rien.",
         "noPosition": "Aucun poste de ton schéma n'est dans ses cordes.",
         "unknown": "Pas assez connu : fais-le observer avant de juger."
-      }
+      },
+      "duel": {
+        "title": "Le duel au poste",
+        "starter": "ton titulaire",
+        "backup": "ta doublure",
+        "target": "la cible",
+        "summary": "{{over}} l'emporte sur {{lost}} qualités, lui sur {{won}}. L'écart le plus net : {{attr}} ({{a}} contre {{b}}).",
+        "even": "{{won}} qualités pour lui, {{lost}} contre : rien ne les sépare vraiment."
+      },
+      "chip": {
+        "contract": "Contrat {{year}}",
+        "knowledge": "Recruteurs : {{text}}"
+      },
+      "money": {
+        "title": "L'argent",
+        "budget": "sur {{v}} de budget",
+        "wage": "Salaire {{v}} par mois"
+      },
+      "pitch": "Sa place dans ton onze",
+      "note": {
+        "age": "il a {{n}} ans",
+        "nationality": "il est {{nat}}",
+        "other": "non vérifié pour l'instant"
+      },
+      "stamp": {
+        "yes": "OUI",
+        "no": "NON"
+      },
+      "next": "Joueur suivant",
+      "list": "Ta liste",
+      "grade": "Note de projet {{letter}}",
+      "adjoint": "Ton adjoint"
     }
   },
   "social": {
