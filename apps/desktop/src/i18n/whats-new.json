@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.1.273",
+    "date": "2026-12-19",
+    "fr": [
+      "Dans FM27, l'écran Recrutement montre maintenant le visage des joueurs que tu suis. Avec le plugin 0.15.0, le Portail du jeu devient un accueil : l'affiche du prochain match, ton onze, tes derniers résultats, le mot de ton adjoint et la gazette sur un seul écran."
+    ],
+    "en": [
+      "In FM27, the Recruitment screen now shows the face of the players you follow. With plugin 0.15.0, the game's Portal becomes a home: the next match poster, your eleven, your latest results, your assistant's word and the gazette on a single screen."
+    ]
+  },
+  {
     "version": "0.1.272",
     "date": "2026-12-19",
     "fr": [

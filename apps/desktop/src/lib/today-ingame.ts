@@ -370,7 +370,8 @@ export function useTodayInGame() {
     let live = true;
     Promise.all(
       xiIds.split(',').map((id) =>
-        invoke<string | null>('fm_face_path', { folder, id })
+        // Les joueurs suivis portent un identifiant « t123 » : le pack de visages ne connaît que le numéro.
+        invoke<string | null>('fm_face_path', { folder, id: id.replace(/^t(?=\d)/, '') })
           .then((path) => [id, path ?? ''] as const)
           .catch(() => [id, ''] as const),
       ),

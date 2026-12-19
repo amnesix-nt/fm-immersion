@@ -1,5 +1,6 @@
 extern alias UnityCore;
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using UnityCore::UnityEngine;
@@ -112,14 +113,14 @@ public class Recrue : MonoBehaviour
     static float C01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
 
     // Halo rond (blanc, teinté à la couleur du club), bannière en biais, terrain vu en perspective.
-    static Texture2D Glow() => _glow ??= Make(128, 128, (u, v) =>
+    internal static Texture2D Glow() => _glow ??= Make(128, 128, (u, v) =>
     {
         var d = MathF.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f)) * 2f;
         var a = C01(1f - d);
         return new Color(1f, 1f, 1f, a * a * 0.62f);
     });
 
-    static Texture2D Banner() => _banner ??= Make(256, 32, (u, v) =>
+    internal static Texture2D Banner() => _banner ??= Make(256, 32, (u, v) =>
     {
         var left = 0.03f * (1f - v);                    // bord gauche en biais
         var a = u < left ? 0f : u < 0.62f ? 1f : C01(1f - (u - 0.62f) / 0.38f);
@@ -145,7 +146,7 @@ public class Recrue : MonoBehaviour
         return stripe ? new Color(0.055f * shade, 0.165f * shade, 0.118f * shade, 1f) : new Color(0.063f * shade, 0.188f * shade, 0.129f * shade, 1f);
     });
 
-    static Color Tint(string hex)
+    internal static Color Tint(string hex)
     {
         if (hex.Length == 7 && hex[0] == '#' && int.TryParse(hex.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out var n))
         {
@@ -156,7 +157,7 @@ public class Recrue : MonoBehaviour
         return new Color(0f, 0.43f, 0.75f, 1f);
     }
 
-    static Color ToneCol(string tone) => tone switch { "good" => Green, "warn" => Amber, "bad" => Red, _ => Sky };
+    internal static Color ToneCol(string tone) => tone switch { "good" => Green, "warn" => Amber, "bad" => Red, _ => Sky };
     static readonly Color Sky = new(0.31f, 0.70f, 0.96f, 1f);          // #4FB3F5
     static readonly Color Track = new(1f, 1f, 1f, 0.06f);
     static readonly Color Mute = new(0.34f, 0.38f, 0.44f, 1f);
@@ -173,7 +174,7 @@ public class Recrue : MonoBehaviour
         return l;
     }
 
-    static VisualElement Img(VisualElement e, Texture2D? tex, Color? tint = null)
+    internal static VisualElement Img(VisualElement e, Texture2D? tex, Color? tint = null)
     {
         if (tex == null) return e;
         e.style.backgroundColor = new Color(0f, 0f, 0f, 0f);
@@ -320,25 +321,51 @@ public class Recrue : MonoBehaviour
             L.Add(T(duel.Lost.ToString(), DX + 270, 60, 80, 76, 60, Sky, true, TextAnchor.MiddleLeft));
             var ry = 196f;
             const float BarW = 150f;
+            var rivals = d.Players.Where(q => !ReferenceEquals(q, p) && q.Pos == p.Pos).Take(6).ToList();
+            var rivalsH = rivals.Count > 0 ? 40f + rivals.Count * 34f : 0f;
+            var RH = Math.Clamp((H - ry - 76f - rivalsH) / Math.Max(1, duel.Rows.Count), 27f, 44f);
             foreach (var r in duel.Rows)
             {
                 L.Add(B(DX, ry, DW, 1, new Color(1f, 1f, 1f, 0.05f)));
                 var aw = r.A > r.B; var bw = r.B > r.A;
-                L.Add(T(r.A.ToString(), DX, ry, 28, 27, 16, aw ? White : bw ? Mute : Soft, true, TextAnchor.MiddleCenter));
-                L.Add(B(DX + 36, ry + 10, BarW, 7, Track));
+                L.Add(T(r.A.ToString(), DX, ry, 28, RH, 16, aw ? White : bw ? Mute : Soft, true, TextAnchor.MiddleCenter));
+                L.Add(B(DX + 36, ry + RH / 2f - 4f, BarW, 7, Track));
                 var fa = BarW * Math.Clamp(r.A, 0, 20) / 20f;
-                L.Add(B(DX + 36 + BarW - fa, ry + 10, fa, 7, aw ? Amber : Mute));
-                L.Add(T(r.Label, DX + 36 + BarW, ry, DW - 2 * (36 + BarW), 27, 11.5f, new Color(0.65f, 0.69f, 0.73f, 1f), false, TextAnchor.MiddleCenter));
-                L.Add(B(DX + DW - 36 - BarW, ry + 10, BarW, 7, Track));
-                L.Add(B(DX + DW - 36 - BarW, ry + 10, BarW * Math.Clamp(r.B, 0, 20) / 20f, 7, bw ? Sky : Mute));
-                L.Add(T(r.B.ToString(), DX + DW - 28, ry, 28, 27, 16, bw ? White : aw ? Mute : Soft, true, TextAnchor.MiddleCenter));
-                ry += 27f;
+                L.Add(B(DX + 36 + BarW - fa, ry + RH / 2f - 4f, fa, 7, aw ? Amber : Mute));
+                L.Add(T(r.Label, DX + 36 + BarW, ry, DW - 2 * (36 + BarW), RH, 12.5f, new Color(0.65f, 0.69f, 0.73f, 1f), false, TextAnchor.MiddleCenter));
+                L.Add(B(DX + DW - 36 - BarW, ry + RH / 2f - 4f, BarW, 7, Track));
+                L.Add(B(DX + DW - 36 - BarW, ry + RH / 2f - 4f, BarW * Math.Clamp(r.B, 0, 20) / 20f, 7, bw ? Sky : Mute));
+                L.Add(T(r.B.ToString(), DX + DW - 28, ry, 28, RH, 16, bw ? White : aw ? Mute : Soft, true, TextAnchor.MiddleCenter));
+                ry += RH;
             }
             L.Add(B(DX, ry + 12, 3, 44, tone));
             var sum = T(duel.Summary, DX + 14, ry + 12, DW - 14, 44, 12.5f, new Color(0.9f, 0.92f, 0.94f, 1f), false, TextAnchor.MiddleLeft, new Color(0.027f, 0.043f, 0.063f, 0.75f));
             sum.style.whiteSpace = WhiteSpace.Normal;
             sum.style.paddingLeft = 10 * S; sum.style.paddingRight = 10 * S;
             L.Add(sum);
+            // Les autres joueurs suivis au même poste : on compare sans changer d'écran.
+            if (rivals.Count > 0 && ry + 70f + rivalsH <= H)
+            {
+                ry += 72f;
+                L.Add(C(d.Ui.List + " · " + p.Pos, DX, ry, DW, Amber));
+                ry += 26f;
+                foreach (var q in rivals)
+                {
+                    var at = d.Players.IndexOf(q);
+                    var row = B(DX, ry, DW, 32, new Color(1f, 1f, 1f, 0.03f));
+                    row.pickingMode = PickingMode.Position;
+                    row.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => Select(at)));
+                    L.Add(row);
+                    var qc = ToneCol(q.Tone);
+                    L.Add(B(DX, ry, 3, 32, qc));
+                    L.Add(Face(q.Face, DX + 10, ry + 2, 28, Head));
+                    L.Add(T(q.Name, DX + 46, ry, 190, 32, 12.5f, White, true));
+                    L.Add(T(q.Verdict.ToUpperInvariant(), DX + 240, ry, 110, 32, 10.5f, qc, true));
+                    if (q.Duel != null) L.Add(T(q.Duel.Won + " – " + q.Duel.Lost, DX + 350, ry, 80, 32, 13, Ink, true, TextAnchor.MiddleCenter));
+                    if (q.Grade.Length > 0) L.Add(T(q.Grade, DX + DW - 44, ry, 36, 32, 20, qc, true, TextAnchor.MiddleCenter));
+                    ry += 34f;
+                }
+            }
         }
         else
         {
@@ -394,6 +421,29 @@ public class Recrue : MonoBehaviour
             }
             ry2 += 14f;
         }
+        // Pourquoi cette note : les parts du jugement de l'adjoint, en barres sur 100.
+        var parts = p.Parts.Split('·').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+        if (parts.Count > 0 && ry2 < H - 60f - parts.Count * 30f)
+        {
+            L.Add(C(d.Ui.Adjoint + (p.Grade.Length > 0 ? " · " + d.Ui.Grade.Replace("{0}", p.Grade) : ""), RX, ry2, RW, Amber));
+            ry2 += 26f;
+            foreach (var part in parts)
+            {
+                var sp = part.LastIndexOf(' ');
+                var num = sp > 0 && float.TryParse(part[(sp + 1)..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : -1f;
+                var lbl = num >= 0 ? part[..sp] : part;
+                L.Add(T(lbl, RX, ry2, 190, 24, 12, Ink));
+                if (num >= 0)
+                {
+                    var bc = num >= 80f ? Green : num >= 60f ? Amber : Red;
+                    L.Add(B(RX + 196, ry2 + 9, RW - 250, 7, Track));
+                    L.Add(B(RX + 196, ry2 + 9, (RW - 250) * Math.Clamp(num, 0f, 100f) / 100f, 7, bc));
+                    L.Add(T(num.ToString("0"), RX + RW - 46, ry2, 46, 24, 15, White, true, TextAnchor.MiddleRight));
+                }
+                ry2 += 30f;
+            }
+            ry2 += 14f;
+        }
         if (ry2 < H - 90f && (p.Price.Length > 0 || p.Money.Wage.Length > 0))
         {
             L.Add(C(d.Ui.Money, RX, ry2, RW, Amber));
@@ -428,7 +478,7 @@ public class Recrue : MonoBehaviour
         _scanAt = 0f;
     }
 
-    static VisualElement Box(float x, float y, float w, float h, Color c)
+    internal static VisualElement Box(float x, float y, float w, float h, Color c)
     {
         var b = new VisualElement { pickingMode = PickingMode.Ignore };
         b.style.position = Position.Absolute;
@@ -437,7 +487,7 @@ public class Recrue : MonoBehaviour
         return b;
     }
 
-    static Label Txt(string t, float x, float y, float w, float h, int size, Color c, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft, Color? fill = null)
+    internal static Label Txt(string t, float x, float y, float w, float h, int size, Color c, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft, Color? fill = null)
     {
         var l = Affiche.Text(t, size, c, bold);
         l.pickingMode = PickingMode.Ignore;
@@ -454,7 +504,7 @@ public class Recrue : MonoBehaviour
         return l;
     }
 
-    static void Border(VisualElement e, Color c)
+    internal static void Border(VisualElement e, Color c)
     {
         e.style.borderLeftWidth = 1; e.style.borderRightWidth = 1; e.style.borderTopWidth = 1; e.style.borderBottomWidth = 1;
         e.style.borderLeftColor = c; e.style.borderRightColor = c; e.style.borderTopColor = c; e.style.borderBottomColor = c;
