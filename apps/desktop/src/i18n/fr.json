@@ -7670,6 +7670,22 @@
       "rating": "Note {{rating}}",
       "ready": "Prêt"
     },
+    "scout": {
+      "title": "Le marché du coach",
+      "age": "{{n}} ans",
+      "noClub": "Sans club",
+      "followed": "Suivi",
+      "signal": {
+        "priceDrop": "Prix en baisse",
+        "preContract": "Précontrat possible",
+        "contractEnding": "Fin de contrat dans l'année",
+        "listed": "Mis sur la liste des transferts",
+        "free": "Libre",
+        "ahead": "Progresse vite",
+        "stalled": "Ne progresse plus",
+        "moved": "A changé de club"
+      }
+    },
     "poster": {
       "us": "Notre homme en forme",
       "them": "Leur danger"

@@ -7670,6 +7670,22 @@
       "rating": "Rating {{rating}}",
       "ready": "Ready"
     },
+    "scout": {
+      "title": "The gaffer's market",
+      "age": "{{n}} yrs",
+      "noClub": "No club",
+      "followed": "Followed",
+      "signal": {
+        "priceDrop": "Price dropping",
+        "preContract": "Pre-contract possible",
+        "contractEnding": "Contract ends within a year",
+        "listed": "Transfer listed",
+        "free": "Free agent",
+        "ahead": "Improving fast",
+        "stalled": "No longer improving",
+        "moved": "Changed club"
+      }
+    },
     "poster": {
       "us": "Our man in form",
       "them": "Their threat"

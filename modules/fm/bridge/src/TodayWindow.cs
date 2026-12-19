@@ -81,7 +81,7 @@ public class TodayWindow : MonoBehaviour
                 if (_layer != null && !_game) Rebuild();
             }
             // Ni touche ni fenêtre : on s'installe dans le Portail du jeu, et on s'y réinstalle à chaque retour dessus.
-            if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 0.5f; Attach(); AttachSquad(); Frame(); }
+            if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 0.5f; Attach(); AttachSquad(); AttachScout(); Frame(); }
         }
         catch (Exception e) { Fail("image", e); }
     }
@@ -136,17 +136,19 @@ public class TodayWindow : MonoBehaviour
         View(_game);
     }
 
+    // Les éléments du jeu que NOUS avons cachés dans la case : eux seuls sont remontrés (le jeu en garde d'autres cachés).
+    readonly List<VisualElement> _hidden = new();
+
+    void ShowGame()
+    {
+        foreach (var c in _hidden)
+            if (c != null && c.panel != null) c.style.display = new StyleEnum<DisplayStyle>(StyleKeyword.Null);
+        _hidden.Clear();
+    }
+
     void Detach()
     {
-        if (_cell != null && _cell.panel != null)
-        {
-            var n = _cell.childCount;
-            for (var i = 0; i < n; i++)
-            {
-                var c = _cell[i];
-                if (c != null && !(c.name ?? "").StartsWith("FMImmersion", StringComparison.Ordinal)) c.style.display = DisplayStyle.Flex;
-            }
-        }
+        ShowGame();
         _layer?.RemoveFromHierarchy();
         _back?.RemoveFromHierarchy();
         _layer = null; _back = null; _cell = null;
@@ -157,14 +159,19 @@ public class TodayWindow : MonoBehaviour
     {
         _game = game;
         if (_cell == null || _layer == null || _back == null) return;
-        var n = _cell.childCount;
-        for (var i = 0; i < n; i++)
+        ShowGame();
+        if (!game)
         {
-            var c = _cell[i];
-            if (c == null) continue;
-            var name = c.name ?? "";
-            if (name.StartsWith("FMImmersion", StringComparison.Ordinal)) continue;
-            c.style.display = game ? DisplayStyle.Flex : DisplayStyle.None;
+            var n = _cell.childCount;
+            for (var i = 0; i < n; i++)
+            {
+                var c = _cell[i];
+                if (c == null || (c.name ?? "").StartsWith("FMImmersion", StringComparison.Ordinal)) continue;
+                // Déjà caché par le jeu : on n'y touche pas, et on ne le remontrera pas.
+                if (c.resolvedStyle.display == DisplayStyle.None) continue;
+                c.style.display = DisplayStyle.None;
+                _hidden.Add(c);
+            }
         }
         _layer.style.display = game ? DisplayStyle.None : DisplayStyle.Flex;
         _back.style.display = game ? DisplayStyle.Flex : DisplayStyle.None;
@@ -279,6 +286,98 @@ public class TodayWindow : MonoBehaviour
         _sqBand = null; _sqCell = null; _sqGame = null; _sqKey = "";
     }
 
+    // ---------- « Le marché du coach » dans l'écran Recrutement du jeu ----------
+
+    // Le repérage de FM Immersion (Mercato › Repérage : joueurs suivis, signaux de prix, de contrat, de progression) posé
+    // en tête de la grande case « RecruitmentContentBlock » du Recrutement du jeu (bloc `scout`, appli 0.1.271) : mêmes
+    // portraits que la compo, le signal du moment sous chaque nom. Le contenu du jeu est seulement descendu.
+    VisualElement? _scCell, _scBand, _scGame;
+    string _scKey = "";
+
+    void AttachScout()
+    {
+        var sc = _data?.Scout;
+        if (sc == null || sc.Players.Count == 0) { DetachScout(); return; }
+        var key = _data!.Key + "|" + string.Join("|", sc.Players.ConvertAll(x => x.Name + ":" + x.Line + ":" + x.Face));
+        if (_scBand != null && _scBand.panel != null && _scCell != null && _scCell.panel != null && key == _scKey) return;
+        var root = GameUi.Root();
+        var body = root == null ? null : GameUi.Child(root, "MenuBody");
+        var screen = body != null && body.childCount > 0 ? body[0] : null;
+        if (screen == null || screen.name != "RecruitmentScreen") return;
+        var grid = GameUi.Find(screen, "GridLayoutElementContent", 0);
+        var cell = grid == null ? null : GameUi.Child(grid, "RecruitmentContentBlock");
+        if (cell == null) return;
+        VisualElement? game = null;
+        for (var i = 0; i < cell.childCount && game == null; i++)
+        {
+            var c = cell[i];
+            if (c != null && !(c.name ?? "").StartsWith("FMImmersion", StringComparison.Ordinal)) game = c;
+        }
+        if (game == null) return;
+
+        DetachScout();
+        _scCell = cell; _scGame = game; _scKey = key;
+        const float h = 236f;
+        game.style.position = Position.Absolute;
+        game.style.left = 0; game.style.right = 0; game.style.bottom = 0;
+        game.style.top = h;
+        game.style.width = new StyleLength(StyleKeyword.Auto);
+        game.style.height = new StyleLength(StyleKeyword.Auto);
+
+        var band = new VisualElement { name = "FMImmersionMarche", pickingMode = PickingMode.Ignore };
+        band.style.position = Position.Absolute;
+        band.style.left = 0; band.style.right = 0; band.style.top = 0;
+        band.style.height = h - 8f;
+        band.style.backgroundColor = Direct.Black;
+        band.style.borderTopWidth = 3; band.style.borderTopColor = Direct.BlueHi;
+        band.style.overflow = Overflow.Hidden;
+        band.style.flexDirection = FlexDirection.Row;
+        band.style.alignItems = Align.Stretch;
+        band.style.paddingLeft = 14; band.style.paddingRight = 14; band.style.paddingTop = 8; band.style.paddingBottom = 8;
+
+        var head = new VisualElement();
+        head.style.width = 300; head.style.flexShrink = 0;
+        head.style.paddingRight = 14;
+        head.style.justifyContent = Justify.Center;
+        head.style.overflow = Overflow.Hidden;
+        var (l1, l2) = Direct.TwoLines(sc.Title);
+        var size = Math.Max(l1.Length, l2.Length) > 10 ? 50f : 62f;
+        head.Add(Direct.T(l1, size, Direct.White));
+        if (l2.Length > 0)
+        {
+            var t2 = Direct.T(l2, size, Affiche.Amber);
+            t2.style.marginTop = -size * 0.2f;
+            head.Add(t2);
+        }
+        band.Add(head);
+
+        foreach (var pl in sc.Players)
+        {
+            var card = Direct.Portrait(Face(pl.Face), Direct.Short(pl.Name), pl.Pos, pl.Line,
+                pl.Tone == "info" ? Direct.White : Affiche.Tone(pl.Tone), 0, false, 19f, Direct.Black, pl.Sub);
+            card.style.marginLeft = 2;
+            // Jamais plus large qu'un portrait de la compo, même avec deux ou trois joueurs suivis.
+            card.style.maxWidth = 190;
+            band.Add(card);
+        }
+        cell.Add(band);
+        _scBand = band;
+        Plugin.Log.LogInfo($"FM Immersion : « {sc.Title} » posé dans le Recrutement du jeu ({sc.Players.Count} joueurs).");
+    }
+
+    void DetachScout()
+    {
+        if (_scGame != null && _scGame.panel != null)
+        {
+            var none = new StyleLength(StyleKeyword.Null);
+            _scGame.style.position = Position.Relative;
+            _scGame.style.left = none; _scGame.style.right = none; _scGame.style.top = none; _scGame.style.bottom = none;
+            _scGame.style.width = none; _scGame.style.height = none;
+        }
+        _scBand?.RemoveFromHierarchy();
+        _scBand = null; _scCell = null; _scGame = null; _scKey = "";
+    }
+
     // ---------- le cadre « Direct TV » de tous les écrans ----------
 
     // Sur chaque écran du jeu (hors match) : en haut, sous les barres du jeu, le bandeau penché de l'antenne (l'écran
@@ -298,7 +397,7 @@ public class TodayWindow : MonoBehaviour
         var live = root == null ? null : GameUi.Child(root, "MenuBodyMatch");
         var d = _data;
         var screen = body != null && body.childCount > 0 && body[0] != null ? body[0].name ?? "" : "";
-        var on = Plugin.SkinInGame && d != null && screen.Length > 0 && !(live != null && live.childCount > 0);
+        var on = Plugin.SkinInGame && SkinPalette.On && d != null && screen.Length > 0 && !(live != null && live.childCount > 0);
         if (!on) { Unframe(); return; }
 
         if (_frameLogAt > 0 && Time.unscaledTime > _frameLogAt)
@@ -783,6 +882,7 @@ sealed class TodayData
     public TodayMatch? Match { get; init; }
     public TodayPoster? Poster { get; init; }
     public TodaySquad? Squad { get; init; }
+    public TodayScout? Scout { get; init; }
     public TodayUi Ui { get; init; } = new();
 
     const int MaxItems = 8, MaxOthers = 3, MaxStories = 6, MaxBreaking = 5, MaxRows = 8;
@@ -799,6 +899,7 @@ sealed class TodayData
         if (d.Match != null) Cap(d.Match.Rows, MaxRows);
         if (d.Poster != null) Cap(d.Poster.Chips, 4);
         if (d.Squad != null) Cap(d.Squad.Players, 11);
+        if (d.Scout != null) Cap(d.Scout.Players, 10);
         return d;
     }
 
@@ -891,6 +992,23 @@ sealed class TodaySquadPlayer
     public string Face { get; init; } = "";
     /// <summary>Numéro de maillot (0.12.0, 0 : inconnu).</summary>
     public int Num { get; init; }
+}
+
+// Le repérage pour l'écran Recrutement du jeu (0.12.0, facultatif) : les joueurs suivis dans FM Immersion.
+sealed class TodayScout
+{
+    public string Title { get; init; } = "Le marché du coach";
+    public List<TodayScoutPlayer> Players { get; init; } = new();
+}
+
+sealed class TodayScoutPlayer
+{
+    public string Name { get; init; } = "";
+    public string Pos { get; init; } = "";
+    public string Sub { get; init; } = "";
+    public string Line { get; init; } = "";
+    public string Tone { get; init; } = "info";
+    public string Face { get; init; } = "";
 }
 
 sealed class TodayFace

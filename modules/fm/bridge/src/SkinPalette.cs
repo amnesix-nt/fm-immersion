@@ -31,6 +31,8 @@ public class SkinPalette : MonoBehaviour
     readonly Dictionary<int, Color[]> _original = new();
     readonly Dictionary<int, StyleSheet> _sheets = new();
     bool _on = true, _stopped;
+    /// <summary>F9 : le skin est-il actif ? L'habillage (SkinChrome) et le cadre (TodayWindow.Frame) s'arrêtent avec lui.</summary>
+    internal static volatile bool On = true;
     int _errors;
     float _nextScan;
 
@@ -86,6 +88,7 @@ public class SkinPalette : MonoBehaviour
     void Toggle()
     {
         _on = !_on;
+        On = _on;
         foreach (var (id, sheet) in _sheets)
         {
             if (sheet == null) continue;

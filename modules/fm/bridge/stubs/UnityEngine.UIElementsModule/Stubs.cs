@@ -36,7 +36,7 @@ namespace UnityEngine.UIElements
     }
     public struct StyleFloat { public static implicit operator StyleFloat(float v) => throw null; }
     public struct StyleColor { public static implicit operator StyleColor(Color v) => throw null; }
-    public struct StyleEnum<T> where T : struct { public static implicit operator StyleEnum<T>(T v) => throw null; }
+    public struct StyleEnum<T> where T : struct { public StyleEnum(StyleKeyword keyword) => throw null; public static implicit operator StyleEnum<T>(T v) => throw null; }
     public struct FontDefinition
     {
         public static FontDefinition FromSDFFont(FontAsset f) => throw null;
@@ -104,6 +104,7 @@ namespace UnityEngine.UIElements
     public class IResolvedStyle : Il2CppSystem.Object
     {
         public IResolvedStyle(IntPtr pointer) : base(pointer) { }
+        public DisplayStyle display => throw null;
         public float fontSize => throw null;
         public Color backgroundColor => throw null;
         public Color borderTopColor => throw null;

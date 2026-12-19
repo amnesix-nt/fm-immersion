@@ -32,13 +32,15 @@ public class SkinChrome : MonoBehaviour
     string _seen = "";
     int _burst;
     float _sweepAt;
-    readonly System.Collections.Generic.List<VisualElement> _todo = new();
+    readonly System.Collections.Generic.List<(VisualElement E, int From)> _todo = new();
 
     void Update()
     {
         if (_stopped) return;
         try
         {
+            // F9 (thème du jeu remis) : plus aucun habillage nouveau ; ce qui est déjà posé part au prochain lancement.
+            if (!SkinPalette.On) { _todo.Clear(); return; }
             if (_todo.Count > 0) Step();
             if (Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + 0.5f;
@@ -54,7 +56,7 @@ public class SkinChrome : MonoBehaviour
             foreach (var zone in Zones)
             {
                 var z = GameUi.Child(root, zone);
-                if (z != null) _todo.Add(z);
+                if (z != null) _todo.Add((z, 0));
             }
         }
         catch (Exception e) { _todo.Clear(); Fail(e); }
@@ -66,10 +68,10 @@ public class SkinChrome : MonoBehaviour
         var budget = PerFrame;
         while (budget > 0 && _todo.Count > 0)
         {
-            var e = _todo[_todo.Count - 1];
+            var (e, from) = _todo[_todo.Count - 1];
             _todo.RemoveAt(_todo.Count - 1);
             if (e == null || e.panel == null) continue;
-            budget -= 1 + Sweep(e);
+            budget -= 1 + Sweep(e, from, budget);
         }
     }
 
@@ -157,10 +159,14 @@ public class SkinChrome : MonoBehaviour
     // - cases de la grille des écrans d'accueil (« GridLayoutElementContent ») : même panneau, posé derrière la case,
     //   et l'image de fond arrondie du jeu retirée ;
     // - titres des blocs (« Heading ») : en ambre, lettres espacées.
-    int Sweep(VisualElement e)
+    // Le budget est tenu à l'intérieur d'un même parent (avis de relecture du 19/12/2026) : une liste de plusieurs
+    // milliers de lignes est reprise à l'image suivante là où on s'est arrêté, au lieu de passer d'un bloc.
+    int Sweep(VisualElement e, int from, int budget)
     {
         var n = e.childCount;
-        for (var i = 0; i < n; i++)
+        var end = Math.Min(n, from + Math.Max(8, budget));
+        if (end < n) _todo.Add((e, end));
+        for (var i = from; i < end; i++)
         {
             var c = e[i];
             if (c == null) continue;
@@ -190,9 +196,9 @@ public class SkinChrome : MonoBehaviour
                     if (_tiles++ == 0) Plugin.Log.LogInfo($"Skin FM Immersion : premier panneau habillé ({name}, {w:0}x{h:0}).");
                 }
             }
-            if (c.childCount > 0) _todo.Add(c);
+            if (c.childCount > 0) _todo.Add((c, 0));
         }
-        return n;
+        return end - from;
     }
 
     static void Panel(VisualElement c)

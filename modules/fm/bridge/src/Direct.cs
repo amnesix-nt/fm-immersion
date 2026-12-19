@@ -310,7 +310,7 @@ internal static class Direct
     /// (étiquette ambre ou rouge, nom en capitales) et ligne de verdict. `maskBg` non nul : bords penchés, par deux
     /// caches de la couleur du fond uni sur lequel la carte est posée.
     /// </summary>
-    internal static VisualElement Portrait(Texture2D? photo, string name, string tag, string line, Color lineColor, int number, bool rival, float nameSize, Color? maskBg)
+    internal static VisualElement Portrait(Texture2D? photo, string name, string tag, string line, Color lineColor, int number, bool rival, float nameSize, Color? maskBg, string sub = "")
     {
         var c = new VisualElement();
         c.style.flexGrow = 1; c.style.flexShrink = 1; c.style.flexBasis = 0;
@@ -379,6 +379,17 @@ internal static class Direct
         lt.Add(nm);
         c.Add(lt);
 
+        if (sub.Length > 0)
+        {
+            // Deuxième ligne discrète (âge, club) entre le synthé et le verdict.
+            var sb = Affiche.Text(sub, 12, new Color(1f, 1f, 1f, 0.75f));
+            sb.style.whiteSpace = WhiteSpace.NoWrap;
+            sb.style.overflow = Overflow.Hidden;
+            sb.style.flexShrink = 0;
+            sb.style.backgroundColor = new Color(0f, 0f, 0f, 0.8f);
+            sb.style.paddingLeft = nameSize * 0.75f; sb.style.paddingRight = 4; sb.style.paddingTop = 3;
+            c.Add(sb);
+        }
         var vd = Affiche.Text(line, (int)Math.Max(12f, Math.Round(nameSize * 0.64f)), lineColor, true);
         vd.style.whiteSpace = WhiteSpace.NoWrap;
         vd.style.overflow = Overflow.Hidden;
