@@ -18,7 +18,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useCareer, useCareerStore, type BriefLine } from '../lib/career';
+import { useCareer, useCareerStore, type BriefLine, type XiLine } from '../lib/career';
 import { getWebhook } from '../lib/discord';
 import { getGazetteAuto } from '../lib/gazette-auto';
 import { storyText } from '../lib/gazette-text';
@@ -138,6 +138,32 @@ export function FmSheet({
     }),
   ]);
   useEffect(() => setBrief({ at: `${scope.saveId}|${snap.gameDate}`, items: JSON.parse(briefJson) }), [briefJson, scope.saveId, snap.gameDate, setBrief]);
+
+  // Le onze et le verdict de l'adjoint sur chaque titulaire, en quelques mots : repris dans l'écran Effectif de FM27.
+  const setXi = useCareerStore((s) => s.setXi);
+  const xiJson = JSON.stringify(
+    (plan?.slots ?? []).flatMap((sl, i): XiLine[] => {
+      const p = sl.player;
+      if (!p) return [];
+      const swap = openSwaps.find((a) => a.slot === i);
+      const rating = p.avgRating != null ? p.avgRating.toFixed(2) : null;
+      const [tone, line]: [XiLine['tone'], string] = p.injury
+        ? ['bad', t('ingameToday.squad.injured')]
+        : p.suspension
+          ? ['bad', t('ingameToday.squad.suspended')]
+          : swap
+            ? ['warn', t('ingameToday.squad.swap', { better: swap.better.name })]
+            : p.condition != null && p.condition < 85
+              ? ['warn', t('ingameToday.squad.tired', { n: Math.round(p.condition) })]
+              : rating && p.avgRating! >= 7
+                ? ['good', t('ingameToday.squad.form', { rating })]
+                : rating
+                  ? ['info', t('ingameToday.squad.rating', { rating })]
+                  : ['info', t('ingameToday.squad.ready')];
+      return [{ id: String(p.id), pos: POS_LABEL[sl.pos], name: p.name, line, tone }];
+    }),
+  );
+  useEffect(() => setXi({ at: `${scope.saveId}|${snap.gameDate}`, items: JSON.parse(xiJson) }), [xiJson, scope.saveId, snap.gameDate, setXi]);
 
   return (
     <div className="-mx-6 -my-5 flex min-h-[calc(100vh-5.5rem)] flex-col xl:-mx-10">

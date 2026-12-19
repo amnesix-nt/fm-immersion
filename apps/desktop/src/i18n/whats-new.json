@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.1.269",
+    "date": "2026-12-19",
+    "fr": [
+      "Dans FM27, l'écran Effectif s'ouvre sur « Ton onze » : les portraits de tes titulaires en grand, avec le verdict de l'adjoint sur chacun (en forme, à ménager, blessé, ou le joueur qu'il préférerait). Il faut la nouvelle version du plugin."
+    ],
+    "en": [
+      "In FM27, the Squad screen now opens with \"Your eleven\": large portraits of your starters, each with your assistant's verdict (in form, needs rest, injured, or the player he would rather pick). Requires the new plugin version."
+    ]
+  },
+  {
     "version": "0.1.268",
     "date": "2026-12-19",
     "fr": [

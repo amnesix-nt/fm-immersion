@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import type { TFunction } from 'i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCareer, useCareerStore, type BriefLine } from './career';
+import { useCareer, useCareerStore, type BriefLine, type XiLine } from './career';
 import { useHistory } from './fm-cache';
 import { useFmFolder } from './fm-sync';
 import { breakingText } from './breaking-page';
@@ -13,8 +13,9 @@ import { storyText } from './gazette-text';
  * Accueil FM Immersion dans FM27 (skin « Jour de match », plugin 0.10.0) : FM Immersion dépose dans le dossier du plugin
  * (`fmimmersion-aujourdhui.json`, format fmi-aujourdhui/2) tout ce qu'il faut, déjà rédigé : le briefing de l'adjoint,
  * la gazette (une et articles), les dépêches récentes, l'avant-match et l'affiche du prochain match (`poster`, lu à
- * partir du plugin 0.10.0, ignoré avant). Le plugin l'affiche en plein écran quand le joueur appuie sur F7. Rien n'est
- * envoyé au jeu, rien ne revient.
+ * partir du plugin 0.10.0, ignoré avant) et le onze avec le verdict de l'adjoint (`squad`, plugin 0.11.0). Le plugin
+ * l'affiche dans les écrans du jeu : « Jour de match » au centre du Portail, « Ton onze » en tête de l'Effectif. Rien
+ * n'est envoyé au jeu, rien ne revient.
  */
 
 /** Le panneau n'a pas d'ascenseur : il doit tenir à l'écran. Le plugin applique les mêmes bornes. */
@@ -53,6 +54,8 @@ export interface InGameToday {
     us: InGameFace | null;
     them: InGameFace | null;
   } | null;
+  /** Le onze du prochain match pour l'écran Effectif du jeu (plugin 0.11.0) : portraits et verdict de l'adjoint. */
+  squad: { title: string; players: { pos: string; name: string; line: string; tone: XiLine['tone']; face: string }[] } | null;
   ui: {
     close: string;
     hint: string;
@@ -140,7 +143,7 @@ function posterBlock(t: TFunction, m: NextMatch | null, ourFace: string): InGame
 /** Le panneau tel que le plugin l'affiche, dans la langue du joueur. */
 export function inGameToday(
   t: TFunction,
-  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null; ourFace?: string },
+  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null; ourFace?: string; xi?: XiLine[]; faces?: Record<string, string> },
   lang?: string,
 ): InGameToday {
   const { issue } = input;
@@ -188,6 +191,9 @@ export function inGameToday(
     breaking: { title: t('ingameToday.tabs.breaking'), empty: t('ingameToday.breakingEmpty'), items: breaking },
     match: matchBlock(t, input.match ?? null),
     poster: posterBlock(t, input.match ?? null, input.ourFace ?? ''),
+    squad: input.xi?.length
+      ? { title: t('ingameToday.squad.title'), players: input.xi.slice(0, 11).map((x) => ({ pos: x.pos, name: x.name, line: x.line, tone: x.tone, face: input.faces?.[x.id] ?? '' })) }
+      : null,
     ui: {
       close: t('ingameToday.close'),
       hint: t('ingameToday.hint'),
@@ -205,6 +211,8 @@ export function inGameToday(
 
 /** Monté une fois pour toute l'appli : réécrit le panneau quand le briefing ou la gazette changent. */
 const NO_BRIEF: BriefLine[] = [];
+const NO_XI: XiLine[] = [];
+const NO_FACES: Record<string, string> = {};
 
 export function useTodayInGame() {
   const { t, i18n } = useTranslation();
@@ -232,6 +240,26 @@ export function useTodayInGame() {
     };
   }, [folder, scorerId]);
   const ourFace = face.id === scorerId ? face.path : '';
+  // Le onze (rangé par la Feuille du jour) et la photo de chacun, pour l'écran Effectif du jeu.
+  const xiState = useCareerStore((s) => s.xi);
+  const xi = saveId && xiState.at.split('|')[0] === saveId ? xiState.items : NO_XI;
+  const xiIds = xi.map((x) => x.id).join(',');
+  const [faces, setFaces] = useState<{ ids: string; paths: Record<string, string> }>({ ids: '', paths: {} });
+  useEffect(() => {
+    if (!folder || !xiIds) return;
+    let live = true;
+    Promise.all(
+      xiIds.split(',').map((id) =>
+        invoke<string | null>('fm_face_path', { folder, id })
+          .then((path) => [id, path ?? ''] as const)
+          .catch(() => [id, ''] as const),
+      ),
+    ).then((all) => live && setFaces({ ids: xiIds, paths: Object.fromEntries(all) }));
+    return () => {
+      live = false;
+    };
+  }, [folder, xiIds]);
+  const xiFaces = faces.ids === xiIds ? faces.paths : NO_FACES;
   // Sans briefing du jour (Feuille du jour pas encore ouverte), on écrit quand même la date, la gazette, les dépêches et
   // l'avant-match du dernier relevé : FM27 ne doit jamais montrer une vieille partie.
   const [briefSave, briefDate] = brief.at.split('|');
@@ -242,9 +270,9 @@ export function useTodayInGame() {
   const json = useMemo(
     () =>
       ready
-        ? JSON.stringify(inGameToday(t, { saveId, gameDate, club: last?.data.club ?? issue?.club ?? '', brief: items, issue, breaking, match, ourFace }, lang), null, 1)
+        ? JSON.stringify(inGameToday(t, { saveId, gameDate, club: last?.data.club ?? issue?.club ?? '', brief: items, issue, breaking, match, ourFace, xi, faces: xiFaces }, lang), null, 1)
         : undefined,
-    [ready, t, saveId, gameDate, last, issue, items, breaking, match, ourFace, lang],
+    [ready, t, saveId, gameDate, last, issue, items, breaking, match, ourFace, xi, xiFaces, lang],
   );
   const written = useRef<string | undefined>(undefined);
   useEffect(() => {

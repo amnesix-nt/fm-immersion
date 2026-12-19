@@ -7660,6 +7660,16 @@
     },
     "wire": "The wire",
     "gameView": "Game view",
+    "squad": {
+      "title": "Your eleven",
+      "injured": "Injured",
+      "suspended": "Suspended",
+      "swap": "Assistant prefers {{better}}",
+      "tired": "Needs rest · {{n}}%",
+      "form": "In form · {{rating}}",
+      "rating": "Rating {{rating}}",
+      "ready": "Ready"
+    },
     "poster": {
       "us": "Our man in form",
       "them": "Their threat"

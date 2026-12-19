@@ -320,6 +320,11 @@ hors jeu) : `StyleSheet.colors`, `contentHash`, `MarkAsChanged()`, `VisualElemen
 `Object.GetInstanceID()`, `Keyboard.f9Key`. **Non encore essayé en jeu** : à vérifier, que les écrans déjà ouverts
 se repeignent bien (sinon, seuls les écrans ouverts ensuite le seront).
 
+**0.11.0, « Ton onze »** (`TodayWindow.cs`, `AttachSquad`) : dans l'écran Effectif du jeu, un bandeau posé en tête de la
+case `FirstTeamOverview` montre les portraits des titulaires (pack de visages) et le verdict de l'adjoint sous chacun
+(bloc facultatif `squad` de `fmimmersion-aujourdhui.json`, écrit par l'appli 0.1.269). Le tableau du jeu est descendu
+de la hauteur du bandeau, rien n'est retiré.
+
 **0.10.0, habillage** (`SkinChrome.cs`, avec `SkinEnJeu`) : les écrans du jeu prennent l'allure « Jour de match » par des
 styles posés sur leurs éléments : barres du haut sans le dégradé du club (fond presque noir, filet ambre), fond des
 écrans bleu nuit. Les panneaux sont reconnus à leur style calculé (fond sombre, angles arrondis) plutôt qu'à leur nom :

@@ -81,7 +81,7 @@ public class TodayWindow : MonoBehaviour
                 if (_layer != null && !_game) Rebuild();
             }
             // Ni touche ni fenêtre : on s'installe dans le Portail du jeu, et on s'y réinstalle à chaque retour dessus.
-            if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 0.5f; Attach(); }
+            if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 0.5f; Attach(); AttachSquad(); }
         }
         catch (Exception e) { Fail("image", e); }
     }
@@ -169,6 +169,136 @@ public class TodayWindow : MonoBehaviour
         _layer.style.display = game ? DisplayStyle.None : DisplayStyle.Flex;
         _back.style.display = game ? DisplayStyle.Flex : DisplayStyle.None;
         if (!game) Rebuild();
+    }
+
+    // ---------- « Ton onze » dans l'écran Effectif du jeu ----------
+
+    // L'Effectif de FM27 est la même grille que le Portail ; la case « FirstTeamOverview » porte le tableau des joueurs.
+    // On y pose en tête un bandeau à nous : les portraits des titulaires en grand (pack de visages) et, sous chacun, le
+    // verdict de l'adjoint en quelques mots (bloc `squad` écrit par l'appli, 0.11.0). Le tableau du jeu est seulement
+    // descendu de la hauteur du bandeau : rien n'est retiré ni envoyé au jeu.
+    const float BandH = 204f;
+    VisualElement? _sqCell, _sqBand, _sqGame;
+    string _sqKey = "";
+
+    void AttachSquad()
+    {
+        var sq = _data?.Squad;
+        if (sq == null || sq.Players.Count == 0) { DetachSquad(); return; }
+        var key = _data!.Key + "|" + string.Join("|", sq.Players.ConvertAll(x => x.Name + ":" + x.Line + ":" + x.Face));
+        if (_sqBand != null && _sqBand.panel != null && _sqCell != null && _sqCell.panel != null && key == _sqKey) return;
+        var root = GameUi.Root();
+        var body = root == null ? null : GameUi.Child(root, "MenuBody");
+        var screen = body != null && body.childCount > 0 ? body[0] : null;
+        if (screen == null || screen.name != "SquadScreen") return;
+        var grid = GameUi.Find(screen, "GridLayoutElementContent", 0);
+        var cell = grid == null ? null : GameUi.Child(grid, "FirstTeamOverview");
+        if (cell == null) return;
+        VisualElement? game = null;
+        for (var i = 0; i < cell.childCount && game == null; i++)
+        {
+            var c = cell[i];
+            if (c != null && !(c.name ?? "").StartsWith("FMImmersion", StringComparison.Ordinal)) game = c;
+        }
+        if (game == null) return;
+
+        DetachSquad();
+        _sqCell = cell; _sqGame = game; _sqKey = key;
+        // Le contenu du jeu occupe la case moins le bandeau, quelle que soit sa mise en page d'origine.
+        game.style.position = Position.Absolute;
+        game.style.left = 0; game.style.right = 0; game.style.bottom = 0;
+        game.style.top = BandH;
+        game.style.width = new StyleLength(StyleKeyword.Auto);
+        game.style.height = new StyleLength(StyleKeyword.Auto);
+
+        var band = Affiche.Row();
+        band.name = "FMImmersionOnze";
+        band.pickingMode = PickingMode.Ignore;
+        band.style.position = Position.Absolute;
+        band.style.left = 0; band.style.right = 0; band.style.top = 0;
+        band.style.height = BandH - 10f;
+        band.style.alignItems = Align.Stretch;
+        band.style.backgroundColor = Affiche.Night;
+        band.style.borderTopWidth = 3; band.style.borderTopColor = Affiche.Amber;
+        band.style.overflow = Overflow.Hidden;
+
+        var head = new VisualElement();
+        head.style.width = 150; head.style.flexShrink = 0;
+        head.style.justifyContent = Justify.Center;
+        head.style.paddingLeft = 16; head.style.paddingRight = 10;
+        head.style.backgroundColor = Affiche.Bar;
+        var words = sq.Title.ToUpperInvariant().Split(' ');
+        for (var i = 0; i < words.Length; i++) head.Add(Affiche.Big(words[i], 34, i == words.Length - 1 ? Affiche.Amber : Affiche.Text_));
+        band.Add(head);
+
+        foreach (var pl in sq.Players) band.Add(SquadCard(pl));
+        cell.Add(band);
+        _sqBand = band;
+        Plugin.Log.LogInfo($"FM Immersion : « {sq.Title} » posé dans l'Effectif du jeu ({sq.Players.Count} joueurs).");
+    }
+
+    VisualElement SquadCard(TodaySquadPlayer pl)
+    {
+        var tone = Affiche.Tone(pl.Tone);
+        var c = new VisualElement();
+        c.style.flexGrow = 1; c.style.flexShrink = 1; c.style.flexBasis = 0;
+        c.style.marginLeft = 3;
+        c.style.backgroundColor = Affiche.PanelHi;
+        c.style.overflow = Overflow.Hidden;
+
+        var photo = new VisualElement();
+        photo.style.flexGrow = 1; photo.style.flexShrink = 1; photo.style.flexBasis = 0;
+        photo.style.justifyContent = Justify.Center;
+        var tex = Face(pl.Face);
+        if (tex != null)
+        {
+            photo.style.backgroundImage = new StyleBackground(tex);
+            photo.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
+            photo.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top);
+        }
+        else
+        {
+            var init = Affiche.Text(pl.Name.Length > 0 ? pl.Name[..1].ToUpperInvariant() : "?", 64, Affiche.Soft, true);
+            init.style.unityTextAlign = TextAnchor.MiddleCenter;
+            init.style.opacity = 0.35f;
+            photo.Add(init);
+        }
+        // Le poste, en étiquette ambre dans le coin de la photo.
+        var pos = Affiche.Text(pl.Pos.ToUpperInvariant(), 12, Affiche.Night, true);
+        pos.style.position = Position.Absolute;
+        pos.style.left = 0; pos.style.top = 0;
+        pos.style.backgroundColor = Affiche.Amber;
+        Affiche.Pad(pos, 6, 2);
+        photo.Add(pos);
+        c.Add(photo);
+
+        var foot = new VisualElement();
+        foot.style.flexShrink = 0;
+        foot.style.backgroundColor = Affiche.Bar;
+        foot.style.borderTopWidth = 3; foot.style.borderTopColor = tone;
+        foot.style.overflow = Overflow.Hidden;
+        Affiche.Pad(foot, 8, 5);
+        var name = Affiche.Text(pl.Name, 14, Affiche.Text_, true);
+        name.style.whiteSpace = WhiteSpace.NoWrap;
+        foot.Add(name);
+        var line = Affiche.Text(pl.Line, 12, pl.Tone == "info" ? Affiche.Soft : tone);
+        line.style.whiteSpace = WhiteSpace.NoWrap;
+        foot.Add(line);
+        c.Add(foot);
+        return c;
+    }
+
+    void DetachSquad()
+    {
+        if (_sqGame != null && _sqGame.panel != null)
+        {
+            var none = new StyleLength(StyleKeyword.Null);
+            _sqGame.style.position = Position.Relative;
+            _sqGame.style.left = none; _sqGame.style.right = none; _sqGame.style.top = none; _sqGame.style.bottom = none;
+            _sqGame.style.width = none; _sqGame.style.height = none;
+        }
+        _sqBand?.RemoveFromHierarchy();
+        _sqBand = null; _sqCell = null; _sqGame = null; _sqKey = "";
     }
 
     // ---------- construction ----------
@@ -573,6 +703,7 @@ sealed class TodayData
     public TodayBreaking Breaking { get; init; } = new();
     public TodayMatch? Match { get; init; }
     public TodayPoster? Poster { get; init; }
+    public TodaySquad? Squad { get; init; }
     public TodayUi Ui { get; init; } = new();
 
     const int MaxItems = 8, MaxOthers = 3, MaxStories = 6, MaxBreaking = 5, MaxRows = 8;
@@ -588,6 +719,7 @@ sealed class TodayData
         Cap(d.Breaking.Items, MaxBreaking);
         if (d.Match != null) Cap(d.Match.Rows, MaxRows);
         if (d.Poster != null) Cap(d.Poster.Chips, 4);
+        if (d.Squad != null) Cap(d.Squad.Players, 11);
         return d;
     }
 
@@ -661,6 +793,23 @@ sealed class TodayPoster
     public List<string> Chips { get; init; } = new();
     public TodayFace? Us { get; init; }
     public TodayFace? Them { get; init; }
+}
+
+// Le onze pour l'écran Effectif du jeu (0.11.0, facultatif) : poste, nom, verdict de l'adjoint, photo.
+sealed class TodaySquad
+{
+    public string Title { get; init; } = "Ton onze";
+    public List<TodaySquadPlayer> Players { get; init; } = new();
+}
+
+sealed class TodaySquadPlayer
+{
+    public string Pos { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Line { get; init; } = "";
+    public string Tone { get; init; } = "info";
+    /// <summary>Chemin d'une image du PC du joueur (pack de visages), ou vide.</summary>
+    public string Face { get; init; } = "";
 }
 
 sealed class TodayFace

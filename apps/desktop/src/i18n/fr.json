@@ -7660,6 +7660,16 @@
     },
     "wire": "Le fil",
     "gameView": "Vue du jeu",
+    "squad": {
+      "title": "Ton onze",
+      "injured": "Blessé",
+      "suspended": "Suspendu",
+      "swap": "L'adjoint préfère {{better}}",
+      "tired": "À ménager · {{n}} %",
+      "form": "En forme · {{rating}}",
+      "rating": "Note {{rating}}",
+      "ready": "Prêt"
+    },
     "poster": {
       "us": "Notre homme en forme",
       "them": "Leur danger"
