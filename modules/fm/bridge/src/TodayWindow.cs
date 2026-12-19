@@ -96,8 +96,8 @@ public class TodayWindow : MonoBehaviour
                 if (_layer != null && !_game) Rebuild();
             }
             // Ni touche ni fenêtre : on s'installe dans le Portail du jeu, et on s'y réinstalle à chaque retour dessus.
-            // « Le Temps » tient le Portail et remplace la marge : nous n'y posons alors plus rien.
-            if (TempsWindow.Owns(_data)) { Detach(); DetachMarge(); return; }
+            // L'accueil en scène (Accueil.cs) tient le Portail quand le skin est actif : nous n'y posons alors plus rien.
+            if (Skin.On || TempsWindow.Owns(_data)) { Detach(); DetachMarge(); return; }
             if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 0.5f; Attach(); AttachMarge(); }
         }
         catch (Exception e) { Restore(); Fail("image", e); }

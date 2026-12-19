@@ -112,14 +112,14 @@ public class Recrue : MonoBehaviour
     static float C01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
 
     // Halo rond (blanc, teinté à la couleur du club), bannière en biais, terrain vu en perspective.
-    static Texture2D Glow() => _glow ??= Make(128, 128, (u, v) =>
+    internal static Texture2D Glow() => _glow ??= Make(128, 128, (u, v) =>
     {
         var d = MathF.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f)) * 2f;
         var a = C01(1f - d);
         return new Color(1f, 1f, 1f, a * a * 0.62f);
     });
 
-    static Texture2D Banner() => _banner ??= Make(256, 32, (u, v) =>
+    internal static Texture2D Banner() => _banner ??= Make(256, 32, (u, v) =>
     {
         var left = 0.03f * (1f - v);                    // bord gauche en biais
         var a = u < left ? 0f : u < 0.62f ? 1f : C01(1f - (u - 0.62f) / 0.38f);
@@ -145,7 +145,7 @@ public class Recrue : MonoBehaviour
         return stripe ? new Color(0.055f * shade, 0.165f * shade, 0.118f * shade, 1f) : new Color(0.063f * shade, 0.188f * shade, 0.129f * shade, 1f);
     });
 
-    static Color Tint(string hex)
+    internal static Color Tint(string hex)
     {
         if (hex.Length == 7 && hex[0] == '#' && int.TryParse(hex.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out var n))
         {
@@ -156,7 +156,7 @@ public class Recrue : MonoBehaviour
         return new Color(0f, 0.43f, 0.75f, 1f);
     }
 
-    static Color ToneCol(string tone) => tone switch { "good" => Green, "warn" => Amber, "bad" => Red, _ => Sky };
+    internal static Color ToneCol(string tone) => tone switch { "good" => Green, "warn" => Amber, "bad" => Red, _ => Sky };
     static readonly Color Sky = new(0.31f, 0.70f, 0.96f, 1f);          // #4FB3F5
     static readonly Color Track = new(1f, 1f, 1f, 0.06f);
     static readonly Color Mute = new(0.34f, 0.38f, 0.44f, 1f);
@@ -173,7 +173,7 @@ public class Recrue : MonoBehaviour
         return l;
     }
 
-    static VisualElement Img(VisualElement e, Texture2D? tex, Color? tint = null)
+    internal static VisualElement Img(VisualElement e, Texture2D? tex, Color? tint = null)
     {
         if (tex == null) return e;
         e.style.backgroundColor = new Color(0f, 0f, 0f, 0f);
@@ -428,7 +428,7 @@ public class Recrue : MonoBehaviour
         _scanAt = 0f;
     }
 
-    static VisualElement Box(float x, float y, float w, float h, Color c)
+    internal static VisualElement Box(float x, float y, float w, float h, Color c)
     {
         var b = new VisualElement { pickingMode = PickingMode.Ignore };
         b.style.position = Position.Absolute;
@@ -437,7 +437,7 @@ public class Recrue : MonoBehaviour
         return b;
     }
 
-    static Label Txt(string t, float x, float y, float w, float h, int size, Color c, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft, Color? fill = null)
+    internal static Label Txt(string t, float x, float y, float w, float h, int size, Color c, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft, Color? fill = null)
     {
         var l = Affiche.Text(t, size, c, bold);
         l.pickingMode = PickingMode.Ignore;
@@ -454,7 +454,7 @@ public class Recrue : MonoBehaviour
         return l;
     }
 
-    static void Border(VisualElement e, Color c)
+    internal static void Border(VisualElement e, Color c)
     {
         e.style.borderLeftWidth = 1; e.style.borderRightWidth = 1; e.style.borderTopWidth = 1; e.style.borderBottomWidth = 1;
         e.style.borderLeftColor = c; e.style.borderRightColor = c; e.style.borderTopColor = c; e.style.borderBottomColor = c;

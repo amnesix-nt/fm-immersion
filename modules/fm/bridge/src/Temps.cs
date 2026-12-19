@@ -72,9 +72,10 @@ public class TempsWindow : MonoBehaviour
             var body = root == null ? null : GameUi.Child(root, "MenuBody");
             var screen = body != null && body.childCount > 0 ? body[0] : null;
             var match = root == null ? null : GameUi.Child(root, "MenuBodyMatch");
-            var onPortal = screen != null && screen.name == "PortalScreen" && (match == null || match.childCount == 0);
-            if (!onPortal) { Detach(); Pill(root, body, screen != null && _away); return; }
-            _away = false;
+            // La vue en lignes vit sous l'Effectif : l'écran du jeu d'abord, la vue sur clic de la pastille.
+            var onSquad = screen != null && screen.name == "SquadScreen" && (match == null || match.childCount == 0);
+            if (!onSquad) { _open = false; Detach(); DropPill(); return; }
+            if (!_open) { Detach(); Pill(root, body, true); return; }
             DropPill();
             // Place : sous la barre du menu du jeu, par-dessus sa barre secondaire et le Portail.
             var title = GameUi.Child(root!, "MenuTitle");
@@ -225,17 +226,12 @@ public class TempsWindow : MonoBehaviour
             var b = Txt(label, gx, 5, bw, BarH - 10, 11, Ink, false, TextAnchor.MiddleCenter);
             Affiche.Border(b, new Color(1f, 1f, 1f, 0.22f), 1);
             b.pickingMode = PickingMode.Position;
-            b.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => Go(button)));
+            b.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { _open = false; _scanAt = 0f; }));
             L.Add(b);
             gx -= 6f;
         }
-        GoBtn(ui.Go.Club, "ClubButton");
-        GoBtn(ui.Go.Recruitment, "RecruitmentButton");
-        GoBtn(ui.Go.Squad, "SquadButton");
-        var gt = ui.Go.Title + " ›";
-        var gtw = 14f + gt.Length * 6.6f;
-        L.Add(Txt(gt, gx - gtw, 0, gtw, BarH, 11, Soft, false, TextAnchor.MiddleRight));
-        gx -= gtw + 18f;
+        GoBtn(ui.Go.Title + " · " + ui.Go.Squad, "");
+        gx -= 12f;
         var f9w = 12f + ui.Go.Original.Length * 6.4f;
         L.Add(Txt(ui.Go.Original, gx - f9w, 0, f9w, BarH, 11, Dim, false, TextAnchor.MiddleRight));
 
@@ -544,7 +540,7 @@ public class TempsWindow : MonoBehaviour
 
     // ---------- passage vers un écran de FM27, et retour ----------
 
-    bool _away;
+    bool _away, _open;
     string? _goButton;
     string _goFrom = "";
     int _goStep;
@@ -632,7 +628,7 @@ public class TempsWindow : MonoBehaviour
         p.style.bottom = 40;
         p.style.backgroundColor = Amber;
         p.pickingMode = PickingMode.Position;
-        p.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => Go("PortalButton")));
+        p.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { _open = true; _scanAt = 0f; }));
         root.Insert(Math.Min(root.IndexOf(body) + 1, root.childCount), p);
         _pill = p;
     }
