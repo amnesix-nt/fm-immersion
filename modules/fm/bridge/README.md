@@ -18,7 +18,8 @@ le club et le prochain match via le système de bindings de l'interface du jeu, 
 | `src/Plugin.cs` | Point d'entrée BepInEx, boucle d'instantanés, serveur local facultatif `http://localhost:8727` (sonde, coupé par défaut) |
 | `src/FmBindingReader.cs` | Lecture groupée des bindings (chemins texte, ex. `game.GameCurrentManagerClubTeam/Club/Squad`) |
 | `src/PressWindow.cs` | Conférence de presse FM Immersion affichée par-dessus FM27 (UI Toolkit), réponses écrites pour l'appli |
-| `src/TodayWindow.cs` | Panneau « Aujourd'hui » (F7) : briefing de l'adjoint et une de la gazette, préparés par l'appli |
+| `src/TodayWindow.cs` | Écrans FM Immersion (F7) : onglets Aujourd'hui, Gazette, Dépêches, Avant-match, préparés par l'appli |
+| `src/Feuille.cs` | Skin « Feuille de match » : couleurs et blocs communs de nos écrans en jeu (F7, conférence) |
 | `src/Probe.cs` | Sonde de découverte (`/api/probe`, `/api/properties`, `/api/refprops`) et file du thread principal |
 | `config/chemins.json` | **Données supplémentaires sans recompiler** : chemins lus à chaque instantané (bloc `custom`) |
 
@@ -299,3 +300,11 @@ l'entraînement individuel sans avoir à les deviner.
 **0.7.2** : la pose de la semaine compare le nom du fichier du dossier `schedules` sans « .fmf » seulement (avant, un point
 dans le nom, comme « 13.11 », était pris pour une extension et le programme n'était pas trouvé). Essai en jeu du 12/12/2026 :
 compile avec les vraies DLL, la pose échouait seulement sur ce nom.
+
+**0.8.0** : skin « Feuille de match » de FM Immersion pour nos écrans en jeu (`Feuille.cs`) : papier clair, encre bleu
+nuit, surligneur ambre, filets et tampons, comme l'appli. Création originale, aucun fichier du jeu modifié, rien de repris
+d'un autre skin : cohabite avec les skins installés (ils changent les écrans de FM, nous ajoutons les nôtres par-dessus).
+F7 ouvre quatre onglets : Aujourd'hui (prochain match, mot de l'adjoint, une), Gazette (articles du numéro page par page),
+Dépêches (trois dernières semaines), Avant-match (lieu, classement, entraîneur et buteurs adverses, avis du jeu). Fichier
+`fmimmersion-aujourdhui.json` au format `fmi-aujourdhui/2` (le format /1 reste lu). La conférence de presse (F8) prend
+le même habillage. Aucune nouvelle méthode d'interop : seulement les styles déjà utilisés, compilés avec les modèles.

@@ -41,26 +41,27 @@ const rank = (v: unknown) => {
   return Number.isInteger(n) && n > 0 ? n : null;
 };
 
-/** Le prochain match du relevé, s'il mérite une affiche ; null sinon (match ordinaire, amical, trop loin). */
-export function bigMatchOf(snap: FmSnapshot): BigMatch | null {
+/** Prochain match du relevé, quel qu'il soit (amical compris) : `kind` est null pour un match ordinaire. */
+export type NextMatch = Omit<BigMatch, 'kind'> & { kind: BigMatch['kind'] | null; friendly: boolean };
+
+/** Le prochain match du relevé, quel qu'il soit (avant-match dans FM27) ; null sans adversaire ni date. */
+export function nextMatchOf(snap: FmSnapshot): NextMatch | null {
   const s = snap as FmSnapshot & { nextMatch?: Record<string, unknown> | null; custom?: { equipe?: Record<string, unknown> } };
   const next = s.nextMatch ?? null;
   const opponent = text(next?.opponent);
   const inDays = daysUntil(next?.inDays);
-  if (!opponent || inDays == null || inDays > AHEAD_DAYS) return null;
+  if (!opponent || inDays == null) return null;
   const competition = text(next?.competition);
   const ck = competitionKind(competition);
-  if (ck === 'friendly') return null;
   const e = s.custom?.equipe ?? {};
   const position = rank(e.classementPosition);
   const opponentPosition = rank(e.advClassement);
   let kind: BigMatch['kind'] | null = null;
   if (ck === 'cup' || ck === 'europe') kind = ck;
-  else if (position && opponentPosition) {
+  else if (ck !== 'friendly' && position && opponentPosition) {
     if (opponentPosition === 1 || (position === 1 && opponentPosition <= 3)) kind = 'top';
     else if (Math.abs(position - opponentPosition) <= RIVAL_GAP && Math.max(position, opponentPosition) <= RIVAL_TOP) kind = 'rival';
   }
-  if (!kind) return null;
   const loc = String(next?.location ?? '').toLowerCase();
   const home = /domicile|home/.test(loc) ? true : /ext[eé]rieur|away/.test(loc) ? false : null;
   let ourScorer: BigMatch['ourScorer'] = null;
@@ -73,6 +74,7 @@ export function bigMatchOf(snap: FmSnapshot): BigMatch | null {
   // Le rapport sur l'adversaire (adv*) n'est fiable que s'il porte sur ce match-là : le jeu le donne pour le prochain.
   return {
     kind,
+    friendly: ck === 'friendly',
     date: addDays(s.gameDate.slice(0, 10), inDays),
     inDays,
     club: s.club,
@@ -86,6 +88,14 @@ export function bigMatchOf(snap: FmSnapshot): BigMatch | null {
     theirScorer: theirName ? { name: theirName, goals: Number.isFinite(advGoals) && advGoals > 0 ? Math.round(advGoals) : null } : null,
     threat: text(next?.threatLevel),
   };
+}
+
+/** Le prochain match du relevé, s'il mérite une affiche ; null sinon (match ordinaire, amical, trop loin). */
+export function bigMatchOf(snap: FmSnapshot): BigMatch | null {
+  const m = nextMatchOf(snap);
+  if (!m || m.friendly || !m.kind || m.inDays > AHEAD_DAYS) return null;
+  const { friendly: _f, ...rest } = m;
+  return { ...rest, kind: m.kind };
 }
 
 /** Affiche à annoncer dans l'historique : celle du dernier relevé (le prochain match), s'il y en a une. */

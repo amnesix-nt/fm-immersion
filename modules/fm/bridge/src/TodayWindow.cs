@@ -12,33 +12,25 @@ using FontAsset = UnityEngine.TextCore.Text.FontAsset;
 
 namespace Archivix;
 
-// Panneau « Aujourd'hui » de FM Immersion dans FM27 (0.6.5, preuve de concept). Même principe que la conférence de
-// presse (PressWindow) : un panneau UI Toolkit à nous, posé PAR-DESSUS l'interface du jeu, qui n'envoie rien au jeu.
+// Écrans FM Immersion dans FM27 (skin « Feuille de match », 0.8.0 ; « Aujourd'hui » seul depuis 0.6.5). Même principe
+// que la conférence de presse (PressWindow) : un panneau UI Toolkit à nous, posé PAR-DESSUS l'interface du jeu, qui
+// n'envoie rien au jeu. Habillage commun dans Feuille.cs.
 //
-// - FM Immersion écrit dans <Dossier>\fmimmersion-aujourdhui.json (format fmi-aujourdhui/1) le briefing de l'adjoint
-//   et la une de la dernière gazette, textes déjà rédigés dans la langue du joueur.
+// - FM Immersion écrit dans <Dossier>\fmimmersion-aujourdhui.json (format fmi-aujourdhui/2, /1 encore lu) le briefing
+//   de l'adjoint, la gazette (une et articles), les dépêches récentes et l'avant-match, déjà rédigés dans la langue du joueur.
 // - Le plugin relit ce fichier toutes les 5 s (thread à part). Le panneau ne s'ouvre jamais tout seul : F7 l'ouvre ou
-//   le ferme, le bouton « Fermer » aussi.
+//   le ferme, le bouton « Fermer » aussi. Quatre onglets : Aujourd'hui, Gazette (page par page), Dépêches, Avant-match.
 public class TodayWindow : MonoBehaviour
 {
     public TodayWindow(IntPtr p) : base(p) { }
 
     internal const string File_ = "fmimmersion-aujourdhui.json";
 
-    // Opaque : à 0,97 les tuiles du jeu se voyaient à travers (essai en jeu du 19/11/2026).
-    static readonly Color Night = new(0.06f, 0.11f, 0.18f, 1f);
-    static readonly Color Amber = new(1f, 0.71f, 0.28f);
-    static readonly Color AmberLight = new(1f, 0.92f, 0.78f);
-    static readonly Color Ink = new(0.06f, 0.11f, 0.18f);
-    static readonly Color Soft = new(0.8f, 0.84f, 0.9f);
-    static readonly Color Line = new(1f, 0.71f, 0.28f, 0.35f);
-    static readonly Color Bad = new(0.85f, 0.24f, 0.24f);
-    static readonly Color Warn = new(0.96f, 0.72f, 0f);
-    static readonly Color Good = new(0.3f, 0.75f, 0.55f);
-
     static volatile TodayData? _incoming;
 
     TodayData? _data;
+    string _tab = "today";
+    int _page;
     bool _open, _stopped, _fontOk;
     int _errors;
     float _retryAt;
@@ -81,7 +73,10 @@ public class TodayWindow : MonoBehaviour
             if (inc != null)
             {
                 _incoming = null;
-                _data = inc == TodayData.None ? null : inc;
+                // Nouveau numéro de la gazette : on revient à la une.
+                var fresh = inc == TodayData.None ? null : inc;
+                if (fresh?.Gazette?.Title != _data?.Gazette?.Title) _page = 0;
+                _data = fresh;
                 if (_layer != null) Rebuild();
             }
             var kb = Keyboard.current;
@@ -124,83 +119,203 @@ public class TodayWindow : MonoBehaviour
             _layer.Clear();
             _layer.style.display = _open ? DisplayStyle.Flex : DisplayStyle.None;
 
-            var w = new VisualElement();
-            w.style.width = new Length(32, LengthUnit.Percent);
-            w.style.minWidth = 460;
-            w.style.backgroundColor = Night;
-            Border(w, Amber, 2);
-            Round(w, 10);
-            Pad(w, 22, 18);
+            var w = Feuille.Sheet(34, 520);
             _layer.Add(w);
 
             var d = _data;
-            var head = new VisualElement();
-            head.style.flexDirection = FlexDirection.Row;
-            head.style.alignItems = Align.Center;
-            var title = Text(d?.Heading ?? "FM Immersion", 22, Amber, true);
-            title.style.flexGrow = 1;
-            head.Add(title);
-            var close = Btn(d?.Ui.Close ?? "Fermer", () => Show(false));
-            close.style.marginBottom = 0;
-            head.Add(close);
+            // En-tête : nom, club et date, bouton Fermer ; double filet d'encre comme une feuille de match.
+            var head = Feuille.Row();
+            var titles = new VisualElement();
+            titles.style.flexGrow = 1;
+            titles.Add(Feuille.Text((d?.Heading ?? "FM Immersion").ToUpperInvariant(), 18, Feuille.Ink, true));
+            if (d != null && d.Sub.Length > 0) titles.Add(Feuille.Text(d.Sub, 13, Feuille.InkSoft));
+            head.Add(titles);
+            head.Add(Feuille.Ghost(d?.Ui.Close ?? "Fermer", () => Show(false), e => Fail("clic", e)));
             w.Add(head);
+            w.Add(Feuille.Rule(2, 8));
             if (d == null)
             {
-                w.Add(Text("Ouvre FM Immersion sur ton PC : il prépare ici le briefing de l'adjoint et la une de la gazette.", 15, Soft, false));
+                w.Add(Feuille.Text("Ouvre FM Immersion sur ton PC : il prépare ici le briefing de l'adjoint, la gazette et l'avant-match.", 15, Feuille.Ink));
                 return;
             }
-            if (d.Sub.Length > 0) { var sub = Text(d.Sub, 13, Soft, false); sub.style.marginBottom = 12; w.Add(sub); }
 
-            // Le mot de l'adjoint
-            w.Add(Section(d.Brief.Title));
-            if (d.Brief.Items.Count == 0) w.Add(Text(d.Brief.Empty, 15, Soft, false));
-            foreach (var it in d.Brief.Items)
+            var tabs = Feuille.Row();
+            tabs.style.marginBottom = 10;
+            foreach (var (id, label) in new[] { ("today", d.Ui.Tabs.Today), ("gazette", d.Ui.Tabs.Gazette), ("breaking", d.Ui.Tabs.Breaking), ("match", d.Ui.Tabs.Match) })
+                tabs.Add(Feuille.Tab(label, _tab == id, () => Go(id), e => Fail("clic", e)));
+            w.Add(tabs);
+
+            switch (_tab)
             {
-                var row = new VisualElement();
-                row.style.flexDirection = FlexDirection.Row;
-                row.style.alignItems = Align.FlexStart;
-                row.style.marginBottom = 6;
-                var dot = new VisualElement();
-                dot.style.width = 10; dot.style.height = 10; dot.style.marginTop = 6; dot.style.marginRight = 10; dot.style.flexShrink = 0;
-                Round(dot, 5);
-                dot.style.backgroundColor = it.Tone switch { "bad" => Bad, "warn" => Warn, "good" => Good, _ => Soft };
-                row.Add(dot);
-                var t = Text(it.Text, 15, Color.white, false);
-                t.style.flexShrink = 1;
-                row.Add(t);
-                w.Add(row);
+                case "gazette": GazetteTab(w, d); break;
+                case "breaking": BreakingTab(w, d); break;
+                case "match": MatchTab(w, d); break;
+                default: TodayTab(w, d); break;
             }
 
-            // La une de la gazette
-            var g = d.Gazette;
-            if (g != null)
+            if (d.Ui.Hint.Length > 0)
             {
-                var sep = new VisualElement();
-                sep.style.height = 1; sep.style.backgroundColor = Line; sep.style.marginTop = 10; sep.style.marginBottom = 10;
-                w.Add(sep);
-                w.Add(Section(g.Label));
-                var gt = Text(g.Title, 20, Color.white, true);
-                gt.style.marginBottom = 4;
-                w.Add(gt);
-                if (g.Lede.Length > 0) w.Add(Text(g.Lede, 14, Soft, false));
-                if (g.Others.Count > 0)
-                {
-                    var also = Text(g.Also, 12, Amber, true);
-                    also.style.marginTop = 8;
-                    w.Add(also);
-                    foreach (var o in g.Others) w.Add(Text("· " + o, 14, Color.white, false));
-                }
+                w.Add(Feuille.Rule(1, 10));
+                w.Add(Feuille.Text(d.Ui.Hint, 11, Feuille.InkSoft));
             }
-            if (d.Ui.Hint.Length > 0) { var hint = Text(d.Ui.Hint, 12, Soft, false); hint.style.marginTop = 12; w.Add(hint); }
         }
         catch (Exception e) { _layer = null; Fail("construction", e); }
     }
 
-    Label Section(string t)
+    void Go(string tab)
     {
-        var l = Text(t.ToUpperInvariant(), 12, Amber, true);
-        l.style.marginBottom = 6;
-        return l;
+        _tab = tab;
+        Rebuild();
+    }
+
+    // ---------- onglets ----------
+
+    void TodayTab(VisualElement w, TodayData d)
+    {
+        // Le prochain match en une ligne, cliquable vers l'avant-match.
+        if (d.Match != null)
+        {
+            var m = Feuille.Row();
+            m.style.marginBottom = 8;
+            var st = Feuille.Stamp(d.Match.Tag, Feuille.AmberDark);
+            st.style.marginRight = 10;
+            m.Add(st);
+            var hl = Feuille.Text(d.Match.Headline, 15, Feuille.Ink, true);
+            hl.style.flexGrow = 1; hl.style.flexShrink = 1;
+            m.Add(hl);
+            m.Add(Feuille.Marked(d.Match.When, 13));
+            w.Add(m);
+        }
+
+        w.Add(Feuille.Section(d.Brief.Title));
+        if (d.Brief.Items.Count == 0) w.Add(Feuille.Text(d.Brief.Empty, 15, Feuille.InkSoft));
+        foreach (var it in d.Brief.Items)
+        {
+            var row = Feuille.Row();
+            row.style.alignItems = Align.FlexStart;
+            row.style.marginBottom = 6;
+            row.Add(Feuille.Box(it.Tone));
+            var t = Feuille.Text(it.Text, 15, Feuille.Ink);
+            t.style.flexShrink = 1;
+            row.Add(t);
+            w.Add(row);
+        }
+
+        var g = d.Gazette;
+        if (g != null)
+        {
+            w.Add(Feuille.Section(g.Label));
+            var gt = Feuille.Marked(g.Title, 18);
+            gt.style.marginBottom = 4;
+            w.Add(gt);
+            if (g.Lede.Length > 0) w.Add(Feuille.Text(g.Lede, 14, Feuille.Ink));
+            var more = Feuille.Ghost(d.Ui.Tabs.Gazette + " ›", () => Go("gazette"), e => Fail("clic", e));
+            more.style.alignSelf = Align.FlexStart;
+            more.style.marginTop = 8;
+            w.Add(more);
+        }
+    }
+
+    void GazetteTab(VisualElement w, TodayData d)
+    {
+        var g = d.Gazette;
+        if (g == null) { w.Add(Feuille.Text(d.Ui.GazetteEmpty, 15, Feuille.InkSoft)); return; }
+        // Fichier /1 : seulement la une, recomposée à partir du chapô.
+        var pages = g.Stories.Count > 0 ? g.Stories : new List<TodayStory> { new() { Title = g.Title, Body = g.Lede } };
+        if (_page >= pages.Count) _page = pages.Count - 1;
+        if (_page < 0) _page = 0;
+        var p = pages[_page];
+
+        var top = Feuille.Row();
+        var lab = Feuille.Text(g.Label.ToUpperInvariant(), 12, Feuille.InkSoft, true);
+        lab.style.flexGrow = 1;
+        top.Add(lab);
+        top.Add(Feuille.Text(d.Ui.Page.Replace("{{n}}", (_page + 1).ToString()).Replace("{{total}}", pages.Count.ToString()), 12, Feuille.InkSoft));
+        w.Add(top);
+        w.Add(Feuille.Rule(1, 6));
+
+        var title = _page == 0 ? Feuille.Marked(p.Title, 22) : Feuille.Text(p.Title, 20, Feuille.Ink, true);
+        title.style.marginBottom = 8;
+        w.Add(title);
+        if (p.Body.Length > 0) w.Add(Feuille.Text(p.Body, 15, Feuille.Ink));
+
+        if (pages.Count > 1)
+        {
+            var nav = Feuille.Row();
+            nav.style.marginTop = 12;
+            nav.style.justifyContent = Justify.SpaceBetween;
+            var prev = Feuille.Ghost(d.Ui.Prev, () => { _page = Math.Max(0, _page - 1); Rebuild(); }, e => Fail("clic", e));
+            var next = Feuille.Primary(d.Ui.Next, () => { _page = Math.Min(pages.Count - 1, _page + 1); Rebuild(); }, e => Fail("clic", e));
+            if (_page == 0) prev.style.display = DisplayStyle.None;
+            if (_page == pages.Count - 1) next.style.display = DisplayStyle.None;
+            nav.Add(prev);
+            nav.Add(new VisualElement());
+            nav.Add(next);
+            w.Add(nav);
+        }
+    }
+
+    void BreakingTab(VisualElement w, TodayData d)
+    {
+        if (d.Breaking.Items.Count == 0) { w.Add(Feuille.Text(d.Breaking.Empty, 15, Feuille.InkSoft)); return; }
+        var first = true;
+        foreach (var n in d.Breaking.Items)
+        {
+            if (!first) w.Add(Feuille.Rule(1, 8));
+            first = false;
+            var top = Feuille.Row();
+            top.style.marginBottom = 4;
+            var st = Feuille.Stamp(n.Tag, n.Tone == "good" ? Feuille.Green : n.Tone == "bad" ? Feuille.Red : Feuille.Ink);
+            st.style.marginRight = 10;
+            top.Add(st);
+            top.Add(Feuille.Text(n.Date, 12, Feuille.InkSoft));
+            w.Add(top);
+            w.Add(Feuille.Text(n.Title, 16, Feuille.Ink, true));
+            if (n.Body.Length > 0) w.Add(Feuille.Text(n.Body, 14, Feuille.Ink));
+        }
+    }
+
+    void MatchTab(VisualElement w, TodayData d)
+    {
+        var m = d.Match;
+        if (m == null) { w.Add(Feuille.Text(d.Ui.MatchEmpty, 15, Feuille.InkSoft)); return; }
+        var top = Feuille.Row();
+        top.style.marginBottom = 6;
+        var st = Feuille.Stamp(m.Tag, Feuille.AmberDark);
+        st.style.marginRight = 10;
+        top.Add(st);
+        top.Add(Feuille.Marked(m.When, 13));
+        w.Add(top);
+        w.Add(Feuille.Text(m.Headline, 22, Feuille.Ink, true));
+        w.Add(Feuille.Rule(2, 8));
+        var even = false;
+        foreach (var r in m.Rows)
+        {
+            // Lignes de formulaire : étiquette à gauche, valeur à droite, une ligne sur deux teintée.
+            var row = Feuille.Row();
+            row.style.alignItems = Align.FlexStart;
+            Feuille.Pad(row, 6, 4);
+            if (even) row.style.backgroundColor = Feuille.PaperDeep;
+            even = !even;
+            var l = Feuille.Text(r.Label, 13, Feuille.InkSoft, true);
+            l.style.width = new Length(38, LengthUnit.Percent);
+            l.style.flexShrink = 0;
+            row.Add(l);
+            var v = Feuille.Text(r.Value, 14, Feuille.Ink);
+            v.style.flexShrink = 1;
+            row.Add(v);
+            w.Add(row);
+        }
+        if (m.Threat.Length > 0)
+        {
+            var q = Feuille.Text("« " + m.Threat + " »", 14, Feuille.Ink);
+            q.style.unityFontStyleAndWeight = FontStyle.Italic;
+            q.style.marginTop = 10;
+            q.style.paddingLeft = 10;
+            q.style.borderLeftWidth = 3;
+            q.style.borderLeftColor = Feuille.Amber;
+            w.Add(q);
+        }
     }
 
     // Notre panneau, avec les réglages du panneau FM le plus haut (thème), au-dessus de toute l'interface du jeu.
@@ -262,46 +377,6 @@ public class TodayWindow : MonoBehaviour
         catch (Exception e) { Fail("police", e); }
     }
 
-    // ---------- petits outils ----------
-
-    static Label Text(string t, int size, Color c, bool bold)
-    {
-        var l = new Label(t);
-        l.style.fontSize = size;
-        l.style.color = c;
-        l.style.whiteSpace = WhiteSpace.Normal;
-        if (bold) l.style.unityFontStyleAndWeight = FontStyle.Bold;
-        return l;
-    }
-
-    Button Btn(string t, Action click)
-    {
-        var b = new Button { text = t };
-        b.style.fontSize = 14;
-        b.style.color = Ink;
-        b.style.backgroundColor = AmberLight;
-        b.style.unityTextAlign = TextAnchor.MiddleCenter;
-        b.style.minHeight = 32;
-        Pad(b, 12, 4);
-        Round(b, 6);
-        Border(b, AmberLight, 0);
-        b.RegisterCallback<MouseEnterEvent>((EventCallback<MouseEnterEvent>)(_ => b.style.backgroundColor = Amber));
-        b.RegisterCallback<MouseLeaveEvent>((EventCallback<MouseLeaveEvent>)(_ => b.style.backgroundColor = AmberLight));
-        b.add_clicked((Il2CppSystem.Action)(() =>
-        {
-            try { click(); } catch (Exception e) { Fail("clic", e); }
-        }));
-        return b;
-    }
-
-    static void Pad(VisualElement e, float h, float v) { e.style.paddingLeft = h; e.style.paddingRight = h; e.style.paddingTop = v; e.style.paddingBottom = v; }
-    static void Round(VisualElement e, float r) { e.style.borderTopLeftRadius = r; e.style.borderTopRightRadius = r; e.style.borderBottomLeftRadius = r; e.style.borderBottomRightRadius = r; }
-    static void Border(VisualElement e, Color c, float w)
-    {
-        e.style.borderLeftWidth = w; e.style.borderRightWidth = w; e.style.borderTopWidth = w; e.style.borderBottomWidth = w;
-        e.style.borderLeftColor = c; e.style.borderRightColor = c; e.style.borderTopColor = c; e.style.borderBottomColor = c;
-    }
-
     void Fail(string where, Exception e)
     {
         _errors++;
@@ -311,7 +386,8 @@ public class TodayWindow : MonoBehaviour
     }
 }
 
-// Contenu écrit par FM Immersion (fmi-aujourdhui/1). Tous les textes sont déjà dans la langue du joueur.
+// Contenu écrit par FM Immersion (fmi-aujourdhui/2 ; /1, sans onglets, reste lu). Tous les textes sont déjà dans la
+// langue du joueur.
 sealed class TodayData
 {
     internal static readonly TodayData None = new() { Key = "" };
@@ -321,19 +397,28 @@ sealed class TodayData
     public string Sub { get; init; } = "";
     public TodayBrief Brief { get; init; } = new();
     public TodayGazette? Gazette { get; init; }
+    public TodayBreaking Breaking { get; init; } = new();
+    public TodayMatch? Match { get; init; }
     public TodayUi Ui { get; init; } = new();
 
-    const int MaxItems = 8, MaxOthers = 3;
+    const int MaxItems = 8, MaxOthers = 3, MaxStories = 6, MaxBreaking = 5, MaxRows = 8;
     static readonly JsonSerializerOptions Opts = new() { PropertyNameCaseInsensitive = true };
 
     internal static TodayData? Parse(string text)
     {
         var d = JsonSerializer.Deserialize<TodayData>(text, Opts);
-        if (d == null || d.Format != "fmi-aujourdhui/1" || string.IsNullOrEmpty(d.Key)) return null;
+        if (d == null || (d.Format != "fmi-aujourdhui/1" && d.Format != "fmi-aujourdhui/2") || string.IsNullOrEmpty(d.Key)) return null;
         // Bornes : le panneau n'a pas d'ascenseur, il doit tenir à l'écran.
-        if (d.Brief.Items.Count > MaxItems) d.Brief.Items.RemoveRange(MaxItems, d.Brief.Items.Count - MaxItems);
-        if (d.Gazette != null && d.Gazette.Others.Count > MaxOthers) d.Gazette.Others.RemoveRange(MaxOthers, d.Gazette.Others.Count - MaxOthers);
+        Cap(d.Brief.Items, MaxItems);
+        if (d.Gazette != null) { Cap(d.Gazette.Others, MaxOthers); Cap(d.Gazette.Stories, MaxStories); }
+        Cap(d.Breaking.Items, MaxBreaking);
+        if (d.Match != null) Cap(d.Match.Rows, MaxRows);
         return d;
+    }
+
+    static void Cap<T>(List<T> l, int max)
+    {
+        if (l.Count > max) l.RemoveRange(max, l.Count - max);
     }
 }
 
@@ -357,10 +442,62 @@ sealed class TodayGazette
     public string Lede { get; init; } = "";
     public string Also { get; init; } = "Aussi dans ce numéro";
     public List<string> Others { get; init; } = new();
+    public List<TodayStory> Stories { get; init; } = new();
+}
+
+sealed class TodayStory
+{
+    public string Title { get; init; } = "";
+    public string Body { get; init; } = "";
+}
+
+sealed class TodayBreaking
+{
+    public string Title { get; init; } = "Dépêches";
+    public string Empty { get; init; } = "Aucune dépêche récente.";
+    public List<TodayNews> Items { get; init; } = new();
+}
+
+sealed class TodayNews
+{
+    public string Tag { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Body { get; init; } = "";
+    public string Date { get; init; } = "";
+    public string Tone { get; init; } = "info";
+}
+
+sealed class TodayMatch
+{
+    public string Tag { get; init; } = "Prochain match";
+    public string Headline { get; init; } = "";
+    public string When { get; init; } = "";
+    public List<TodayRow> Rows { get; init; } = new();
+    public string Threat { get; init; } = "";
+}
+
+sealed class TodayRow
+{
+    public string Label { get; init; } = "";
+    public string Value { get; init; } = "";
+}
+
+sealed class TodayTabs
+{
+    public string Today { get; init; } = "Aujourd'hui";
+    public string Gazette { get; init; } = "Gazette";
+    public string Breaking { get; init; } = "Dépêches";
+    public string Match { get; init; } = "Avant-match";
 }
 
 sealed class TodayUi
 {
     public string Close { get; init; } = "Fermer";
     public string Hint { get; init; } = "F7 pour ouvrir ou fermer ce panneau.";
+    public TodayTabs Tabs { get; init; } = new();
+    public string Prev { get; init; } = "‹ Précédent";
+    public string Next { get; init; } = "Suivant ›";
+    public string Page { get; init; } = "{{n}} / {{total}}";
+    public string GazetteEmpty { get; init; } = "Pas encore de gazette pour cette partie.";
+    public string MatchEmpty { get; init; } = "Pas de match prévu pour l'instant.";
 }
