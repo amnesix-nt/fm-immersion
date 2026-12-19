@@ -81,7 +81,7 @@ public class TodayWindow : MonoBehaviour
                 if (_layer != null && !_game) Rebuild();
             }
             // Ni touche ni fenêtre : on s'installe dans le Portail du jeu, et on s'y réinstalle à chaque retour dessus.
-            if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 0.5f; Attach(); AttachSquad(); }
+            if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 0.5f; Attach(); AttachSquad(); Frame(); }
         }
         catch (Exception e) { Fail("image", e); }
     }
@@ -177,7 +177,7 @@ public class TodayWindow : MonoBehaviour
     // On y pose en tête un bandeau à nous : les portraits des titulaires en grand (pack de visages) et, sous chacun, le
     // verdict de l'adjoint en quelques mots (bloc `squad` écrit par l'appli, 0.11.0). Le tableau du jeu est seulement
     // descendu de la hauteur du bandeau : rien n'est retiré ni envoyé au jeu.
-    const float BandH = 304f;
+    const float BandH = 264f;
     VisualElement? _sqCell, _sqBand, _sqGame;
     string _sqKey = "";
 
@@ -211,8 +211,8 @@ public class TodayWindow : MonoBehaviour
         game.style.width = new StyleLength(StyleKeyword.Auto);
         game.style.height = new StyleLength(StyleKeyword.Auto);
 
-        // Le bandeau « Direct TV » : la présentation des équipes d'une soirée de match. En tête, le bandeau penché du
-        // prochain match ; dessous, le titre en très grand avec le mot de l'adjoint, puis les onze portraits.
+        // Le bandeau « Direct TV » : la présentation des équipes d'une soirée de match. Le titre en très grand avec le
+        // mot de l'adjoint, puis les onze portraits. (Le bandeau du prochain match est sur tous les écrans : Frame.)
         var band = new VisualElement { name = "FMImmersionOnze", pickingMode = PickingMode.Ignore };
         band.style.position = Position.Absolute;
         band.style.left = 0; band.style.right = 0; band.style.top = 0;
@@ -222,13 +222,9 @@ public class TodayWindow : MonoBehaviour
         band.style.overflow = Overflow.Hidden;
         band.style.paddingLeft = 14; band.style.paddingRight = 14; band.style.paddingTop = 8; band.style.paddingBottom = 8;
 
-        var live = LiveBanner(_data!, 32f);
-        if (live != null) band.Add(live);
-
         var row = Affiche.Row();
         row.style.alignItems = Align.Stretch;
         row.style.flexGrow = 1; row.style.flexShrink = 1; row.style.flexBasis = 0;
-        row.style.marginTop = 8;
         band.Add(row);
 
         var head = new VisualElement();
@@ -270,25 +266,6 @@ public class TodayWindow : MonoBehaviour
         Plugin.Log.LogInfo($"FM Immersion : « {sq.Title} » posé dans l'Effectif du jeu ({sq.Players.Count} joueurs).");
     }
 
-    /// <summary>Le bandeau penché du prochain match : le moment en rouge, notre club en blanc, l'adversaire et le contexte en bleu.</summary>
-    static VisualElement? LiveBanner(TodayData d, float h)
-    {
-        var m = d.Match;
-        if (m == null) return null;
-        var p = d.Poster;
-        var sep = m.Headline.IndexOf(" – ", StringComparison.Ordinal);
-        var top = p?.Top.Length > 0 ? p.Top : sep > 0 ? m.Headline[..sep] : m.Headline;
-        var bottom = p?.Bottom.Length > 0 ? p.Bottom : sep > 0 ? m.Headline[(sep + 3)..] : "";
-        var mineTop = p == null || p.Mine != "bottom";
-        var us = mineTop ? top : bottom;
-        var them = mineTop ? bottom : top;
-        var rest = them;
-        if (p != null) foreach (var c in p.Chips) rest += (rest.Length > 0 ? "  ·  " : "") + c;
-        var first = m.When.Length > 0 ? m.When : m.Tag;
-        if (us.Length == 0 || rest.Length == 0) return Direct.Banner(h, (first, Direct.Red, Direct.White), (us + rest, Direct.White, Direct.Ink));
-        return Direct.Banner(h, (first, Direct.Red, Direct.White), (us, Direct.White, Direct.Ink), (rest, Direct.Blue, Direct.White));
-    }
-
     void DetachSquad()
     {
         if (_sqGame != null && _sqGame.panel != null)
@@ -300,6 +277,167 @@ public class TodayWindow : MonoBehaviour
         }
         _sqBand?.RemoveFromHierarchy();
         _sqBand = null; _sqCell = null; _sqGame = null; _sqKey = "";
+    }
+
+    // ---------- le cadre « Direct TV » de tous les écrans ----------
+
+    // Sur chaque écran du jeu (hors match) : en haut, sous les barres du jeu, le bandeau penché de l'antenne (l'écran
+    // ouvert en rouge, notre club en blanc, le prochain match en bleu) ; en bas, le fil blanc des dépêches. Les deux
+    // sont posés dans le document du jeu, au-dessus des écrans et sous ses fenêtres ; les écrans du jeu sont
+    // seulement resserrés de leur hauteur (marge intérieure sur « MenuBody » et « ReportBody »). Rien n'est envoyé au jeu.
+    const float StripH = 38f, TickerH = 30f;
+    VisualElement? _strip, _ticker, _padBody, _padReport;
+    string _frameKey = "";
+    float _frameLogAt = -1f;
+
+    void Frame()
+    {
+        var root = GameUi.Root();
+        var body = root == null ? null : GameUi.Child(root, "MenuBody");
+        var report = root == null ? null : GameUi.Child(root, "ReportBody");
+        var live = root == null ? null : GameUi.Child(root, "MenuBodyMatch");
+        var d = _data;
+        var screen = body != null && body.childCount > 0 && body[0] != null ? body[0].name ?? "" : "";
+        var on = Plugin.SkinInGame && d != null && screen.Length > 0 && !(live != null && live.childCount > 0);
+        if (!on) { Unframe(); return; }
+
+        if (_frameLogAt > 0 && Time.unscaledTime > _frameLogAt)
+        {
+            _frameLogAt = -1f;
+            var c = body![0].worldBound;
+            Plugin.Log.LogInfo($"Skin Direct : cadre posé sur {screen}, écran du jeu en {c.y:0}+{c.height:0} dans {body.worldBound.y:0}+{body.worldBound.height:0}.");
+        }
+        var label = ScreenLabel(root!, screen);
+        var key = screen + "|" + label + "|" + d!.Key + "|" + (d.Match?.Headline ?? "") + "|" + d.Breaking.Items.Count + "|" + (d.Gazette?.Title ?? "");
+        if (key == _frameKey && _strip != null && _strip.panel != null && _ticker != null && _ticker.panel != null) return;
+        Unframe();
+        _frameKey = key;
+        _frameLogAt = Time.unscaledTime + 1.5f;
+
+        _padBody = body; _padReport = report;
+        body!.style.paddingTop = StripH; body.style.paddingBottom = TickerH;
+        if (report != null) { report.style.paddingTop = StripH; report.style.paddingBottom = TickerH; }
+        var top = body.worldBound.y - root!.worldBound.y;
+        var at = report != null ? root.IndexOf(report) + 1 : root.IndexOf(body) + 1;
+
+        _strip = Affiche.Row();
+        _strip.name = "FMImmersionAntenne";
+        _strip.pickingMode = PickingMode.Ignore;
+        _strip.style.position = Position.Absolute;
+        _strip.style.left = 0; _strip.style.right = 0; _strip.style.top = top;
+        _strip.style.height = StripH;
+        _strip.style.backgroundColor = new Color(0f, 0f, 0f, 0.55f);
+        _strip.style.borderBottomWidth = 1; _strip.style.borderBottomColor = Direct.Edge;
+        _strip.style.paddingLeft = 22; _strip.style.paddingRight = 22;
+        _strip.style.overflow = Overflow.Hidden;
+        _strip.Add(AirBanner(d, label, 28f));
+        var gap = new VisualElement { pickingMode = PickingMode.Ignore };
+        gap.style.flexGrow = 1;
+        _strip.Add(gap);
+        if (d.Gazette != null && d.Gazette.Title.Length > 0)
+        {
+            var una = Direct.T(d.Gazette.Label + "  ·  " + d.Gazette.Title, 17, new Color(1f, 1f, 1f, 0.8f), true);
+            una.pickingMode = PickingMode.Ignore;
+            una.style.flexShrink = 1;
+            una.style.overflow = Overflow.Hidden;
+            _strip.Add(una);
+        }
+        root.Insert(Math.Min(at, root.childCount), _strip);
+
+        _ticker = Affiche.Row();
+        _ticker.name = "FMImmersionFil";
+        _ticker.pickingMode = PickingMode.Ignore;
+        _ticker.style.position = Position.Absolute;
+        _ticker.style.left = 0; _ticker.style.right = 0; _ticker.style.bottom = 0;
+        _ticker.style.height = TickerH;
+        _ticker.style.alignItems = Align.Stretch;
+        _ticker.style.backgroundColor = Direct.White;
+        _ticker.style.overflow = Overflow.Hidden;
+        FillTicker(_ticker, d, 18f);
+        root.Insert(Math.Min(at + 1, root.childCount), _ticker);
+    }
+
+    void Unframe()
+    {
+        if (_strip == null && _ticker == null && _padBody == null) return;
+        var none = new StyleLength(StyleKeyword.Null);
+        if (_padBody != null && _padBody.panel != null) { _padBody.style.paddingTop = none; _padBody.style.paddingBottom = none; }
+        if (_padReport != null && _padReport.panel != null) { _padReport.style.paddingTop = none; _padReport.style.paddingBottom = none; }
+        _strip?.RemoveFromHierarchy();
+        _ticker?.RemoveFromHierarchy();
+        _strip = null; _ticker = null; _padBody = null; _padReport = null; _frameKey = "";
+    }
+
+    /// <summary>Le nom de l'écran ouvert, dans la langue du jeu : le texte de son entrée dans le menu du jeu, s'il en a une.</summary>
+    static string ScreenLabel(VisualElement root, string screen)
+    {
+        var button = screen.StartsWith("Portal", StringComparison.Ordinal) ? "PortalButton"
+            : screen.StartsWith("Squad", StringComparison.Ordinal) ? "SquadButton"
+            : screen.StartsWith("Recruitment", StringComparison.Ordinal) ? "RecruitmentButton"
+            : screen.StartsWith("Club", StringComparison.Ordinal) ? "ClubButton" : "";
+        if (button.Length == 0) return "";
+        var title = GameUi.Child(root, "MenuTitle");
+        var b = title == null ? null : GameUi.Find(title, button, 0);
+        var t = b == null ? null : GameUi.Find(b, "text", 0);
+        var text = t?.TryCast<TextElement>()?.text ?? "";
+        return text.Length <= 24 ? text.Trim() : "";
+    }
+
+    /// <summary>Le bandeau de l'antenne : l'écran en rouge, notre club en blanc, le prochain match en bleu.</summary>
+    static VisualElement AirBanner(TodayData d, string label, float h)
+    {
+        var parts = new List<(string, Color, Color)>();
+        if (label.Length > 0) parts.Add((label, Direct.Red, Direct.White));
+        var m = d.Match;
+        if (m == null)
+        {
+            parts.Add((d.Heading, parts.Count == 0 ? Direct.Red : Direct.White, parts.Count == 0 ? Direct.White : Direct.Ink));
+            if (d.Sub.Length > 0) parts.Add((d.Sub, Direct.Blue, Direct.White));
+            return Direct.Banner(h, parts.ToArray());
+        }
+        var p = d.Poster;
+        var sep = m.Headline.IndexOf(" – ", StringComparison.Ordinal);
+        var top = p?.Top.Length > 0 ? p.Top : sep > 0 ? m.Headline[..sep] : m.Headline;
+        var bottom = p?.Bottom.Length > 0 ? p.Bottom : sep > 0 ? m.Headline[(sep + 3)..] : "";
+        var mineTop = p == null || p.Mine != "bottom";
+        var us = mineTop ? top : bottom;
+        var them = mineTop ? bottom : top;
+        var rest = m.When.Length > 0 ? m.When : m.Tag;
+        if (them.Length > 0) rest += "  ·  " + them;
+        if (p != null) foreach (var c in p.Chips) rest += "  ·  " + c;
+        if (parts.Count == 0) parts.Add((m.Tag, Direct.Red, Direct.White));
+        if (us.Length > 0) parts.Add((us, Direct.White, Direct.Ink));
+        parts.Add((rest, Direct.Blue, Direct.White));
+        return Direct.Banner(h, parts.ToArray());
+    }
+
+    /// <summary>Le fil : pastille rouge, puis les titres des dépêches (et la une de la gazette) sur une ligne, en encre sur blanc.</summary>
+    static void FillTicker(VisualElement tick, TodayData d, float size)
+    {
+        var lf = Direct.T(d.Ui.Wire, size, Direct.White);
+        lf.style.backgroundColor = Direct.Red;
+        lf.style.unityTextAlign = TextAnchor.MiddleCenter;
+        lf.style.flexShrink = 0;
+        Affiche.Pad(lf, 18, 0);
+        tick.Add(lf);
+        var titles = new List<string>();
+        foreach (var n in d.Breaking.Items) titles.Add(n.Title);
+        if (d.Gazette != null && d.Gazette.Title.Length > 0) titles.Add(d.Gazette.Label + " : " + d.Gazette.Title);
+        foreach (var it in d.Brief.Items) titles.Add(it.Text);
+        for (var i = 0; i < titles.Count; i++)
+        {
+            if (i > 0)
+            {
+                var dotSep = Direct.T("·", size, Direct.Red);
+                dotSep.style.unityTextAlign = TextAnchor.MiddleCenter;
+                dotSep.style.marginLeft = 20; dotSep.style.flexShrink = 0;
+                tick.Add(dotSep);
+            }
+            var tt = Direct.T(titles[i], size, Direct.Ink);
+            tt.style.unityTextAlign = TextAnchor.MiddleLeft;
+            tt.style.marginLeft = 20; tt.style.flexShrink = 0;
+            tick.Add(tt);
+        }
     }
 
     // ---------- construction ----------
@@ -395,23 +533,14 @@ public class TodayWindow : MonoBehaviour
 
         if (m != null)
         {
-            var parts = new List<(string, Color, Color)> { (m.Tag, Direct.Red, Direct.White) };
-            if (m.When.Length > 0) parts.Add((m.When, Direct.White, Direct.Ink));
-            var ctx = "";
-            if (p != null && p.Chips.Count > 0) foreach (var c in p.Chips) ctx += (ctx.Length > 0 ? "  ·  " : "") + c;
-            else foreach (var r in m.Rows) { if (ctx.Split('·').Length > 3) break; ctx += (ctx.Length > 0 ? "  ·  " : "") + r.Value; }
-            if (ctx.Length > 0) parts.Add((ctx, Direct.Blue, Direct.White));
-            left.Add(Direct.Banner(34, parts.ToArray()));
-
             // Notre club en ambre, l'adversaire en blanc, dans l'ordre domicile puis extérieur.
             var sep = m.Headline.IndexOf(" – ", StringComparison.Ordinal);
             var top = p?.Top.Length > 0 ? p.Top : sep > 0 ? m.Headline[..sep] : m.Headline;
             var bottom = p?.Bottom.Length > 0 ? p.Bottom : sep > 0 ? m.Headline[(sep + 3)..] : "";
             var mineTop = p != null && p.Mine == "top";
             var longest = Math.Max(top.Length, bottom.Length);
-            var size = longest > 22 ? 58f : longest > 15 ? 76f : 96f;
+            var size = longest > 22 ? 64f : longest > 15 ? 84f : 108f;
             var t1 = Direct.T(top, size, mineTop ? Affiche.Amber : Direct.White);
-            t1.style.marginTop = 6;
             left.Add(t1);
             if (bottom.Length > 0)
             {
@@ -543,36 +672,6 @@ public class TodayWindow : MonoBehaviour
         }
         cards.Add(mcard);
 
-        // Le fil, en bas : bandeau blanc, pastille rouge, les titres des dépêches sur une ligne.
-        var tick = Affiche.Row();
-        tick.style.alignItems = Align.Stretch;
-        tick.style.backgroundColor = Direct.White;
-        tick.style.flexShrink = 0;
-        tick.style.height = 34;
-        tick.style.overflow = Overflow.Hidden;
-        var lf = Direct.T(d.Ui.Wire, 19, Direct.White);
-        lf.style.backgroundColor = Direct.Red;
-        lf.style.unityTextAlign = TextAnchor.MiddleCenter;
-        lf.style.flexShrink = 0;
-        Affiche.Pad(lf, 18, 0);
-        tick.Add(lf);
-        var firstItem = true;
-        foreach (var n in d.Breaking.Items)
-        {
-            if (!firstItem)
-            {
-                var dotSep = Direct.T("·", 19, Direct.Ink);
-                dotSep.style.unityTextAlign = TextAnchor.MiddleCenter;
-                dotSep.style.marginLeft = 20; dotSep.style.flexShrink = 0;
-                tick.Add(dotSep);
-            }
-            firstItem = false;
-            var tt = Direct.T(n.Title, 19, Direct.Ink);
-            tt.style.unityTextAlign = TextAnchor.MiddleLeft;
-            tt.style.marginLeft = 20; tt.style.flexShrink = 0;
-            tick.Add(tt);
-        }
-        _layer.Add(tick);
     }
 
     static T Spaced<T>(T e, float top) where T : VisualElement

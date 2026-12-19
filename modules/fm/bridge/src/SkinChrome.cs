@@ -173,6 +173,8 @@ public class SkinChrome : MonoBehaviour
             if (!(w >= 1f) || !(h >= 1f)) continue;
             if (name == "GridLayoutElementContent") Grid(c);
             else if (name == "Heading") Heading(c);
+            else if (name == "ScrollView_Headers") TableHead(c);
+            else Controls(c, name, st, w, h);
             var rad = st.borderTopLeftRadius;
             if (rad >= 2f && rad <= 9.5f && Math.Min(w, h) > rad * 2.6f && !c.ClassListContains(Done))
             {
@@ -248,6 +250,40 @@ public class SkinChrome : MonoBehaviour
         }
     }
 
+    // Direct TV sur tous les écrans (0.12.0), par des règles générales plutôt qu'écran par écran :
+    // - la ligne d'en-têtes de chaque tableau du jeu devient un bandeau bleu ;
+    // - le choix actif d'un sélecteur (« ...-active-... ») passe en rouge antenne ;
+    // - les boutons discrets du jeu (voile blanc) deviennent des boutons bleus à filet.
+    void TableHead(VisualElement head)
+    {
+        if (head.ClassListContains(Done)) return;
+        head.AddToClassList(Done);
+        head.style.backgroundColor = Direct.Blue;
+        head.style.borderBottomWidth = 2;
+        head.style.borderBottomColor = Direct.BlueHi;
+    }
+
+    static void Controls(VisualElement c, string name, IResolvedStyle st, float w, float h)
+    {
+        if (h < 18f || h > 48f || w < 56f || c.ClassListContains(Done)) return;
+        if (name.Contains("-active-", StringComparison.Ordinal))
+        {
+            c.AddToClassList(Done);
+            c.style.backgroundColor = Direct.Red;
+            Affiche.Round(c, 0);
+            return;
+        }
+        var bg = st.backgroundColor;
+        // Le voile blanc des boutons discrets du jeu (FFFFFF23) : blanc pur, très transparent.
+        if (bg.a > 0.1f && bg.a < 0.17f && bg.r > 0.98f && bg.g > 0.98f && bg.b > 0.98f && st.borderTopWidth > 0.5f)
+        {
+            c.AddToClassList(Done);
+            c.style.backgroundColor = new Color(Direct.Blue.r, Direct.Blue.g, Direct.Blue.b, 0.85f);
+            Affiche.Border(c, Direct.BlueHi, 1);
+            Affiche.Round(c, 0);
+        }
+    }
+
     void Heading(VisualElement head)
     {
         if (head.ClassListContains(Done) || head.childCount == 0) return;
@@ -272,12 +308,26 @@ public class SkinChrome : MonoBehaviour
         if (name != _screen) { _screen = name; _dumpAt = Time.unscaledTime + 2f; return; }
         if (_dumpAt < 0 || Time.unscaledTime < _dumpAt || name.Length == 0) return;
         _dumpAt = -1f;
-        var dir = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "fmimmersion-skin-releves-2");
+        var dir = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "fmimmersion-skin-releves-3");
         var file = System.IO.Path.Combine(dir, Safe(name) + ".json");
         if (System.IO.File.Exists(file)) return;
         var sb = new System.Text.StringBuilder(200_000);
+        // Les zones qui portent les écrans, la plus haute d'abord (fiche, rapport, puis écran) : le relevé n'est plus
+        // coupé avant la fiche d'un joueur.
         var count = 0;
-        Node(sb, root, 0, ref count);
+        sb.Append("{\"n\":\"zones\",\"r\":[0,0,1,1],\"e\":[");
+        var first = true;
+        foreach (var zone in new[] { "Card", "CardBody", "ReportBody", "MenuBodyMatch", "MenuBody", "MenuTitle" })
+        {
+            var z = GameUi.Child(root, zone);
+            if (z == null) continue;
+            if (!first) sb.Append(',');
+            first = false;
+            var part = 0;
+            Node(sb, z, 0, ref part);
+            count += part;
+        }
+        sb.Append("]}");
         System.IO.Directory.CreateDirectory(dir);
         System.IO.File.WriteAllText(file, sb.ToString());
         Plugin.Log.LogInfo($"Skin FM Immersion : relevé de l'écran {name} ({count} éléments).");

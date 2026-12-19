@@ -326,7 +326,10 @@ synthé blanc, fil blanc en bas du Portail, fond de plateau derrière tous les �
 élément : les bords penchés sont de petites textures triangulaires faites en mémoire. Police des titres : Big Shoulders
 Display ExtraBold (SIL Open Font License 1.1, `assets/BigShouldersDisplay-OFL.txt`), embarquée dans la DLL, copiée dans
 `BepInEx\cache` et chargée par `FontAsset.CreateFontAsset` ; si le jeu la refuse, les titres gardent la police de son
-menu. Dans l'Effectif, « La compo du coach » remplace « Ton onze » (numéro de maillot dans `squad.players[].num`, appli
+menu. Sur tous les écrans hors match (`TodayWindow.Frame`) : bandeau d'antenne sous les barres du jeu (écran ouvert, club,
+prochain match) et fil blanc des dépêches en bas, les écrans du jeu étant resserrés par une marge intérieure sur `MenuBody`
+et `ReportBody` ; en-têtes de tableaux (`ScrollView_Headers`) en bandeau bleu, sélecteur actif en rouge, boutons discrets en
+bleu (`SkinChrome`). Relevés par zone dans `fmimmersion-skin-releves-3`. Dans l'Effectif, « La compo du coach » remplace « Ton onze » (numéro de maillot dans `squad.players[].num`, appli
 0.1.271). **Non encore essayé en jeu.**
 
 **0.11.0, « Ton onze »** (`TodayWindow.cs`, `AttachSquad`) : dans l'écran Effectif du jeu, un bandeau posé en tête de la
