@@ -383,7 +383,7 @@ public class TodayWindow : MonoBehaviour
     // Sur chaque écran du jeu (hors match) : en haut, sous les barres du jeu, le bandeau penché de l'antenne (l'écran
     // ouvert en rouge, notre club en blanc, le prochain match en bleu) ; en bas, le fil blanc des dépêches. Les deux
     // sont posés dans le document du jeu, au-dessus des écrans et sous ses fenêtres ; les écrans du jeu sont
-    // seulement resserrés de leur hauteur (marge intérieure sur « MenuBody » et « ReportBody »). Rien n'est envoyé au jeu.
+    // seulement resserrés de leur hauteur (voir Squeeze). Rien n'est envoyé au jeu.
     const float StripH = 38f, TickerH = 30f;
     VisualElement? _strip, _ticker, _padBody, _padReport;
     string _frameKey = "";
@@ -406,6 +406,8 @@ public class TodayWindow : MonoBehaviour
             var c = body![0].worldBound;
             Plugin.Log.LogInfo($"Skin Direct : cadre posé sur {screen}, écran du jeu en {c.y:0}+{c.height:0} dans {body.worldBound.y:0}+{body.worldBound.height:0}.");
         }
+        Squeeze(body!);
+        if (report != null) Squeeze(report);
         var label = ScreenLabel(root!, screen);
         var key = screen + "|" + label + "|" + d!.Key + "|" + (d.Match?.Headline ?? "") + "|" + d.Breaking.Items.Count + "|" + (d.Gazette?.Title ?? "");
         if (key == _frameKey && _strip != null && _strip.panel != null && _ticker != null && _ticker.panel != null) return;
@@ -414,8 +416,6 @@ public class TodayWindow : MonoBehaviour
         _frameLogAt = Time.unscaledTime + 1.5f;
 
         _padBody = body; _padReport = report;
-        body!.style.paddingTop = StripH; body.style.paddingBottom = TickerH;
-        if (report != null) { report.style.paddingTop = StripH; report.style.paddingBottom = TickerH; }
         var top = body.worldBound.y - root!.worldBound.y;
         var at = report != null ? root.IndexOf(report) + 1 : root.IndexOf(body) + 1;
 
@@ -456,12 +456,40 @@ public class TodayWindow : MonoBehaviour
         root.Insert(Math.Min(at + 1, root.childCount), _ticker);
     }
 
+    // Une marge intérieure sur « MenuBody » ne déplace pas les écrans du jeu (essai en jeu du 19/12/2026 : l'écran reste
+    // en 85+860, il est posé en absolu). On resserre donc chaque écran lui-même : en absolu, entre le bandeau et le fil.
+    readonly List<VisualElement> _squeezed = new();
+
+    void Squeeze(VisualElement zone)
+    {
+        var n = zone.childCount;
+        for (var i = 0; i < n; i++)
+        {
+            var c = zone[i];
+            if (c == null || _squeezed.Contains(c)) continue;
+            c.style.position = Position.Absolute;
+            c.style.left = 0; c.style.right = 0;
+            c.style.top = StripH; c.style.bottom = TickerH;
+            c.style.width = new StyleLength(StyleKeyword.Auto);
+            c.style.height = new StyleLength(StyleKeyword.Auto);
+            _squeezed.Add(c);
+        }
+        // Les écrans fermés par le jeu sortent de la liste.
+        _squeezed.RemoveAll(e => e == null || e.panel == null);
+    }
+
     void Unframe()
     {
-        if (_strip == null && _ticker == null && _padBody == null) return;
+        if (_strip == null && _ticker == null && _padBody == null && _squeezed.Count == 0) return;
         var none = new StyleLength(StyleKeyword.Null);
-        if (_padBody != null && _padBody.panel != null) { _padBody.style.paddingTop = none; _padBody.style.paddingBottom = none; }
-        if (_padReport != null && _padReport.panel != null) { _padReport.style.paddingTop = none; _padReport.style.paddingBottom = none; }
+        foreach (var c in _squeezed)
+        {
+            if (c == null || c.panel == null) continue;
+            c.style.position = new StyleEnum<Position>(StyleKeyword.Null);
+            c.style.left = none; c.style.right = none; c.style.top = none; c.style.bottom = none;
+            c.style.width = none; c.style.height = none;
+        }
+        _squeezed.Clear();
         _strip?.RemoveFromHierarchy();
         _ticker?.RemoveFromHierarchy();
         _strip = null; _ticker = null; _padBody = null; _padReport = null; _frameKey = "";
