@@ -4,12 +4,15 @@ import {
   attrOf,
   identityCheck,
   ATTR_GROUPS,
+  MIN_STAT_MINUTES,
+  STAT_METRICS,
   personalityTone,
   projectCompat,
   rankTargets,
   valueModel,
   type FmPlayer,
   type IdentityRule,
+  type PlayerStats,
   type Project,
   type StoredTarget,
   type TacticEngine,
@@ -53,10 +56,16 @@ export interface RecruitLine {
   trust: { verdict: string; tone: 'good' | 'warn' | 'bad' | 'info'; rows: { label: string; value: string; tone: 'good' | 'warn' | 'bad' | 'info' }[] };
   /** « Est-ce un bon coup ? » : son niveau dans le rôle face à ton groupe, son prix face à ce niveau, son âge ; et le verdict. */
   worth: { verdict: string; tone: 'good' | 'warn' | 'bad' | 'info'; /** Note du rôle sur 20, en clair (« 11,4 »). */ fit: string; rows: { label: string; value: string; tone: 'good' | 'warn' | 'bad' | 'info' }[] };
+  /**
+   * Ses stats de match de la saison (plugin 0.19.0), chacune placée face aux joueurs de la même ligne chez nous :
+   * `rank` de 0 (moins bon que tous les nôtres) à 1 (meilleur que tous), null sans comparaison possible.
+   */
+  data: { minutes: string; rows: { label: string; value: string; rank: number | null; tone: 'good' | 'bad' | 'info' }[] } | null;
   attrs: { group: string; rows: { label: string; a: number; b: number | null; key: boolean }[] }[];
 }
 
 const MAX_DUEL = 12;
+const PCT_STATS = new Set<string>(['passPct', 'tacklePct', 'headerPct', 'savePct', 'shotsOnTargetPct', 'crossPct']);
 
 export interface RecruitInput {
   engine: TacticEngine;
@@ -69,6 +78,8 @@ export interface RecruitInput {
   known?: string[];
   /** Budget de transfert restant, s'il est connu. */
   budget: number | null;
+  /** Stats de match de l'effectif (dernier relevé qui en contient), pour situer celles des cibles. */
+  squadStats?: Map<string, PlayerStats>;
   lang?: string;
 }
 
@@ -249,6 +260,32 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
       fit,
       rows: worthRows,
     };
+    // Ses stats de match, situées dans notre ligne : la donnée du terrain, pas seulement les attributs.
+    let data: RecruitLine['data'] = null;
+    const ms = p.matchStats;
+    if (ms && (ms.minutes ?? 0) > 0 && p.line) {
+      const enough = (ms.minutes ?? 0) >= MIN_STAT_MINUTES;
+      const peers = squad.filter((pl) => !pl.team && pl.line === p.line).flatMap((pl) => {
+        const st = input.squadStats?.get(pl.id);
+        return st && (st.minutes ?? 0) >= MIN_STAT_MINUTES ? [st] : [];
+      });
+      const n2 = new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const rowsS = STAT_METRICS.filter((m) => m.lines.includes(p.line!) && ms[m.key] != null)
+        .slice(0, 12)
+        .map((m) => {
+          const v = ms[m.key]!;
+          const sc = (x: number) => (m.better === 'high' ? x : -x);
+          const vals = peers.flatMap((st) => (st[m.key] == null ? [] : [st[m.key]!]));
+          const rank = enough && vals.length >= 2 ? (vals.filter((x) => sc(x) < sc(v)).length + vals.filter((x) => sc(x) === sc(v)).length / 2) / vals.length : null;
+          return {
+            label: t(`fm.stats.col.${m.key}`),
+            value: PCT_STATS.has(m.key) ? `${Math.round(v)} %` : n2.format(v),
+            rank,
+            tone: rank == null ? ('info' as const) : rank >= 0.75 ? ('good' as const) : rank <= 0.25 ? ('bad' as const) : ('info' as const),
+          };
+        });
+      if (rowsS.length) data = { minutes: t('ingameToday.recruit.data.minutes', { n: Math.round(ms.minutes ?? 0) }), rows: rowsS };
+    }
     const pitch: RecruitLine['pitch'] = best ? { slots: project.slots.map((sl) => ({ x: Math.round(sl.x), y: Math.round(sl.y) })), at: project.slots.indexOf(best.slot), label: pos } : null;
     const nat = p.nationality ?? '';
     const chips = [
@@ -288,6 +325,7 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
       attrs,
       trust,
       worth,
+      data,
       money: {
         share: value != null && budget != null && budget > 0 ? Math.min(1, value / budget) : null,
         budget: budget != null ? t('ingameToday.recruit.money.budget', { v: money.format(budget) }) : '',

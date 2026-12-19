@@ -3,10 +3,12 @@
     "version": "0.1.276",
     "date": "2026-12-19",
     "fr": [
-      "Dans FM27, l'écran Recrutement te dit maintenant si un joueur suivi est un bon coup : avec le plugin 0.19.0, tu vois son niveau dans ton rôle face à tes joueurs du poste, si son prix est juste pour ce niveau ou s'il est sous-coté, et ce que son âge annonce. La liste est rangée par poste et la décision est affichée en haut, avant le détail."
+      "Dans FM27, l'écran Recrutement te dit maintenant si un joueur suivi est un bon coup : avec le plugin 0.19.0, tu vois son niveau dans ton rôle face à tes joueurs du poste, si son prix est juste pour ce niveau ou s'il est sous-coté, et ce que son âge annonce. La liste est rangée par poste et la décision est affichée en haut, avant le détail.",
+      "Toujours avec le plugin 0.19.0, les stats de match des joueurs que tu suis sont lues dans FM27 et comparées à tes joueurs de la même ligne, en barres vertes ou rouges."
     ],
     "en": [
-      "In FM27, the Recruitment screen now tells you whether a followed player is a good deal: with plugin 0.19.0, you see his level in your role against your players at the position, whether his price is fair for that level or he is underrated, and what his age suggests. The list is sorted by position and the decision is shown at the top, before the detail."
+      "In FM27, the Recruitment screen now tells you whether a followed player is a good deal: with plugin 0.19.0, you see his level in your role against your players at the position, whether his price is fair for that level or he is underrated, and what his age suggests. The list is sorted by position and the decision is shown at the top, before the detail.",
+      "Also with plugin 0.19.0, the match stats of the players you follow are read from FM27 and compared with your players of the same line, as green or red bars."
     ]
   },
   {

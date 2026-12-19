@@ -7886,6 +7886,11 @@
         "trust": "Reliability",
         "identity": "Identity",
         "project": "Project"
+      },
+      "data": {
+        "title": "His match stats",
+        "minutes": "{{n}} min this season",
+        "none": "Not read yet: they arrive on the next game day."
       }
     },
     "effectif": {

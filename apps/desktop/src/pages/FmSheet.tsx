@@ -18,6 +18,7 @@ import {
   clubFinances,
   clubIdentity,
   storedTargets,
+  matchStats,
 } from '@fm-immersion/module-fm';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -201,8 +202,19 @@ export function FmSheet({
     if (!project || !targetRows) return JSON.stringify({ culture, items: [] });
     const budget = clubFinances(snap, players).transferBudget ?? null;
     const known = ((Array.isArray(snap.players) ? snap.players : []) as { nationality?: unknown }[]).flatMap((r) => (typeof r.nationality === 'string' ? [r.nationality] : []));
-    return JSON.stringify({ culture, items: recruitLines(t, { engine, project, targets: storedTargets(targetRows, players), squad: players, culture, known, budget, lang: i18n.resolvedLanguage }) });
-  }, [engine, players, coach, snap, targetRows, t, i18n.resolvedLanguage]);
+    // Stats de match de l'effectif : le relevé le plus récent qui en contient (le dernier peut être vide).
+    let squadStats = matchStats(snap);
+    if (![...squadStats.values()].some((x) => (x.minutes ?? 0) > 0)) {
+      for (const e of [...(entries ?? [])].sort((x, y) => y.gameDate.localeCompare(x.gameDate))) {
+        const m = matchStats(e.data);
+        if ([...m.values()].some((x) => (x.minutes ?? 0) > 0)) {
+          squadStats = m;
+          break;
+        }
+      }
+    }
+    return JSON.stringify({ culture, items: recruitLines(t, { engine, project, targets: storedTargets(targetRows, players), squad: players, culture, known, budget, squadStats, lang: i18n.resolvedLanguage }) });
+  }, [engine, players, coach, snap, targetRows, entries, t, i18n.resolvedLanguage]);
   useEffect(() => setRecruit({ at: `${scope.saveId}|${snap.gameDate}`, ...JSON.parse(recruitJson) }), [recruitJson, scope.saveId, snap.gameDate, setRecruit]);
 
   // L'effectif en table pour l'écran Effectif de FM27 : stats de match colorées par ligne, note de projet.

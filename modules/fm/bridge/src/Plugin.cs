@@ -512,6 +512,9 @@ public record PlayerDto(
     // Cibles du mercato seulement (absents pour l'effectif) : club actuel, avis du recrutement, listes où le joueur figure.
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Club { get; init; }
+    /// <summary>Cibles : stats de match de la saison, clés « stat_… » comme custom.joueurs (0.19.0).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, object?>? Stats { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, object?>? Scout { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

@@ -124,6 +124,19 @@ export function matchStatsFull(snap: FmSnapshot): Map<string, MatchStats> {
   return out;
 }
 
+/** Stats nommées d'une ligne de clés « stat_… » (un joueur de `custom.joueurs`, ou les `stats` d'une cible, plugin 0.19.0). */
+export function statsOfRow(r: unknown): PlayerStats | null {
+  if (!r || typeof r !== 'object') return null;
+  const raw: RawStats = {};
+  for (const [k, v] of Object.entries(r as Raw)) {
+    if (!k.startsWith(RAW_PREFIX)) continue;
+    const n = v && typeof v === 'object' && 'PropertyValue' in (v as Raw) ? toNumber((v as Raw).PropertyValue) : statValue(v);
+    if (n != null) raw[k.slice(RAW_PREFIX.length)] = n;
+  }
+  const stats = deriveStats(raw);
+  return Object.keys(stats).length ? stats : null;
+}
+
 function computeMatchStatsFull(snap: FmSnapshot): Map<string, MatchStats> {
   const out = new Map<string, MatchStats>();
   const custom = (snap as Raw).custom as Raw | null | undefined;

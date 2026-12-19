@@ -5,6 +5,7 @@ import { range, type Range } from './project';
 import { fmPlayerSchema, LOAN_SOURCE, loanShortlist, type FmSnapshot } from './snapshot';
 
 import { trackOf, trackPoint, withTrack } from './scouting';
+import { statsOfRow, type PlayerStats } from './stats';
 
 /**
  * Cibles du mercato : joueurs d'autres clubs que le joueur suit dans FM27 (liste de suivi, cibles du recrutement),
@@ -40,6 +41,8 @@ export type Target = FmPlayer & {
   sources: string[];
   /** Nationalité telle que le jeu l'écrit (« slovaque », « argentin, italien »), si elle est lue. */
   nationality?: string | null;
+  /** Stats de match de sa saison dans son club (plugin 0.19.0), nommées comme celles de l'effectif ; null si non lues. */
+  matchStats?: PlayerStats | null;
 };
 
 /** Texte d'une valeur du jeu : texte, nombre, ou libellé d'un objet brut. */
@@ -117,6 +120,7 @@ export function targetOf(x: unknown): Target | null {
     personality: p.personality ?? (o.scout && typeof o.scout === 'object' ? str((o.scout as Raw).personality) : null),
     sources: Array.isArray(o.sources) ? o.sources.filter((s): s is string => typeof s === 'string') : [],
     nationality: str(o.nationality),
+    matchStats: statsOfRow(o.stats),
   };
 }
 

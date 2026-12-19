@@ -462,10 +462,34 @@ public sealed class Recrue
 
         // À droite : sa place sur le terrain, l'identité du club, l'argent.
         var RX = 1760f; var RW = 2258f - 18f - RX;
-        L.Add(C(d.Ui.Pitch, RX, 14, RW, Amber));
         var ry2 = 44f;
-        if (p.Pitch != null && p.Pitch.Slots.Count > 0)
+        if (p.Data != null && p.Data.Rows.Count > 0)
         {
+            // Ses stats de match (0.19.0) remplacent le terrain : chaque stat située dans notre ligne, en barre.
+            L.Add(C(d.Ui.Data, RX, 14, 230, Amber));
+            L.Add(T(p.Data.Minutes + (p.Pitch != null && p.Pitch.Label.Length > 0 ? "  ·  " + p.Pitch.Label : ""), RX + 230, 14, RW - 230, 18, 11, Soft, false, TextAnchor.MiddleRight));
+            L.Add(B(RX, 38, RW, 1, new Color(1f, 0.71f, 0.278f, 0.35f)));
+            const float SR = 23f;
+            foreach (var r in p.Data.Rows.Take(12))
+            {
+                var sc = r.Tone == "good" ? Green : r.Tone == "bad" ? Red : White;
+                L.Add(B(RX, ry2 + SR - 1, RW, 1, new Color(1f, 1f, 1f, 0.045f)));
+                L.Add(T(r.Label, RX, ry2, 196, SR, 12, Soft));
+                L.Add(T(r.Value, RX + 196, ry2, 74, SR, 13, sc, true, TextAnchor.MiddleRight));
+                if (r.Rank.HasValue)
+                {
+                    var bw = RW - 286f;
+                    L.Add(B(RX + 286, ry2 + SR / 2f - 3f, bw, 6, Track));
+                    L.Add(B(RX + 286, ry2 + SR / 2f - 3f, Math.Max(3f, bw * Math.Clamp(r.Rank.Value, 0f, 1f)), 6, r.Tone == "good" ? Green : r.Tone == "bad" ? Red : Sky));
+                    L.Add(B(RX + 286 + bw / 2f, ry2 + SR / 2f - 5f, 1, 10, Mute));
+                }
+                ry2 += SR;
+            }
+            ry2 += 16f;
+        }
+        else if (p.Pitch != null && p.Pitch.Slots.Count > 0)
+        {
+            L.Add(C(d.Ui.Pitch, RX, 14, RW, Amber));
             const float PW = 460f, PH = 250f;
             var px = RX + (RW - PW) / 2f;
             L.Add(Img(B(px, ry2, PW, PH, Bg), Pitch()));
@@ -693,6 +717,8 @@ sealed class RecruitPlayer
     public RecruitTrust? Trust { get; init; }
     /// <summary>« Est-ce un bon coup ? » (0.19.0) : niveau face au groupe, prix face au niveau, âge.</summary>
     public RecruitWorth? Worth { get; init; }
+    /// <summary>Ses stats de match situées dans notre ligne (0.19.0).</summary>
+    public RecruitStats? Data { get; init; }
 }
 
 sealed class RecruitDuel
@@ -731,6 +757,20 @@ sealed class RecruitTrust
     public string Verdict { get; init; } = "";
     public string Tone { get; init; } = "info";
     public List<RecruitTrustRow> Rows { get; init; } = new();
+}
+
+sealed class RecruitStats
+{
+    public string Minutes { get; init; } = "";
+    public List<RecruitStat> Rows { get; init; } = new();
+}
+
+sealed class RecruitStat
+{
+    public string Label { get; init; } = "";
+    public string Value { get; init; } = "";
+    public float? Rank { get; init; }
+    public string Tone { get; init; } = "info";
 }
 
 sealed class RecruitWorth
@@ -798,6 +838,7 @@ sealed class RecruitUi
     public string KTrust { get; init; } = "Fiabilité";
     public string KIdentity { get; init; } = "Identité";
     public string KProject { get; init; } = "Projet";
+    public string Data { get; init; } = "Ses stats de match";
     public string Adjoint { get; init; } = "";
     public string Grade { get; init; } = "";
 }

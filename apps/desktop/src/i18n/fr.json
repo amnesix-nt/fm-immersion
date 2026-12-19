@@ -7886,6 +7886,11 @@
         "trust": "Fiabilité",
         "identity": "Identité",
         "project": "Projet"
+      },
+      "data": {
+        "title": "Ses stats de match",
+        "minutes": "{{n}} min cette saison",
+        "none": "Pas encore lues : elles arrivent au prochain jour de jeu."
       }
     },
     "effectif": {

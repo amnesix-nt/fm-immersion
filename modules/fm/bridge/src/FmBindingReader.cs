@@ -562,6 +562,7 @@ public class FmBindingReader : IGameReader
                     try { info["forme"] = Batch.Describe(path, TimeoutMs); } catch (Exception e) { info["forme"] = "erreur : " + e.Message; }
                     continue;
                 }
+                var statPaths = TargetStatPaths();
                 for (int start = 0; start < count && byId.Count < MaxTargets; start += TargetChunk)
                 {
                     int end = Math.Min(count, start + TargetChunk);
@@ -571,6 +572,7 @@ public class FmBindingReader : IGameReader
                         foreach (var p in TargetProps) reqs.Add(new Req(i, p, false, path));
                         foreach (var (_, p) in PositionAbilities) reqs.Add(new Req(i, p, false, path));
                         foreach (var f in ScoutFields) reqs.Add(new Req(i, f.Path, f.Deep, path));
+                        foreach (var (k, sp, deep) in statPaths) reqs.Add(new Req(i, sp, deep, path));
                         foreach (var a in AttributeNames)
                         {
                             reqs.Add(new Req(i, $"Attribute{a}/AttributeMinValue", false, path));
@@ -607,6 +609,7 @@ public class FmBindingReader : IGameReader
                             Club = CleanName(row.GetValueOrDefault("Club/Name") as string),
                             Scout = sc.Count > 0 ? sc : null,
                             Sources = new[] { key },
+                            Stats = TargetStats(row, statPaths),
                         };
                         if (byId.Count >= MaxTargets) break;
                     }
@@ -615,6 +618,34 @@ public class FmBindingReader : IGameReader
             catch (Exception e) { info["erreur"] = e.Message; Plugin.Log.LogWarning($"cibles ({key}) : {e.Message}"); }
         }
         return (byId.Values.ToList(), sources);
+    }
+
+    // 0.19.0 : les stats de match de la saison de chaque cible, par les mêmes chemins que l'effectif (section « joueur »
+    // de chemins.json, clés « stat_… »). Lues une fois par date de jeu avec les cibles ; rien si le jeu ne répond pas.
+    static List<(string Key, string Path, bool Deep)> TargetStatPaths()
+    {
+        var list = new List<(string, string, bool)>();
+        try
+        {
+            if (!System.IO.File.Exists(CustomFile)) return list;
+            using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(CustomFile));
+            var root = doc.RootElement;
+            var deep = root.TryGetProperty("profond", out var d) ? d.EnumerateArray().Select(x => x.GetString()).ToHashSet() : new HashSet<string?>();
+            if (root.TryGetProperty("joueur", out var j) && j.ValueKind == System.Text.Json.JsonValueKind.Object)
+                foreach (var e in j.EnumerateObject())
+                    if (e.Name.StartsWith("stat_", StringComparison.Ordinal) && e.Value.GetString() is { Length: > 0 } sp)
+                        list.Add((e.Name, sp, deep.Contains(e.Name)));
+        }
+        catch (Exception e) { Plugin.Log.LogWarning($"chemins.json (stats des cibles) : {e.Message}"); }
+        return list;
+    }
+
+    static Dictionary<string, object?>? TargetStats(Dictionary<string, object?> row, List<(string Key, string Path, bool Deep)> paths)
+    {
+        var st = new Dictionary<string, object?>();
+        foreach (var (k, sp, _) in paths)
+            if (row.GetValueOrDefault(sp) is { } val) st[k] = val is string str ? (object?)(Num(str) ?? (object)str) : val;
+        return st.Count > 0 ? st : null;
     }
 
     bool _tacticsAllowed;
