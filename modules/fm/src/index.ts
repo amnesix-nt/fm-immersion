@@ -44,6 +44,7 @@ export * from './tactics-lab';
 export * from './game-instructions';
 export * from './tactic-advice';
 export * from './lineup-advice';
+export * from './coach-memory';
 export * from './team-advice';
 export * from './tactic-gap';
 export * from './tactic-builder';

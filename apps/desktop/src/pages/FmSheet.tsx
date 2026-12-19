@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useCareer, useCareerStore, type BriefLine, type XiLine } from '../lib/career';
+import { followUpText, useCoachMemory } from '../lib/coach-memory';
 import { getWebhook } from '../lib/discord';
 import { getGazetteAuto } from '../lib/gazette-auto';
 import { storyText } from '../lib/gazette-text';
@@ -123,8 +124,16 @@ export function FmSheet({
   const scope = useFmSaveScope();
   const vals = useDecisionVals();
   const setBrief = useCareerStore((s) => s.setBrief);
+  // La mémoire du « pourquoi » : l'adjoint revient sur tes anciennes décisions (il maintient son avis ou reconnaît son erreur).
+  const { i18n: i18nMemory } = useTranslation();
+  const memory = useCoachMemory(scope.saveId, players, snap.gameDate);
+  const decideSwap = (a: StarterAdvice, choice: 'followed' | 'kept' | null) => {
+    const pos = plan?.slots[a.slot]?.pos;
+    if (pos) memory.decideStarter(a, pos, choice);
+  };
   const TONE: Record<Urgency, BriefLine['tone']> = { now: 'bad', soon: 'warn', match: 'warn', later: 'info' };
   const briefJson = JSON.stringify([
+    ...memory.followUps.map((f): BriefLine => ({ key: `memory|${f.key}`, view: 'tactic', tone: f.tone, text: followUpText(t, f, i18nMemory.language), action: t('sheet.see') })),
     ...openSwaps.map((a): BriefLine => ({ key: `swap|${swapWhat(a)}`, view: 'tactic', tone: 'warn', text: swapWhat(a), action: t('sheet.see') })),
     ...openDecisions.map((d): BriefLine => {
       const v = vals(d);
@@ -176,7 +185,7 @@ export function FmSheet({
     <div className="-mx-6 -my-5 flex min-h-[calc(100vh-5.5rem)] flex-col xl:-mx-10">
       <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_26rem]">
         <div className="min-w-0 space-y-6 border-canard px-6 py-5 lg:border-r xl:px-8">
-          <BeforeMatch snap={snap} players={players} plan={plan} form={plan?.form || gameFormation || ''} swaps={swaps} swapWhat={swapWhat} done={done} toggleDone={toggleDone} kept={kept} toggleKept={toggleKept} />
+          <BeforeMatch snap={snap} players={players} plan={plan} form={plan?.form || gameFormation || ''} swaps={swaps} swapWhat={swapWhat} done={done} toggleDone={toggleDone} kept={kept} toggleKept={toggleKept} onDecide={decideSwap} />
           <LatestNews snap={snap} players={players} entries={entries ?? []} />
         </div>
         <div className="min-w-0 px-6 py-5">
@@ -206,6 +215,7 @@ function BeforeMatch({
   form,
   swaps,
   swapWhat,
+  onDecide,
   done,
   toggleDone,
   kept,
@@ -217,6 +227,7 @@ function BeforeMatch({
   form: string;
   swaps: StarterAdvice[];
   swapWhat: (a: StarterAdvice) => string;
+  onDecide: (a: StarterAdvice, choice: 'followed' | 'kept' | null) => void;
   done: string[];
   toggleDone: (k: string) => void;
   kept: string[];
@@ -305,16 +316,16 @@ function BeforeMatch({
                       <td className="whitespace-nowrap py-1.5 pl-2 text-right">
                         {open && (
                           <span className="inline-flex gap-1.5">
-                            <button type="button" className="feuille-btn plein" onClick={() => toggleDone(what)}>
+                            <button type="button" className="feuille-btn plein" onClick={() => { toggleDone(what); if (a) onDecide(a, 'followed'); }}>
                               {t('sheet.change')}
                             </button>
-                            <button type="button" className="feuille-btn discret" onClick={() => toggleKept(what)}>
+                            <button type="button" className="feuille-btn discret" onClick={() => { toggleKept(what); if (a) onDecide(a, 'kept'); }}>
                               {t('sheet.keep')}
                             </button>
                           </span>
                         )}
                         {(isDone || isKept) && (
-                          <button type="button" className="text-xs text-brun hover:text-canard hover:underline" onClick={() => (isDone ? toggleDone(what) : toggleKept(what))} title={t('sheet.undo')}>
+                          <button type="button" className="text-xs text-brun hover:text-canard hover:underline" onClick={() => { if (isDone) toggleDone(what); else toggleKept(what); if (a) onDecide(a, null); }} title={t('sheet.undo')}>
                             {t(isDone ? 'sheet.changed' : 'sheet.kept')} ↺
                           </button>
                         )}

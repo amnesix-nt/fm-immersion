@@ -7508,6 +7508,12 @@
       "pressPending": "Press conference waiting: {{opponent}}",
       "pressNone": "No press conference waiting",
       "pressGo": "Answer"
+    },
+    "memory": {
+      "maintain": "On {{date}} you kept {{starter}} over {{better}}. Since then: {{count}} games, {{rating}} average this season. I stand by my advice.",
+      "coachRight": "On {{date}} I advised {{better}} instead of {{starter}}. You kept him: {{count}} games since, {{rating}} average this season. You were right.",
+      "paidOff": "On {{date}} you brought in {{better}} for {{starter}}. Since then: {{count}} games, {{rating}} average this season. Good call.",
+      "adjointWrong": "On {{date}} I advised {{better}} instead of {{starter}}. Since then: {{count}} games, {{rating}} average this season. That does not back my advice."
     }
   },
   "topbar": {

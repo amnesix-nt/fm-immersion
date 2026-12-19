@@ -7508,6 +7508,12 @@
       "pressPending": "Conférence en attente : {{opponent}}",
       "pressNone": "Pas de conférence en attente",
       "pressGo": "Répondre"
+    },
+    "memory": {
+      "maintain": "Le {{date}}, tu as gardé {{starter}} plutôt que {{better}}. Depuis : {{count}} matchs, {{rating}} de moyenne cette saison. Je maintiens mon avis.",
+      "coachRight": "Le {{date}}, je te conseillais {{better}} à la place de {{starter}}. Tu l'as gardé : {{count}} matchs depuis, {{rating}} de moyenne cette saison. Tu avais raison.",
+      "paidOff": "Le {{date}}, tu as lancé {{better}} à la place de {{starter}}. Depuis : {{count}} matchs, {{rating}} de moyenne cette saison. Bon choix.",
+      "adjointWrong": "Le {{date}}, je t'ai conseillé {{better}} à la place de {{starter}}. Depuis : {{count}} matchs, {{rating}} de moyenne cette saison. Ça ne confirme pas mon avis."
     }
   },
   "topbar": {
