@@ -42,7 +42,7 @@ public class SkinPalette : MonoBehaviour
             var kb = Keyboard.current;
             if (kb != null && kb.f9Key.wasPressedThisFrame) Toggle();
             if (!_on || Time.unscaledTime < _nextScan) return;
-            _nextScan = Time.unscaledTime + 2f;
+            _nextScan = Time.unscaledTime + 5f;
             if (Scan() > 0) Refresh();
         }
         catch (Exception e) { Fail("boucle", e); }
@@ -74,6 +74,9 @@ public class SkinPalette : MonoBehaviour
             if (changed == 0) continue;
             _sheets[id] = sheet;
             Touch(sheet);
+            // Les feuilles « inlineStyle » (une par élément, créées sans arrêt) sont repeintes mais ne valent pas un
+            // recalcul de tout l'écran : c'est lui qui faisait ramer le jeu toutes les deux secondes.
+            if (name == "inlineStyle") continue;
             done++;
             Plugin.Log.LogInfo($"Skin : feuille « {name} » repeinte ({changed} couleurs sur {colors.Length}).");
         }

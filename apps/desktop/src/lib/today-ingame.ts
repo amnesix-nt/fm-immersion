@@ -58,6 +58,7 @@ export interface InGameToday {
     hint: string;
     tabs: { today: string; home: string; gazette: string; breaking: string; match: string };
     wire: string;
+    gameView: string;
     prev: string;
     next: string;
     page: string;
@@ -191,6 +192,7 @@ export function inGameToday(
       close: t('ingameToday.close'),
       hint: t('ingameToday.hint'),
       wire: t('ingameToday.wire'),
+      gameView: t('ingameToday.gameView'),
       tabs: { today: t('ingameToday.tabs.today'), home: t('ingameToday.tabs.home'), gazette: t('ingameToday.tabs.gazette'), breaking: t('ingameToday.tabs.breaking'), match: t('ingameToday.tabs.match') },
       prev: t('ingameToday.prev'),
       next: t('ingameToday.next'),
@@ -202,6 +204,8 @@ export function inGameToday(
 }
 
 /** Monté une fois pour toute l'appli : réécrit le panneau quand le briefing ou la gazette changent. */
+const NO_BRIEF: BriefLine[] = [];
+
 export function useTodayInGame() {
   const { t, i18n } = useTranslation();
   const lang = i18n.resolvedLanguage;
@@ -228,14 +232,19 @@ export function useTodayInGame() {
     };
   }, [folder, scorerId]);
   const ourFace = face.id === scorerId ? face.path : '';
+  // Sans briefing du jour (Feuille du jour pas encore ouverte), on écrit quand même la date, la gazette, les dépêches et
+  // l'avant-match du dernier relevé : FM27 ne doit jamais montrer une vieille partie.
   const [briefSave, briefDate] = brief.at.split('|');
-  const ready = !!saveId && briefSave === saveId && !!briefDate;
+  const fresh = !!saveId && briefSave === saveId && !!briefDate;
+  const gameDate = fresh ? briefDate! : (last?.gameDate ?? '');
+  const ready = !!saveId && !!gameDate;
+  const items = fresh ? brief.items : NO_BRIEF;
   const json = useMemo(
     () =>
       ready
-        ? JSON.stringify(inGameToday(t, { saveId, gameDate: briefDate!, club: last?.data.club ?? issue?.club ?? '', brief: brief.items, issue, breaking, match, ourFace }, lang), null, 1)
+        ? JSON.stringify(inGameToday(t, { saveId, gameDate, club: last?.data.club ?? issue?.club ?? '', brief: items, issue, breaking, match, ourFace }, lang), null, 1)
         : undefined,
-    [ready, t, saveId, briefDate, last, issue, brief.items, breaking, match, ourFace, lang],
+    [ready, t, saveId, gameDate, last, issue, items, breaking, match, ourFace, lang],
   );
   const written = useRef<string | undefined>(undefined);
   useEffect(() => {

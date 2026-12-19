@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.1.268",
+    "date": "2026-12-19",
+    "fr": [
+      "Dans FM27, le « Jour de match » de FM Immersion prend la place du centre du Portail du jeu : plus d'entrée à part dans le menu. Un bouton « Vue du jeu » remontre le Portail d'origine.",
+      "Les écrans de FM27 prennent le style FM Immersion : panneaux bleu nuit à angles vifs, liseré et titres ambre. Il faut la nouvelle version du plugin.",
+      "Corrigé : FM27 pouvait afficher une ancienne partie tant que tu n'avais pas ouvert la Feuille du jour."
+    ],
+    "en": [
+      "In FM27, FM Immersion's Matchday now takes the centre of the game's Portal: no separate menu entry any more. A \"Game view\" button brings the original Portal back.",
+      "FM27's screens take the FM Immersion style: sharp night-blue panels with amber rules and headings. Requires the new plugin version.",
+      "Fixed: FM27 could show an old save until you opened the Daily sheet."
+    ]
+  },
+  {
     "version": "0.1.267",
     "date": "2026-12-19",
     "fr": [
