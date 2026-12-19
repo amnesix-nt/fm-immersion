@@ -635,6 +635,10 @@ public class FmBindingReader : IGameReader
                 foreach (var e in j.EnumerateObject())
                     if (e.Name.StartsWith("stat_", StringComparison.Ordinal) && e.Value.GetString() is { Length: > 0 } sp)
                         list.Add((e.Name, sp, deep.Contains(e.Name)));
+            // Section « cible » : d'autres propriétés à lire pour chaque joueur suivi, ajoutables sans recompiler.
+            if (root.TryGetProperty("cible", out var c) && c.ValueKind == System.Text.Json.JsonValueKind.Object)
+                foreach (var e in c.EnumerateObject())
+                    if (e.Value.GetString() is { Length: > 0 } cp) list.Add((e.Name, cp, deep.Contains(e.Name)));
         }
         catch (Exception e) { Plugin.Log.LogWarning($"chemins.json (stats des cibles) : {e.Message}"); }
         return list;
