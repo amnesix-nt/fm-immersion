@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.1.274",
+    "date": "2026-12-19",
+    "fr": [
+      "Avec le plugin 0.16.0, l'écran Effectif de FM27 montre tout ton effectif d'un coup : note de projet, forme, rythme, minutes, buts, note moyenne et dix stats de match. Chaque stat est en vert ou en rouge selon que le joueur est parmi les meilleurs ou les moins bons de sa ligne.",
+      "Clique sur un joueur pour voir ce qui fait sa note et ses points forts et faibles en match. Ouvre la Feuille du jour une fois pour envoyer la table au jeu."
+    ],
+    "en": [
+      "With plugin 0.16.0, FM27's Squad screen shows your whole squad at once: plan grade, fitness, sharpness, minutes, goals, average rating and ten match stats. Each stat is green or red depending on whether the player is among the best or the worst of his line.",
+      "Click a player to see what makes his grade and his strengths and weaknesses in matches. Open Today's sheet once to send the table to the game."
+    ]
+  },
+  {
     "version": "0.1.273",
     "date": "2026-12-19",
     "fr": [

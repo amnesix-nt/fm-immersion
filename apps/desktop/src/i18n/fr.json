@@ -7839,6 +7839,34 @@
       "list": "Ta liste",
       "grade": "Note de projet {{letter}}",
       "adjoint": "Ton adjoint"
+    },
+    "effectif": {
+      "title": "L'effectif",
+      "lead": "Chaque stat est comparée aux joueurs de la même ligne",
+      "player": "Joueur",
+      "grade": "Projet",
+      "strong": "Ses points forts en match",
+      "weak": "Ses points faibles en match",
+      "back": "L'effectif en données",
+      "starter": "Titulaire",
+      "legend": "vert : dans le meilleur quart de sa ligne · rouge : dans le moins bon quart",
+      "cols": {
+        "cond": "Forme",
+        "sharp": "Rythme",
+        "min": "Min",
+        "goals": "Buts",
+        "rating": "Note",
+        "passPct": "Passes",
+        "progPass90": "Progr.",
+        "keyPass90": "Clés",
+        "xgPer90": "xG",
+        "dribbles90": "Dribbles",
+        "press90": "Press.",
+        "tacklePct": "Tacles",
+        "interc90": "Interc.",
+        "headerPct": "Têtes",
+        "possLost90": "Pertes"
+      }
     }
   },
   "social": {
