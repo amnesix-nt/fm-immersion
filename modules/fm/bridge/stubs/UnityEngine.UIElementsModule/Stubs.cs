@@ -15,6 +15,15 @@ namespace UnityEngine.UIElements
     public enum LengthUnit { Pixel, Percent }
     [Flags] public enum VersionChangeType { StyleSheet = 16, Styles = 32, Repaint = 2048 }
 
+    public enum Overflow { Visible, Hidden }
+    public enum BackgroundSizeType { Length, Cover, Contain }
+    public enum BackgroundPositionKeyword { Center, Top, Bottom, Left, Right }
+    public struct StyleBackground { public StyleBackground(Texture2D v) => throw null; }
+    public struct BackgroundSize { public BackgroundSize(BackgroundSizeType sizeType) => throw null; }
+    public struct StyleBackgroundSize { public static implicit operator StyleBackgroundSize(BackgroundSize v) => throw null; }
+    public struct BackgroundPosition { public BackgroundPosition(BackgroundPositionKeyword keyword) => throw null; }
+    public struct StyleBackgroundPosition { public static implicit operator StyleBackgroundPosition(BackgroundPosition v) => throw null; }
+
     public struct Length { public Length(float value, LengthUnit unit) => throw null; }
     public struct StyleLength
     {
@@ -71,6 +80,14 @@ namespace UnityEngine.UIElements
         public StyleEnum<Justify> justifyContent { get => throw null; set => throw null; }
         public StyleEnum<DisplayStyle> display { get => throw null; set => throw null; }
         public StyleEnum<FlexDirection> flexDirection { get => throw null; set => throw null; }
+        public StyleLength flexBasis { get => throw null; set => throw null; }
+        public StyleLength maxWidth { get => throw null; set => throw null; }
+        public StyleLength letterSpacing { get => throw null; set => throw null; }
+        public StyleFloat opacity { get => throw null; set => throw null; }
+        public StyleEnum<Overflow> overflow { get => throw null; set => throw null; }
+        public StyleBackground backgroundImage { get => throw null; set => throw null; }
+        public StyleBackgroundSize backgroundSize { get => throw null; set => throw null; }
+        public StyleBackgroundPosition backgroundPositionY { get => throw null; set => throw null; }
         public StyleFloat flexGrow { get => throw null; set => throw null; }
         public StyleFloat flexShrink { get => throw null; set => throw null; }
         public StyleEnum<WhiteSpace> whiteSpace { get => throw null; set => throw null; }
@@ -97,6 +114,7 @@ namespace UnityEngine.UIElements
         public IStyle style => throw null;
         public void Add(VisualElement child) => throw null;
         public void Clear() => throw null;
+        public int childCount => throw null;
         public void BringToFront() => throw null;
         public void IncrementVersion(VersionChangeType changeType) => throw null;
         public void RegisterCallback<TEventType>(EventCallback<TEventType> callback) where TEventType : EventBase => throw null;

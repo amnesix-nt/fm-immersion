@@ -1,7 +1,7 @@
 import { breakingNews, gazetteIssues, nextMatchOf, type BreakingNews, type GazetteIssue, type NextMatch } from '@fm-immersion/module-fm';
 import { invoke } from '@tauri-apps/api/core';
 import type { TFunction } from 'i18next';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCareer, useCareerStore, type BriefLine } from './career';
 import { useHistory } from './fm-cache';
@@ -10,10 +10,11 @@ import { breakingText } from './breaking-page';
 import { storyText } from './gazette-text';
 
 /**
- * Écrans FM Immersion dans FM27 (skin « Feuille de match », plugin 0.8.0) : FM Immersion dépose dans le dossier du plugin
+ * Accueil FM Immersion dans FM27 (skin « Jour de match », plugin 0.10.0) : FM Immersion dépose dans le dossier du plugin
  * (`fmimmersion-aujourdhui.json`, format fmi-aujourdhui/2) tout ce qu'il faut, déjà rédigé : le briefing de l'adjoint,
- * la gazette (une et articles), les dépêches récentes et l'avant-match. Le plugin l'affiche par-dessus le jeu quand le
- * joueur appuie sur F7, en onglets. Rien n'est envoyé au jeu, rien ne revient.
+ * la gazette (une et articles), les dépêches récentes, l'avant-match et l'affiche du prochain match (`poster`, lu à
+ * partir du plugin 0.10.0, ignoré avant). Le plugin l'affiche en plein écran quand le joueur appuie sur F7. Rien n'est
+ * envoyé au jeu, rien ne revient.
  */
 
 /** Le panneau n'a pas d'ascenseur : il doit tenir à l'écran. Le plugin applique les mêmes bornes. */
@@ -43,16 +44,34 @@ export interface InGameToday {
   } | null;
   breaking: { title: string; empty: string; items: { tag: string; title: string; body: string; date: string; tone: 'good' | 'bad' | 'info' }[] };
   match: { tag: string; headline: string; when: string; rows: { label: string; value: string }[]; threat: string } | null;
+  /** Affiche de l'accueil : les deux clubs (le nôtre en ambre), les étiquettes et les deux hommes du match. */
+  poster: {
+    top: string;
+    bottom: string;
+    mine: 'top' | 'bottom';
+    chips: string[];
+    us: InGameFace | null;
+    them: InGameFace | null;
+  } | null;
   ui: {
     close: string;
     hint: string;
-    tabs: { today: string; gazette: string; breaking: string; match: string };
+    tabs: { today: string; home: string; gazette: string; breaking: string; match: string };
+    wire: string;
     prev: string;
     next: string;
     page: string;
     gazetteEmpty: string;
     matchEmpty: string;
   };
+}
+
+/** Un homme du match : `face` est le chemin de sa photo sur le PC (pack de visages), vide sans photo. */
+export interface InGameFace {
+  label: string;
+  name: string;
+  line: string;
+  face: string;
 }
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
@@ -89,10 +108,38 @@ function matchBlock(t: TFunction, m: NextMatch | null): InGameToday['match'] {
   };
 }
 
+/** L'affiche : l'équipe qui reçoit en haut, étiquettes courtes, notre buteur et le leur. */
+function posterBlock(t: TFunction, m: NextMatch | null, ourFace: string): InGameToday['poster'] {
+  if (!m) return null;
+  const away = m.home === false;
+  const rank = (n: number) => (n === 1 ? t('bigmatch.rank1') : t('bigmatch.rank', { n }));
+  const chips: string[] = [];
+  if (m.competition) chips.push(m.competition);
+  if (m.home != null) chips.push(m.home ? t('ingameToday.match.home') : t('ingameToday.match.away'));
+  if (m.position && m.opponentPosition) chips.push(t('ingameToday.match.tableValue', { us: rank(m.position), them: rank(m.opponentPosition) }));
+  return {
+    top: away ? m.opponent : m.club,
+    bottom: away ? m.club : m.opponent,
+    mine: away ? 'bottom' : 'top',
+    chips,
+    us: m.ourScorer
+      ? { label: t('ingameToday.poster.us'), name: m.ourScorer.name, line: t('bigmatch.ourScorer', { count: m.ourScorer.goals }), face: ourFace }
+      : null,
+    them: m.theirScorer
+      ? {
+          label: t('ingameToday.poster.them'),
+          name: m.theirScorer.name,
+          line: m.theirScorer.goals != null ? t('bigmatch.theirScorer', { count: m.theirScorer.goals }) : '',
+          face: '',
+        }
+      : null,
+  };
+}
+
 /** Le panneau tel que le plugin l'affiche, dans la langue du joueur. */
 export function inGameToday(
   t: TFunction,
-  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null },
+  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null; ourFace?: string },
   lang?: string,
 ): InGameToday {
   const { issue } = input;
@@ -139,10 +186,12 @@ export function inGameToday(
     gazette,
     breaking: { title: t('ingameToday.tabs.breaking'), empty: t('ingameToday.breakingEmpty'), items: breaking },
     match: matchBlock(t, input.match ?? null),
+    poster: posterBlock(t, input.match ?? null, input.ourFace ?? ''),
     ui: {
       close: t('ingameToday.close'),
       hint: t('ingameToday.hint'),
-      tabs: { today: t('ingameToday.tabs.today'), gazette: t('ingameToday.tabs.gazette'), breaking: t('ingameToday.tabs.breaking'), match: t('ingameToday.tabs.match') },
+      wire: t('ingameToday.wire'),
+      tabs: { today: t('ingameToday.tabs.today'), home: t('ingameToday.tabs.home'), gazette: t('ingameToday.tabs.gazette'), breaking: t('ingameToday.tabs.breaking'), match: t('ingameToday.tabs.match') },
       prev: t('ingameToday.prev'),
       next: t('ingameToday.next'),
       page: t('ingameToday.page', { n: '{{n}}', total: '{{total}}' }),
@@ -165,14 +214,28 @@ export function useTodayInGame() {
   const breaking = useMemo(() => breakingNews(history), [history]);
   const last = history.at(-1);
   const match = useMemo(() => (last ? nextMatchOf(last.data) : null), [last]);
+  // Photo de notre buteur : le plugin la lit lui-même, on ne lui donne que le chemin du fichier.
+  const scorerId = match?.ourScorer?.id ?? '';
+  const [face, setFace] = useState({ id: '', path: '' });
+  useEffect(() => {
+    if (!folder || !scorerId) return;
+    let live = true;
+    invoke<string | null>('fm_face_path', { folder, id: String(scorerId) })
+      .then((path) => live && setFace({ id: scorerId, path: path ?? '' }))
+      .catch(() => live && setFace({ id: scorerId, path: '' }));
+    return () => {
+      live = false;
+    };
+  }, [folder, scorerId]);
+  const ourFace = face.id === scorerId ? face.path : '';
   const [briefSave, briefDate] = brief.at.split('|');
   const ready = !!saveId && briefSave === saveId && !!briefDate;
   const json = useMemo(
     () =>
       ready
-        ? JSON.stringify(inGameToday(t, { saveId, gameDate: briefDate!, club: last?.data.club ?? issue?.club ?? '', brief: brief.items, issue, breaking, match }, lang), null, 1)
+        ? JSON.stringify(inGameToday(t, { saveId, gameDate: briefDate!, club: last?.data.club ?? issue?.club ?? '', brief: brief.items, issue, breaking, match, ourFace }, lang), null, 1)
         : undefined,
-    [ready, t, saveId, briefDate, last, issue, brief.items, breaking, match, lang],
+    [ready, t, saveId, briefDate, last, issue, brief.items, breaking, match, ourFace, lang],
   );
   const written = useRef<string | undefined>(undefined);
   useEffect(() => {

@@ -7652,10 +7652,16 @@
     "next": "Suivant ›",
     "page": "{{n}} / {{total}}",
     "tabs": {
+      "home": "Jour de match",
       "today": "Aujourd'hui",
       "gazette": "Gazette",
       "breaking": "Dépêches",
       "match": "Avant-match"
+    },
+    "wire": "Le fil",
+    "poster": {
+      "us": "Notre homme en forme",
+      "them": "Leur danger"
     },
     "match": {
       "empty": "Pas de match prévu pour l'instant.",

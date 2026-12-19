@@ -7652,10 +7652,16 @@
     "next": "Next ›",
     "page": "{{n}} / {{total}}",
     "tabs": {
+      "home": "Matchday",
       "today": "Today",
       "gazette": "Gazette",
       "breaking": "Breaking",
       "match": "Pre-match"
+    },
+    "wire": "The wire",
+    "poster": {
+      "us": "Our man in form",
+      "them": "Their threat"
     },
     "match": {
       "empty": "No match scheduled yet.",

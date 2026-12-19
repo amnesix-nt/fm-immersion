@@ -36,6 +36,7 @@ describe('panneau « Aujourd’hui » dans FM27', () => {
     expect(d.gazette!.stories[0]!.body.length).toBeLessThanOrEqual(420);
     expect(d.ui.page).toBe('{{n}} / {{total}}');
     expect(d.match).toBeNull();
+    expect(d.poster).toBeNull();
     expect(d.breaking.items).toEqual([]);
     for (const s of [d.heading, d.brief.title, d.brief.empty, d.ui.close, d.ui.hint, d.gazette!.also]) expect(s).not.toMatch(/^(ingameToday|fm|layout)\./);
   });
@@ -73,7 +74,7 @@ describe('panneau « Aujourd’hui » dans FM27', () => {
     };
     const d = inGameToday(
       i18n.t,
-      { saveId: 's1', gameDate: '2026-08-15', club: 'Dender', brief: [], issue: null, breaking: [news('2026-08-10', 'signing'), news('2026-06-01', 'injury')], match },
+      { saveId: 's1', gameDate: '2026-08-15', club: 'Dender', brief: [], issue: null, breaking: [news('2026-08-10', 'signing'), news('2026-06-01', 'injury')], match, ourFace: 'C:\\faces\\1.png' },
       'fr',
     );
     expect(d.breaking.items).toHaveLength(1);
@@ -83,5 +84,11 @@ describe('panneau « Aujourd’hui » dans FM27', () => {
     expect(d.match?.rows.map((r) => r.label)).toEqual(['Compétition', 'Lieu', 'Classement', 'Leur entraîneur', 'Notre buteur', 'Leur buteur']);
     expect(d.match?.rows[2]!.value).toBe('4e contre 5e');
     expect(d.match?.threat).toContain('disputé');
+    // Affiche de l'accueil : à l'extérieur, l'adversaire en haut et notre club en bas (en ambre).
+    expect(d.poster).toMatchObject({ top: 'Genk', bottom: 'Dender', mine: 'bottom', chips: ['Pro League', 'À l\'extérieur', '4e contre 5e'] });
+    expect(d.poster?.us).toEqual({ label: 'Notre homme en forme', name: 'Jean Test', line: expect.stringContaining('6'), face: 'C:\\faces\\1.png' });
+    expect(d.poster?.them?.name).toBe('Tolu');
+    expect(d.poster?.them?.face).toBe('');
+    expect(d.ui.tabs.home).toBe('Jour de match');
   });
 });

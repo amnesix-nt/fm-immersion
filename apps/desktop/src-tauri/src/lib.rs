@@ -120,6 +120,7 @@ pub fn run() {
             fm_schedule::fm_write_schedule,
             fm::fm_read_press_answer,
             facepack::fm_face,
+            facepack::fm_face_path,
             club_logo::fm_club_logo,
             images::image_save,
             images::certificate_save
