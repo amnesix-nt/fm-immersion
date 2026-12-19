@@ -23,7 +23,7 @@ public class Plugin : BasePlugin
     // Dossier où le plugin écrit ses instantanés (réglage BepInEx\config\fr.archivix.bridge.cfg,
     // que FM Immersion renseigne à l'installation ; par défaut le dossier de données FM27 dans Documents).
     internal static string DataDir = null!;
-    internal static bool ReadTactic = true, ReadEffectiveness, ReadLineup, ReadExtended, ReadTargets, WriteDiscovery = true, LocalServer, ReadLive = true, PressInGame = true, TodayInGame = true, PlaceTraining = true, ListenActions, SkinInGame;
+    internal static bool ReadTactic = true, ReadEffectiveness, ReadLineup, ReadExtended, ReadTargets, WriteDiscovery = true, LocalServer, ReadLive = true, PressInGame = true, TodayInGame = true, PlaceTraining = true, ListenActions, SkinInGame, SkinSurvey;
     bool _discovered;
     internal static int RereadSeconds = 300;
     // 0.6.3 : match en cours (tenu par LiveLoop) et lecture complète en cours. Une lecture complète lancée juste avant le
@@ -76,6 +76,8 @@ public class Plugin : BasePlugin
             "Noter dans archivix-actions.jsonl ce que tu fais dans FM27 (titulaires, entraînement individuel…) pour préparer leur automatisation. Outil d'étude, sans effet sur la partie.").Value;
         SkinInGame = Config.Bind("Archivix", "SkinEnJeu", false,
             "Skin FM Immersion (expérimental) : repeint les écrans de FM27 en bleu nuit et ambre, en mémoire seulement (aucun fichier du jeu modifié). F9 remet le thème du jeu ou le skin. Ne change rien à la partie.").Value;
+        SkinSurvey = Config.Bind("Archivix", "SkinReleves", false,
+            "Outil d'étude du skin : note une fois la structure de chaque écran de FM27 dans BepInEx\\config\\fmimmersion-skin-releves-2. Peut faire une courte saccade à la première visite d'un écran. Sans effet sur la partie.").Value;
         AddComponent<MainThread>();
         if (SkinInGame) { AddComponent<SkinPalette>(); AddComponent<SkinChrome>(); }
         if (TodayInGame) { AddComponent<TodayWindow>(); TodayWindow.StartWatcher(); }

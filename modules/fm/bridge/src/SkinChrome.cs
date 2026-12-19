@@ -25,34 +25,53 @@ public class SkinChrome : MonoBehaviour
     int _errors, _tiles;
     float _next;
 
-    // Le grand balayage (tous les éléments de l'écran) coûte : on le fait quand l'écran change, deux fois juste après
-    // (le jeu remplit ses blocs en plusieurs temps), puis de loin en loin pour ce qui arrive plus tard (listes, onglets).
+    // Le grand balayage (tous les éléments de l'écran, plusieurs milliers) est étalé : 150 éléments par image au plus,
+    // pour ne jamais faire ramer le jeu (retour du joueur le 19/12/2026 avec un balayage d'un bloc). Il part quand
+    // l'écran change, deux fois encore juste après (le jeu remplit ses blocs en plusieurs temps), puis toutes les 12 s
+    // pour ce qui arrive plus tard (listes, onglets).
+    const int PerFrame = 150;
     string _seen = "";
     int _burst;
     float _sweepAt;
+    readonly System.Collections.Generic.List<VisualElement> _todo = new();
 
     void Update()
     {
-        if (_stopped || Time.unscaledTime < _next) return;
-        _next = Time.unscaledTime + 0.4f;
+        if (_stopped) return;
         try
         {
+            if (_todo.Count > 0) Step();
+            if (Time.unscaledTime < _next) return;
+            _next = Time.unscaledTime + 0.5f;
             var root = GameUi.Root();
             if (root == null) return;
             Bars(root);
-            Survey(root);
             var key = ScreenKey(root);
-            if (key != _seen) { _seen = key; _burst = 3; _sweepAt = 0f; }
-            if (Time.unscaledTime < _sweepAt) return;
-            _sweepAt = Time.unscaledTime + (_burst > 0 ? 1.2f : 6f);
+            if (Plugin.SkinSurvey) Survey(root, key);
+            if (key != _seen) { _seen = key; _burst = 3; _sweepAt = 0f; _todo.Clear(); }
+            if (_todo.Count > 0 || Time.unscaledTime < _sweepAt) return;
+            _sweepAt = Time.unscaledTime + (_burst > 0 ? 1.5f : 12f);
             if (_burst > 0) _burst--;
             foreach (var zone in Zones)
             {
                 var z = GameUi.Child(root, zone);
-                if (z != null) Sweep(z, 0);
+                if (z != null) _todo.Add(z);
             }
         }
-        catch (Exception e) { Fail(e); }
+        catch (Exception e) { _todo.Clear(); Fail(e); }
+    }
+
+    /// <summary>Une tranche du balayage : on dépile des éléments, on habille leurs enfants, on empile ceux à visiter.</summary>
+    void Step()
+    {
+        var budget = PerFrame;
+        while (budget > 0 && _todo.Count > 0)
+        {
+            var e = _todo[_todo.Count - 1];
+            _todo.RemoveAt(_todo.Count - 1);
+            if (e == null || e.panel == null) continue;
+            budget -= 1 + Sweep(e);
+        }
     }
 
     static readonly string[] Zones = { "MenuBody", "ReportBody", "CardBody", "Card", "MenuBodyMatch" };
@@ -118,9 +137,8 @@ public class SkinChrome : MonoBehaviour
     // - cases de la grille des écrans d'accueil (« GridLayoutElementContent ») : même panneau, posé derrière la case,
     //   et l'image de fond arrondie du jeu retirée ;
     // - titres des blocs (« Heading ») : en ambre, lettres espacées.
-    void Sweep(VisualElement e, int depth)
+    int Sweep(VisualElement e)
     {
-        if (depth > 70) return;
         var n = e.childCount;
         for (var i = 0; i < n; i++)
         {
@@ -148,8 +166,9 @@ public class SkinChrome : MonoBehaviour
                     if (_tiles++ == 0) Plugin.Log.LogInfo($"Skin FM Immersion : premier panneau habillé ({name}, {w:0}x{h:0}).");
                 }
             }
-            Sweep(c, depth + 1);
+            if (c.childCount > 0) _todo.Add(c);
         }
+        return n;
     }
 
     static void Panel(VisualElement c)
@@ -227,9 +246,8 @@ public class SkinChrome : MonoBehaviour
     string _screen = "";
     float _dumpAt = -1f;
 
-    void Survey(VisualElement root)
+    void Survey(VisualElement root, string name)
     {
-        var name = ScreenKey(root);
         if (name != _screen) { _screen = name; _dumpAt = Time.unscaledTime + 2f; return; }
         if (_dumpAt < 0 || Time.unscaledTime < _dumpAt || name.Length == 0) return;
         _dumpAt = -1f;
