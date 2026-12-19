@@ -84,7 +84,7 @@ public class Plugin : BasePlugin
         AddComponent<Skin>();
         if (SkinSurvey) AddComponent<SkinSurvey>();
         if (TodayInGame) { AddComponent<TodayWindow>(); AddComponent<TempsWindow>();
-        AddComponent<Cadre>(); TodayWindow.StartWatcher(); }
+        AddComponent<Cadre>(); AddComponent<Recrue>(); TodayWindow.StartWatcher(); }
         if (PressInGame) { AddComponent<PressWindow>(); PressWindow.StartWatcher(); }
         if (PlaceTraining) TrainingPlacer.StartWatcher();
         if (ListenActions) ActionListener.Start();

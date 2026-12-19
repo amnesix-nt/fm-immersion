@@ -876,6 +876,8 @@ sealed class TodayData
     public TodayScout? Scout { get; init; }
     /// <summary>« Le Temps » (0.13.0, facultatif) : la partie sur une ligne de jours.</summary>
     [JsonPropertyName("time")] public TimeData? Temps { get; set; }
+    /// <summary>« Rentre-t-il chez nous ? » (0.14.0, facultatif) : les joueurs suivis jugés pour le projet et l'identité du club.</summary>
+    public RecruitData? Recruit { get; init; }
     public TodayUi Ui { get; init; } = new();
 
     const int MaxItems = 8, MaxOthers = 3, MaxStories = 6, MaxBreaking = 5, MaxRows = 8;
@@ -893,6 +895,7 @@ sealed class TodayData
         if (d.Poster != null) Cap(d.Poster.Chips, 4);
         if (d.Squad != null) Cap(d.Squad.Players, 11);
         if (d.Scout != null) Cap(d.Scout.Players, 10);
+        d.Recruit?.Trim();
         if (d.Temps != null && !d.Temps.Valid()) d.Temps = null;
         return d;
     }

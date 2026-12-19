@@ -14,7 +14,12 @@ import {
   type PosCode,
   type SquadAt,
   type StarterAdvice,
+  buildProject,
+  clubFinances,
+  clubIdentity,
+  storedTargets,
 } from '@fm-immersion/module-fm';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -30,7 +35,9 @@ import { readPlaced, useAutoTraining } from '../lib/training-auto';
 import { useDecisions, useDecisionVals } from './FmDecisions';
 import { useTacticChoice } from './FmTactic';
 import { useTodoDone } from './FmTacticAdvice';
-import { fitPct, PlayerLink } from './FmUi';
+import { fitPct, PlayerLink, useCoach } from './FmUi';
+import { fmData } from '../lib/data';
+import { recruitLines } from '../lib/recruit-ingame';
 
 /*
  * Feuille du jour (thème « Feuille de match », 12/12/2026) : l'écran d'ouverture répond à « qu'est-ce que je fais
@@ -180,6 +187,22 @@ export function FmSheet({
     }),
   );
   useEffect(() => setXi({ at: `${scope.saveId}|${snap.gameDate}`, items: JSON.parse(xiJson) }), [xiJson, scope.saveId, snap.gameDate, setXi]);
+
+  // « Rentre-t-il chez nous ? » : les joueurs suivis jugés pour le projet et l'identité du club, repris dans l'écran
+  // Recrutement de FM27.
+  const setRecruit = useCareerStore((s) => s.setRecruit);
+  const [coach] = useCoach();
+  const { data: targetRows } = useQuery({ queryKey: ['fm', scope.saveId, 'targets', snap.gameDate], queryFn: () => fmData.targets(scope.saveId!), enabled: !!scope.saveId });
+  const recruitJson = useMemo(() => {
+    const own = players.filter((p) => !p.injury && Object.keys(p.attributes).length);
+    const project = buildProject(engine, own, coach);
+    const culture = clubIdentity(snap);
+    if (!project || !targetRows) return JSON.stringify({ culture, items: [] });
+    const budget = clubFinances(snap, players).transferBudget ?? null;
+    const known = ((Array.isArray(snap.players) ? snap.players : []) as { nationality?: unknown }[]).flatMap((r) => (typeof r.nationality === 'string' ? [r.nationality] : []));
+    return JSON.stringify({ culture, items: recruitLines(t, { engine, project, targets: storedTargets(targetRows, players), squad: players, culture, known, budget, lang: i18n.resolvedLanguage }) });
+  }, [engine, players, coach, snap, targetRows, t, i18n.resolvedLanguage]);
+  useEffect(() => setRecruit({ at: `${scope.saveId}|${snap.gameDate}`, ...JSON.parse(recruitJson) }), [recruitJson, scope.saveId, snap.gameDate, setRecruit]);
 
   return (
     <div className="-mx-6 -my-5 flex min-h-[calc(100vh-5.5rem)] flex-col xl:-mx-10">

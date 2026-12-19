@@ -110,3 +110,4 @@ export * from './formation-rank';
 export * from './tactic-targets';
 export * from './formations-faced';
 export * from './social';
+export * from './identity';
