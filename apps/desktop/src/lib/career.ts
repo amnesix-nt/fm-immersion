@@ -1,4 +1,4 @@
-import type { RecruitLine } from './recruit-ingame';
+import type { RecruitLine, RecruitNeed } from './recruit-ingame';
 import type { SquadRow } from './squad-ingame';
 import { useQuery } from '@tanstack/react-query';
 import { create } from 'zustand';
@@ -60,8 +60,8 @@ interface CareerState {
   xi: { at: string; items: XiLine[] };
   setXi: (xi: { at: string; items: XiLine[] }) => void;
   /** « Rentre-t-il chez nous ? » : les joueurs suivis jugés pour le projet et l'identité du club, pour l'écran Recrutement de FM27. */
-  recruit: { at: string; culture: string[]; items: RecruitLine[] };
-  setRecruit: (recruit: { at: string; culture: string[]; items: RecruitLine[] }) => void;
+  recruit: { at: string; culture: string[]; items: RecruitLine[]; needs?: { lead: string; items: RecruitNeed[] } };
+  setRecruit: (recruit: { at: string; culture: string[]; items: RecruitLine[]; needs?: { lead: string; items: RecruitNeed[] } }) => void;
   /** L'effectif en table (stats de match, note de projet), calculé par la Feuille du jour pour l'écran Effectif de FM27. */
   squadTable: { at: string; rows: SquadRow[] };
   setSquadTable: (squadTable: { at: string; rows: SquadRow[] }) => void;

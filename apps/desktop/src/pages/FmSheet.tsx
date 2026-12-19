@@ -38,7 +38,7 @@ import { useTacticChoice } from './FmTactic';
 import { useTodoDone } from './FmTacticAdvice';
 import { fitPct, PlayerLink, useCoach } from './FmUi';
 import { fmData } from '../lib/data';
-import { recruitLines } from '../lib/recruit-ingame';
+import { recruitLines, recruitNeeds } from '../lib/recruit-ingame';
 import { squadRows } from '../lib/squad-ingame';
 
 /*
@@ -213,7 +213,8 @@ export function FmSheet({
         }
       }
     }
-    return JSON.stringify({ culture, items: recruitLines(t, { engine, project, targets: storedTargets(targetRows, players), squad: players, culture, known, budget, squadStats, lang: i18n.resolvedLanguage }) });
+    const input = { engine, project, targets: storedTargets(targetRows, players), squad: players, culture, known, budget, squadStats, lang: i18n.resolvedLanguage };
+    return JSON.stringify({ culture, items: recruitLines(t, input), needs: recruitNeeds(t, input) });
   }, [engine, players, coach, snap, targetRows, entries, t, i18n.resolvedLanguage]);
   useEffect(() => setRecruit({ at: `${scope.saveId}|${snap.gameDate}`, ...JSON.parse(recruitJson) }), [recruitJson, scope.saveId, snap.gameDate, setRecruit]);
 

@@ -294,6 +294,54 @@ public sealed class Recrue
             cy += CardH;
         }
 
+        // 0.21.0, « les besoins d'abord » : au-dessus de la fiche, les onze postes du onze, ce que vaut chaque titulaire,
+        // le poste à renforcer d'abord et la meilleure piste de la liste. Un clic sur un poste ouvre cette piste.
+        if (d.Needs != null && d.Needs.Items.Count > 0)
+        {
+            const float NX = 400f, NR = 2240f, NY = 34f, NH = 74f;
+            var nt = C(d.Needs.Title, NX, 8, 280, Amber);
+            L.Add(nt);
+            L.Add(T(d.Needs.Lead, NX + 290, 6, NR - NX - 290, 22, 13, White, true));
+            var nn = d.Needs.Items.Count;
+            var tw = (NR - NX - (nn - 1) * 6f) / nn;
+            for (var i = 0; i < nn; i++)
+            {
+                var nd = d.Needs.Items[i];
+                var nx = NX + i * (tw + 6f);
+                var nc = ToneCol(nd.Tone);
+                var here = nd.Pos == p.Pos;
+                var tile = B(nx, NY, tw, NH, here ? new Color(1f, 0.71f, 0.278f, 0.13f) : new Color(0.027f, 0.043f, 0.063f, 0.82f));
+                var target = nd.Lead != null ? d.Players.FindIndex(z => z.Id == nd.Lead.Id) : d.Players.FindIndex(z => z.Pos == nd.Pos);
+                if (target >= 0)
+                {
+                    tile.pickingMode = PickingMode.Position;
+                    var go = target;
+                    tile.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => Select(go)));
+                }
+                L.Add(tile);
+                L.Add(B(nx, NY, tw, 3, nc));
+                var np = T(nd.Pos.ToUpperInvariant(), nx + 8, NY + 6, 70, 14, 10.5f, Amber, true);
+                np.style.letterSpacing = 1.4f * S;
+                L.Add(np);
+                if (nd.Prio is >= 1 and <= 3)
+                {
+                    var pr = T("N° " + nd.Prio, nx + tw - 46, NY + 7, 40, 14, 9.5f, Bg, true, TextAnchor.MiddleCenter, nc);
+                    L.Add(pr);
+                }
+                L.Add(T(nd.Name.Length > 0 ? nd.Name : "—", nx + 8, NY + 21, tw - 62, 20, 13, White, true));
+                if (nd.Fit.Length > 0) L.Add(T(nd.Fit, nx + tw - 58, NY + 20, 52, 22, 17, nc, true, TextAnchor.MiddleRight));
+                if (nd.Lead != null) L.Add(T(nd.Lead.Gain + " " + nd.Lead.Name, nx + 8, NY + 41, tw - 14, 14, 10.5f, ToneCol(nd.Lead.Tone), true));
+                else L.Add(T(d.Needs.None, nx + 8, NY + 41, tw - 14, 14, 10.5f, Mute));
+                L.Add(T(nd.Backup, nx + 8, NY + 56, tw - 14, 13, 9.5f, nd.BackupTone == "bad" ? Red : Soft));
+            }
+            // Tout ce qui suit (la fiche) descend sous la bande.
+            const float Y0 = 116f;
+            var sheet = B(0, Y0, 2258, H - Y0, new Color(0f, 0f, 0f, 0f));
+            L.Add(sheet);
+            L = sheet;
+            H -= Y0;
+        }
+
         // 0.20.0, « trois questions » : un bandeau (qui est-il, la décision en cinq tuiles), puis trois colonnes qui
         // répondent chacune à une question : est-ce un bon coup, est-il meilleur que le mien, peut-on le prendre.
         var soft = new Color(0.9f, 0.92f, 0.94f, 1f);
@@ -674,6 +722,8 @@ sealed class RecruitData
     public List<string> Culture { get; init; } = new();
     public string Tint { get; init; } = "";
     public List<RecruitPlayer> Players { get; init; } = new();
+    /// <summary>Les besoins du onze, poste par poste (0.21.0).</summary>
+    public RecruitNeeds? Needs { get; init; }
     public RecruitUi Ui { get; init; } = new();
 
     /// <summary>Bornes : la vue n'a pas d'ascenseur.</summary>
@@ -681,6 +731,7 @@ sealed class RecruitData
     {
         if (Culture.Count > 8) Culture.RemoveRange(8, Culture.Count - 8);
         if (Players.Count > 20) Players.RemoveRange(20, Players.Count - 20);
+        if (Needs != null && Needs.Items.Count > 11) Needs.Items.RemoveRange(11, Needs.Items.Count - 11);
         // La liste se lit par poste, du gardien à l'avant-centre ; dans un poste, l'ordre de l'appli (le plus utile d'abord).
         var order = new Dictionary<string, float>();
         foreach (var p in Players)
@@ -697,6 +748,35 @@ sealed class RecruitData
             if (p.Pitch != null && p.Pitch.Slots.Count > 11) p.Pitch.Slots.RemoveRange(11, p.Pitch.Slots.Count - 11);
         }
     }
+}
+
+sealed class RecruitNeeds
+{
+    public string Title { get; init; } = "";
+    public string Lead { get; init; } = "";
+    public string None { get; init; } = "";
+    public List<RecruitNeed> Items { get; init; } = new();
+}
+
+sealed class RecruitNeed
+{
+    public string Pos { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Fit { get; init; } = "";
+    public string Gap { get; init; } = "";
+    public string Tone { get; init; } = "good";
+    public int Prio { get; init; }
+    public string Backup { get; init; } = "";
+    public string BackupTone { get; init; } = "info";
+    public RecruitNeedLead? Lead { get; init; }
+}
+
+sealed class RecruitNeedLead
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Gain { get; init; } = "";
+    public string Tone { get; init; } = "info";
 }
 
 sealed class RecruitPlayer
