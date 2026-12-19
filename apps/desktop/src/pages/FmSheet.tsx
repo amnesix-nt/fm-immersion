@@ -18,7 +18,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useCareer } from '../lib/career';
+import { useCareer, useCareerStore, type BriefLine } from '../lib/career';
 import { getWebhook } from '../lib/discord';
 import { getGazetteAuto } from '../lib/gazette-auto';
 import { storyText } from '../lib/gazette-text';
@@ -117,6 +117,27 @@ export function FmSheet({
     onTodo(views);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [todoSig]);
+
+  // Ce que l'adjoint a encore à te dire, déjà rédigé : repris en tête des écrans du club et dans FM27 (accueil
+  // « Jour de match »). Les changements du onze d'abord, puis les décisions par échéance.
+  const scope = useFmSaveScope();
+  const vals = useDecisionVals();
+  const setBrief = useCareerStore((s) => s.setBrief);
+  const TONE: Record<Urgency, BriefLine['tone']> = { now: 'bad', soon: 'warn', match: 'warn', later: 'info' };
+  const briefJson = JSON.stringify([
+    ...openSwaps.map((a): BriefLine => ({ key: `swap|${swapWhat(a)}`, view: 'tactic', tone: 'warn', text: swapWhat(a), action: t('sheet.see') })),
+    ...openDecisions.map((d): BriefLine => {
+      const v = vals(d);
+      return {
+        key: decisionKey(d),
+        view: KIND_VIEW[d.kind],
+        tone: TONE[urgencyOf(d.deadline, snap.gameDate)],
+        text: `${t(`fm.dec.action.${d.action}`, v)} : ${t(`fm.dec.why.${d.why}`, v)}`,
+        action: t('sheet.see'),
+      };
+    }),
+  ]);
+  useEffect(() => setBrief({ at: `${scope.saveId}|${snap.gameDate}`, items: JSON.parse(briefJson) }), [briefJson, scope.saveId, snap.gameDate, setBrief]);
 
   return (
     <div className="-mx-6 -my-5 flex min-h-[calc(100vh-5.5rem)] flex-col xl:-mx-10">
