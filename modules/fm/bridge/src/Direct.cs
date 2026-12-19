@@ -292,8 +292,8 @@ internal static class Direct
         c.style.backgroundColor = Glass;
         c.style.borderTopWidth = 3; c.style.borderTopColor = BlueHi;
         c.style.overflow = Overflow.Hidden;
-        var head = Banner(26, (title, Blue, White));
-        head.style.marginLeft = -Slant(26);
+        var head = Banner(22, (title, Blue, White));
+        head.style.marginLeft = -Slant(22);
         c.Add(head);
         body = new VisualElement();
         body.style.flexGrow = 1; body.style.flexShrink = 1;
@@ -304,6 +304,81 @@ internal static class Direct
     }
 
     // ---------- portraits ----------
+
+    /// <summary>
+    /// Vignette serrée d'un joueur, pour les bandeaux fins et les listes : petite photo à gauche, puis l'étiquette et le
+    /// nom sur une ligne, le verdict (et la ligne discrète) dessous. Même hauteur que la photo, jamais plus.
+    /// </summary>
+    internal static VisualElement Chip(Texture2D? photo, string name, string tag, string line, Color lineColor, int number, float h, string sub = "")
+    {
+        var c = new VisualElement();
+        c.style.flexDirection = FlexDirection.Row;
+        c.style.alignItems = Align.Stretch;
+        c.style.flexGrow = 1; c.style.flexShrink = 1; c.style.flexBasis = 0;
+        c.style.height = h;
+        c.style.backgroundColor = new Color(1f, 1f, 1f, 0.05f);
+        c.style.overflow = Overflow.Hidden;
+
+        var ph = new VisualElement();
+        ph.style.width = (float)Math.Round(h * 0.84f); ph.style.flexShrink = 0;
+        ph.style.backgroundColor = CardBlue;
+        ph.style.justifyContent = Justify.Center;
+        ph.style.overflow = Overflow.Hidden;
+        if (photo != null)
+        {
+            ph.style.backgroundImage = new StyleBackground(photo);
+            ph.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
+            ph.style.backgroundPositionY = new BackgroundPosition(BackgroundPositionKeyword.Top);
+        }
+        else
+        {
+            var init = T(number > 0 ? number.ToString() : name.Length > 0 ? name[..1] : "?", h * 0.46f, White);
+            init.style.unityTextAlign = TextAnchor.MiddleCenter;
+            init.style.opacity = 0.55f;
+            ph.Add(init);
+        }
+        c.Add(ph);
+
+        var tx = new VisualElement();
+        tx.style.flexGrow = 1; tx.style.flexShrink = 1; tx.style.flexBasis = 0;
+        tx.style.justifyContent = Justify.Center;
+        tx.style.paddingLeft = 6; tx.style.paddingRight = 4;
+        tx.style.overflow = Overflow.Hidden;
+        var top = new VisualElement();
+        top.style.flexDirection = FlexDirection.Row;
+        top.style.alignItems = Align.Center;
+        top.style.overflow = Overflow.Hidden;
+        if (tag.Length > 0)
+        {
+            var tg = T(tag, 11, Ink);
+            tg.style.backgroundColor = Affiche.Amber;
+            tg.style.paddingLeft = 3; tg.style.paddingRight = 3;
+            tg.style.marginRight = 5;
+            tg.style.flexShrink = 0;
+            top.Add(tg);
+        }
+        var nm = T(name, 15, White);
+        nm.style.flexShrink = 1;
+        nm.style.overflow = Overflow.Hidden;
+        top.Add(nm);
+        tx.Add(top);
+        if (sub.Length > 0)
+        {
+            var sb = Affiche.Text(sub, 10, new Color(1f, 1f, 1f, 0.62f));
+            sb.style.whiteSpace = WhiteSpace.NoWrap;
+            sb.style.overflow = Overflow.Hidden;
+            tx.Add(sb);
+        }
+        if (line.Length > 0)
+        {
+            var vd = Affiche.Text(line, 11, lineColor, true);
+            vd.style.whiteSpace = WhiteSpace.NoWrap;
+            vd.style.overflow = Overflow.Hidden;
+            tx.Add(vd);
+        }
+        c.Add(tx);
+        return c;
+    }
 
     /// <summary>
     /// Carte portrait façon présentation des équipes : photo refroidie sur fond bleu, numéro en grand, synthé blanc

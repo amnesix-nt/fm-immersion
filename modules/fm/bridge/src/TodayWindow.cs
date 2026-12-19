@@ -184,7 +184,7 @@ public class TodayWindow : MonoBehaviour
     // On y pose en tête un bandeau à nous : les portraits des titulaires en grand (pack de visages) et, sous chacun, le
     // verdict de l'adjoint en quelques mots (bloc `squad` écrit par l'appli, 0.11.0). Le tableau du jeu est seulement
     // descendu de la hauteur du bandeau : rien n'est retiré ni envoyé au jeu.
-    const float BandH = 264f;
+    const float BandH = 68f;
     VisualElement? _sqCell, _sqBand, _sqGame;
     string _sqKey = "";
 
@@ -227,46 +227,18 @@ public class TodayWindow : MonoBehaviour
         band.style.backgroundColor = Direct.Black;
         band.style.borderTopWidth = 3; band.style.borderTopColor = Direct.BlueHi;
         band.style.overflow = Overflow.Hidden;
-        band.style.paddingLeft = 14; band.style.paddingRight = 14; band.style.paddingTop = 8; band.style.paddingBottom = 8;
-
-        var row = Affiche.Row();
-        row.style.alignItems = Align.Stretch;
-        row.style.flexGrow = 1; row.style.flexShrink = 1; row.style.flexBasis = 0;
-        band.Add(row);
-
-        var head = new VisualElement();
-        head.style.width = 300; head.style.flexShrink = 0;
-        head.style.paddingRight = 14;
-        head.style.overflow = Overflow.Hidden;
-        var (l1, l2) = Direct.TwoLines(sq.Title);
-        var size = Math.Max(l1.Length, l2.Length) > 10 ? 50f : 62f;
-        head.Add(Direct.T(l1, size, Direct.White));
-        if (l2.Length > 0)
-        {
-            var t2 = Direct.T(l2, size, Affiche.Amber);
-            t2.style.marginTop = -size * 0.2f;
-            head.Add(t2);
-        }
-        var word = _data!.Brief.Items.Count > 0 ? _data.Brief.Items[0].Text : "";
-        if (word.Length > 0)
-        {
-            var panel = Direct.WhitePanel(out var say);
-            panel.style.marginTop = 6;
-            panel.style.flexGrow = 1; panel.style.flexShrink = 1; panel.style.flexBasis = 0;
-            say.Add(Direct.T(_data.Brief.Title, 15, Direct.Red));
-            var q = Affiche.Text(word, 13, Direct.Ink, true);
-            q.style.marginTop = 2;
-            say.Add(q);
-            head.Add(panel);
-        }
-        row.Add(head);
-
+        band.style.paddingLeft = 8; band.style.paddingRight = 8;
+        band.style.flexDirection = FlexDirection.Row;
+        band.style.alignItems = Align.Center;
+        var head = Direct.Banner(24, (sq.Title, Direct.Red, Direct.White));
+        head.style.flexShrink = 0; head.style.marginRight = 8;
+        band.Add(head);
         foreach (var pl in sq.Players)
         {
-            var card = Direct.Portrait(Face(pl.Face), Direct.Short(pl.Name), pl.Pos, pl.Line,
-                pl.Tone == "info" ? Direct.White : Affiche.Tone(pl.Tone), pl.Num, false, 19f, Direct.Black);
-            card.style.marginLeft = 2;
-            row.Add(card);
+            var card = Direct.Chip(Face(pl.Face), Direct.Short(pl.Name), pl.Pos, pl.Line,
+                pl.Tone == "info" ? Affiche.Soft : Affiche.Tone(pl.Tone), pl.Num, BandH - 20f);
+            card.style.marginLeft = 3;
+            band.Add(card);
         }
         cell.Add(band);
         _sqBand = band;
@@ -317,7 +289,7 @@ public class TodayWindow : MonoBehaviour
 
         DetachScout();
         _scCell = cell; _scGame = game; _scKey = key;
-        const float h = 236f;
+        const float h = 68f;
         game.style.position = Position.Absolute;
         game.style.left = 0; game.style.right = 0; game.style.bottom = 0;
         game.style.top = h;
@@ -332,32 +304,18 @@ public class TodayWindow : MonoBehaviour
         band.style.borderTopWidth = 3; band.style.borderTopColor = Direct.BlueHi;
         band.style.overflow = Overflow.Hidden;
         band.style.flexDirection = FlexDirection.Row;
-        band.style.alignItems = Align.Stretch;
-        band.style.paddingLeft = 14; band.style.paddingRight = 14; band.style.paddingTop = 8; band.style.paddingBottom = 8;
+        band.style.alignItems = Align.Center;
+        band.style.paddingLeft = 8; band.style.paddingRight = 8;
 
-        var head = new VisualElement();
-        head.style.width = 300; head.style.flexShrink = 0;
-        head.style.paddingRight = 14;
-        head.style.justifyContent = Justify.Center;
-        head.style.overflow = Overflow.Hidden;
-        var (l1, l2) = Direct.TwoLines(sc.Title);
-        var size = Math.Max(l1.Length, l2.Length) > 10 ? 50f : 62f;
-        head.Add(Direct.T(l1, size, Direct.White));
-        if (l2.Length > 0)
-        {
-            var t2 = Direct.T(l2, size, Affiche.Amber);
-            t2.style.marginTop = -size * 0.2f;
-            head.Add(t2);
-        }
+        var head = Direct.Banner(24, (sc.Title, Direct.Red, Direct.White));
+        head.style.flexShrink = 0; head.style.marginRight = 8;
         band.Add(head);
-
         foreach (var pl in sc.Players)
         {
-            var card = Direct.Portrait(Face(pl.Face), Direct.Short(pl.Name), pl.Pos, pl.Line,
-                pl.Tone == "info" ? Direct.White : Affiche.Tone(pl.Tone), 0, false, 19f, Direct.Black, pl.Sub);
-            card.style.marginLeft = 2;
-            // Jamais plus large qu'un portrait de la compo, même avec deux ou trois joueurs suivis.
-            card.style.maxWidth = 190;
+            var card = Direct.Chip(Face(pl.Face), Direct.Short(pl.Name), pl.Pos, pl.Line,
+                pl.Tone == "info" ? Affiche.Soft : Affiche.Tone(pl.Tone), 0, h - 20f, pl.Sub);
+            card.style.marginLeft = 3;
+            card.style.maxWidth = 230;
             band.Add(card);
         }
         cell.Add(band);
@@ -581,23 +539,23 @@ public class TodayWindow : MonoBehaviour
             bar.style.backgroundColor = Direct.Glass;
             bar.style.borderBottomWidth = 1; bar.style.borderBottomColor = Direct.Edge;
             bar.style.flexShrink = 0;
-            bar.style.height = 42;
+            bar.style.height = 30;
             Affiche.Pad(bar, 18, 0);
             if (d != null)
                 foreach (var (id, label) in new[] { ("today", d.Ui.Tabs.Home), ("gazette", d.Ui.Tabs.Gazette), ("breaking", d.Ui.Tabs.Breaking) })
                     bar.Add(_tab == id
-                        ? Direct.SkewButton(label, 28, Direct.White, Direct.Ink, () => Go(id), e => Fail("clic", e))
-                        : Direct.TextButton(label, 19, new Color(1f, 1f, 1f, 0.7f), () => Go(id), e => Fail("clic", e)));
+                        ? Direct.SkewButton(label, 22, Direct.White, Direct.Ink, () => Go(id), e => Fail("clic", e))
+                        : Direct.TextButton(label, 15, new Color(1f, 1f, 1f, 0.7f), () => Go(id), e => Fail("clic", e)));
             var gap = new VisualElement();
             gap.style.flexGrow = 1;
             bar.Add(gap);
             if (d != null && d.Sub.Length > 0)
             {
-                var sub = Direct.T(d.Sub, 17, new Color(1f, 1f, 1f, 0.8f));
+                var sub = Direct.T(d.Sub, 14, new Color(1f, 1f, 1f, 0.8f));
                 sub.style.marginRight = 18;
                 bar.Add(sub);
             }
-            bar.Add(Direct.TextButton(d?.Ui.GameView.Length > 0 ? d.Ui.GameView : "Vue du jeu", 17, new Color(1f, 1f, 1f, 0.7f), () => View(true), e => Fail("clic", e)));
+            bar.Add(Direct.TextButton(d?.Ui.GameView.Length > 0 ? d.Ui.GameView : "Vue du jeu", 14, new Color(1f, 1f, 1f, 0.7f), () => View(true), e => Fail("clic", e)));
             _layer.Add(bar);
 
             if (d == null)
@@ -643,21 +601,21 @@ public class TodayWindow : MonoBehaviour
         var m = d.Match;
         var p = d.Poster;
 
-        // L'affiche : le match en très grand à gauche, sous son bandeau penché ; le duel des deux hommes à droite.
+        // L'en-tête, bas : le match, la parole de l'adjoint, le duel. Tout le reste de la page est pour l'information.
         var hero = Affiche.Row();
         hero.style.alignItems = Align.Stretch;
-        // Sans match ni duel, l'affiche se réduit à son texte et les cartes prennent la place.
-        if (m != null || p?.Us != null || p?.Them != null) { hero.style.flexGrow = 1.35f; hero.style.flexShrink = 1; hero.style.flexBasis = 0; }
-        else hero.style.flexShrink = 0;
-        hero.style.paddingLeft = 22; hero.style.paddingRight = 18; hero.style.paddingTop = 16; hero.style.paddingBottom = 14;
+        hero.style.flexShrink = 0;
+        hero.style.height = 132;
+        hero.style.paddingLeft = 12; hero.style.paddingRight = 10; hero.style.paddingTop = 8; hero.style.paddingBottom = 8;
         _layer!.Add(hero);
 
         var left = new VisualElement();
-        left.style.flexGrow = 1.25f; left.style.flexShrink = 1; left.style.flexBasis = 0;
-        left.style.paddingRight = 24;
+        left.style.flexShrink = 0;
+        left.style.maxWidth = new Length(34, LengthUnit.Percent);
+        left.style.paddingRight = 16;
+        left.style.justifyContent = Justify.Center;
         left.style.overflow = Overflow.Hidden;
         hero.Add(left);
-
         if (m != null)
         {
             // Notre club en ambre, l'adversaire en blanc, dans l'ordre domicile puis extérieur.
@@ -665,140 +623,161 @@ public class TodayWindow : MonoBehaviour
             var top = p?.Top.Length > 0 ? p.Top : sep > 0 ? m.Headline[..sep] : m.Headline;
             var bottom = p?.Bottom.Length > 0 ? p.Bottom : sep > 0 ? m.Headline[(sep + 3)..] : "";
             var mineTop = p != null && p.Mine == "top";
-            var longest = Math.Max(top.Length, bottom.Length);
-            var size = longest > 22 ? 64f : longest > 15 ? 84f : 108f;
-            var t1 = Direct.T(top, size, mineTop ? Affiche.Amber : Direct.White);
-            left.Add(t1);
+            var size = Math.Max(top.Length, bottom.Length) > 20 ? 30f : 40f;
+            left.Add(Direct.T(top, size, mineTop ? Affiche.Amber : Direct.White));
             if (bottom.Length > 0)
             {
                 var t2 = Direct.T(bottom, size, mineTop ? Direct.White : Affiche.Amber);
                 t2.style.marginTop = -size * 0.2f;
                 left.Add(t2);
             }
+            var when = m.When;
+            if (p != null) foreach (var c in p.Chips) when += (when.Length > 0 ? "  ·  " : "") + c;
+            if (when.Length > 0) left.Add(Spaced(Affiche.Text(when, 12, Affiche.Soft), 2));
         }
         else
         {
-            left.Add(Direct.Banner(34, (d.Heading, Direct.Red, Direct.White)));
-            var t = Direct.T(d.Ui.MatchEmpty, 58, Direct.White);
-            t.style.marginTop = 6; t.style.marginBottom = 10;
+            var t = Direct.T(d.Ui.MatchEmpty, 26, Direct.White);
             t.style.whiteSpace = WhiteSpace.Normal;
             left.Add(t);
         }
 
-        // L'adjoint en direct : panneau blanc au bord penché, trois lignes au plus.
-        var adj = Direct.WhitePanel(out var word, 20f);
-        adj.style.marginTop = 8;
-        adj.style.flexShrink = 1;
-        word.style.paddingLeft = 10; word.style.paddingTop = 10; word.style.paddingBottom = 12;
-        word.Add(Direct.T(d.Brief.Title, 19, Direct.Red));
-        if (d.Brief.Items.Count == 0)
-        {
-            var none = Affiche.Text(d.Brief.Empty, 16, Direct.Ink, true);
-            none.style.marginTop = 4;
-            word.Add(none);
-        }
+        // L'adjoint en direct : panneau blanc au bord penché, cinq lignes au plus.
+        var adj = Direct.WhitePanel(out var word, 14f);
+        adj.style.flexGrow = 1; adj.style.flexShrink = 1; adj.style.flexBasis = 0;
+        word.style.paddingTop = 5; word.style.paddingBottom = 5;
+        word.Add(Direct.T(d.Brief.Title, 14, Direct.Red));
+        if (d.Brief.Items.Count == 0) word.Add(Affiche.Text(d.Brief.Empty, 13, Direct.Ink, true));
         var shown = 0;
         foreach (var it in d.Brief.Items)
         {
-            if (shown++ >= 3) break;
+            if (shown++ >= 5) break;
             var row = Affiche.Row();
             row.style.alignItems = Align.FlexStart;
-            row.style.marginTop = 5;
+            row.style.marginTop = 2;
             var dot = Affiche.Dot(it.Tone);
             dot.style.backgroundColor = it.Tone == "bad" ? Direct.Red : it.Tone == "good" ? new Color(0.05f, 0.55f, 0.28f, 1f) : it.Tone == "warn" ? new Color(0.85f, 0.5f, 0f, 1f) : Direct.Blue;
             row.Add(dot);
-            var t = Affiche.Text(it.Text, 16, Direct.Ink, true);
+            var t = Affiche.Text(it.Text, 13, Direct.Ink, true);
             t.style.flexShrink = 1;
             row.Add(t);
             word.Add(row);
         }
-        left.Add(adj);
+        hero.Add(adj);
 
         if (p != null && (p.Us != null || p.Them != null))
         {
-            var duel = Affiche.Row();
-            duel.style.alignItems = Align.Stretch;
-            duel.style.flexGrow = 1; duel.style.flexShrink = 1; duel.style.flexBasis = 0;
-            hero.Add(duel);
-            if (p.Us != null) duel.Add(Direct.Portrait(Face(p.Us.Face), p.Us.Name, p.Us.Label, p.Us.Line, Direct.White, 0, false, 26f, null));
-            if (p.Them != null)
+            foreach (var (f, rival) in new[] { (p.Us, false), (p.Them, true) })
             {
-                var c = Direct.Portrait(Face(p.Them.Face), p.Them.Name, p.Them.Label, p.Them.Line, Direct.White, 0, true, 26f, null);
-                if (p.Us != null) c.style.marginLeft = 14;
-                duel.Add(c);
+                if (f == null) continue;
+                var c = Direct.Portrait(Face(f.Face), Direct.Short(f.Name), "", f.Line, Direct.White, 0, rival, 15f, null, f.Label);
+                c.style.flexGrow = 0; c.style.flexBasis = new StyleLength(StyleKeyword.Auto);
+                c.style.width = 150; c.style.marginLeft = 8;
+                hero.Add(c);
             }
         }
 
-        // Trois panneaux : la gazette, les dépêches, l'avant-match.
+        // Quatre colonnes serrées : la compo, la gazette, les dépêches, l'avant-match.
         var cards = Affiche.Row();
         cards.style.alignItems = Align.Stretch;
         cards.style.flexGrow = 1; cards.style.flexShrink = 1; cards.style.flexBasis = 0;
-        cards.style.paddingLeft = 18; cards.style.paddingRight = 18; cards.style.paddingBottom = 12;
+        cards.style.paddingLeft = 10; cards.style.paddingRight = 10; cards.style.paddingBottom = 8;
         _layer.Add(cards);
+
+        var sq = d.Squad;
+        if (sq != null && sq.Players.Count > 0)
+        {
+            var scard = Direct.GlassCard(sq.Title, out var sc);
+            scard.style.marginRight = 8;
+            Affiche.Pad(sc, 8, 6);
+            foreach (var pl in sq.Players)
+            {
+                var chip = Direct.Chip(Face(pl.Face), pl.Name, pl.Pos, pl.Line,
+                    pl.Tone == "info" ? Affiche.Soft : Affiche.Tone(pl.Tone), pl.Num, 40f);
+                chip.style.flexGrow = 0; chip.style.flexShrink = 0; chip.style.flexBasis = new StyleLength(StyleKeyword.Auto);
+                chip.style.marginBottom = 3;
+                sc.Add(chip);
+            }
+            cards.Add(scard);
+        }
 
         var g = d.Gazette;
         var gcard = Direct.GlassCard(g?.Label ?? d.Ui.Tabs.Gazette, out var gc);
-        gcard.style.marginRight = 14;
-        if (g == null) gc.Add(Affiche.Text(d.Ui.GazetteEmpty, 15, Affiche.Soft));
+        gcard.style.marginRight = 8;
+        Affiche.Pad(gc, 10, 6);
+        if (g == null) gc.Add(Affiche.Text(d.Ui.GazetteEmpty, 13, Affiche.Soft));
         else
         {
-            var gt = Direct.T(g.Title, g.Title.Length > 60 ? 28 : 36, Direct.White);
+            var gt = Direct.T(g.Title, 22, Direct.White);
             gt.style.whiteSpace = WhiteSpace.Normal;
             gc.Add(gt);
-            if (g.Lede.Length > 0) gc.Add(Spaced(Affiche.Text(g.Lede, 14, Affiche.Soft), 6));
-            gc.Add(Spaced(Direct.SkewButton(d.Ui.Tabs.Gazette + " »", 28, Affiche.Amber, Direct.Ink, () => Go("gazette"), e => Fail("clic", e)), 10));
+            if (g.Lede.Length > 0) gc.Add(Spaced(Affiche.Text(g.Lede, 12, Affiche.Soft), 2));
+            // Les autres articles du numéro, titre et premières lignes : on lit la gazette sans changer d'onglet.
+            var ns = 0;
+            foreach (var s in g.Stories)
+            {
+                if (s.Title == g.Title || ns++ >= 5) continue;
+                var st = Affiche.Text(s.Title, 13, Direct.White, true);
+                st.style.marginTop = 7; st.style.paddingTop = 5;
+                st.style.borderTopWidth = 1; st.style.borderTopColor = Direct.Edge;
+                gc.Add(st);
+                if (s.Body.Length > 0) gc.Add(Affiche.Text(s.Body.Length > 170 ? s.Body[..170].TrimEnd() + "…" : s.Body, 12, Affiche.Soft));
+            }
+            if (ns == 0) foreach (var o in g.Others) gc.Add(Spaced(Affiche.Text("· " + o, 12, Affiche.Soft), 3));
+            gc.Add(Spaced(Direct.SkewButton(d.Ui.Tabs.Gazette + " »", 22, Affiche.Amber, Direct.Ink, () => Go("gazette"), e => Fail("clic", e)), 6));
         }
         cards.Add(gcard);
 
         var bcard = Direct.GlassCard(d.Breaking.Title, out var bc);
-        bcard.style.marginRight = 14;
-        if (d.Breaking.Items.Count == 0) bc.Add(Affiche.Text(d.Breaking.Empty, 15, Affiche.Soft));
+        bcard.style.marginRight = 8;
+        Affiche.Pad(bc, 10, 6);
+        if (d.Breaking.Items.Count == 0) bc.Add(Affiche.Text(d.Breaking.Empty, 13, Affiche.Soft));
         var nb = 0;
         foreach (var n in d.Breaking.Items)
         {
-            if (nb++ >= 3) break;
+            if (nb++ >= 5) break;
             var top = Affiche.Row();
-            if (nb > 1) top.style.marginTop = 9;
-            var tag = Direct.T(n.Tag, 15, n.Tone == "bad" ? Affiche.Red : n.Tone == "good" ? Affiche.Green : Affiche.Amber);
-            tag.style.marginRight = 10;
+            if (nb > 1) { top.style.marginTop = 6; top.style.paddingTop = 5; top.style.borderTopWidth = 1; top.style.borderTopColor = Direct.Edge; }
+            var tag = Direct.T(n.Tag, 12, n.Tone == "bad" ? Affiche.Red : n.Tone == "good" ? Affiche.Green : Affiche.Amber);
+            tag.style.marginRight = 8;
             top.Add(tag);
-            top.Add(Affiche.Text(n.Date, 12, Affiche.Soft));
+            top.Add(Affiche.Text(n.Date, 11, Affiche.Soft));
             bc.Add(top);
-            bc.Add(Affiche.Text(n.Title, 16, Direct.White, true));
+            bc.Add(Affiche.Text(n.Title, 13, Direct.White, true));
+            if (n.Body.Length > 0) bc.Add(Affiche.Text(n.Body.Length > 150 ? n.Body[..150].TrimEnd() + "…" : n.Body, 12, Affiche.Soft));
         }
-        if (d.Breaking.Items.Count > 0) bc.Add(Spaced(Direct.TextButton(d.Breaking.Title + " »", 17, new Color(1f, 1f, 1f, 0.7f), () => Go("breaking"), e => Fail("clic", e)), 8));
         cards.Add(bcard);
 
         var mcard = Direct.GlassCard(d.Ui.Tabs.Match, out var mc);
-        if (m == null) mc.Add(Affiche.Text(d.Ui.MatchEmpty, 15, Affiche.Soft));
+        Affiche.Pad(mc, 10, 6);
+        if (m == null) mc.Add(Affiche.Text(d.Ui.MatchEmpty, 13, Affiche.Soft));
         else
         {
             foreach (var r in m.Rows)
             {
                 var row = Affiche.Row();
                 row.style.alignItems = Align.FlexStart;
-                row.style.marginBottom = 6; row.style.paddingBottom = 5;
+                row.style.marginBottom = 3; row.style.paddingBottom = 3;
                 row.style.borderBottomWidth = 1; row.style.borderBottomColor = Direct.Edge;
-                var l = Affiche.Text(r.Label, 13, Affiche.Soft);
-                l.style.width = new Length(38, LengthUnit.Percent);
+                var l = Affiche.Text(r.Label, 12, Affiche.Soft);
+                l.style.width = new Length(36, LengthUnit.Percent);
                 l.style.flexShrink = 0;
                 row.Add(l);
-                var v = Affiche.Text(r.Value, 14, Direct.White, true);
+                var v = Affiche.Text(r.Value, 12, Direct.White, true);
                 v.style.flexShrink = 1;
                 row.Add(v);
                 mc.Add(row);
             }
             if (m.Threat.Length > 0)
             {
-                var q = Affiche.Text("« " + m.Threat + " »", 14, Direct.White);
+                var q = Affiche.Text("« " + m.Threat + " »", 12, Direct.White);
                 q.style.unityFontStyleAndWeight = FontStyle.Italic;
-                q.style.marginTop = 4; q.style.paddingLeft = 10;
+                q.style.marginTop = 4; q.style.paddingLeft = 8;
                 q.style.borderLeftWidth = 3; q.style.borderLeftColor = Direct.Red;
                 mc.Add(q);
             }
         }
         cards.Add(mcard);
-
     }
 
     static T Spaced<T>(T e, float top) where T : VisualElement
