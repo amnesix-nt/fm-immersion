@@ -122,31 +122,53 @@ export function recruitNeeds(t: TFunction, input: RecruitInput): { lead: string;
   const starters = new Set(project.slots.flatMap((sl) => (sl.player ? [sl.player.id] : [])));
   const judged = input.targets.filter((p) => !p.dismissed && Object.keys(p.attributes).length);
   const ranked = rankTargets(engine, judged, project, squad);
-  const raw = project.slots.map((sl) => {
-    let bk: { name: string; fit: number } | null = null;
-    for (const pl of squad) {
-      if (starters.has(pl.id) || !pl.positions.includes(sl.pos)) continue;
-      const f = fitAt(pl, sl);
-      if (f != null && (!bk || f > bk.fit)) bk = { name: pl.name, fit: f };
-    }
+  // Le niveau d'un poste est celui du meilleur joueur qu'on peut y mettre : le titulaire du projet, ou un autre joueur
+  // de l'effectif s'il y fait mieux (chacun ne compte que pour un poste, le plus gros écart d'abord).
+  const others = project.slots.map((sl) =>
+    squad
+      .filter((pl) => !starters.has(pl.id) && !pl.injury && pl.positions.includes(sl.pos))
+      .flatMap((pl) => ((f) => (f == null ? [] : [{ id: pl.id, name: pl.name, fit: f }]))(fitAt(pl, sl)))
+      .sort((x, y) => y.fit - x.fit),
+  );
+  const used = new Set<unknown>();
+  const holder = new Map<number, { name: string; fit: number | null }>();
+  for (const i of project.slots.map((_, k) => k).sort((x, y) => (others[y]![0]?.fit ?? -99) - (project.slots[y]!.fit ?? -99) - ((others[x]![0]?.fit ?? -99) - (project.slots[x]!.fit ?? -99)))) {
+    const sl = project.slots[i]!;
+    const top = others[i]!.find((o) => !used.has(o.id));
+    if (top && (sl.fit == null || !sl.player || top.fit > sl.fit)) {
+      used.add(top.id);
+      holder.set(i, { name: top.name, fit: top.fit });
+    } else holder.set(i, { name: sl.player?.name ?? '', fit: sl.fit ?? null });
+  }
+  const levels = project.slots.flatMap((_, i) => ((f) => (f == null ? [] : [f]))(holder.get(i)!.fit));
+  const avg = levels.length ? levels.reduce((x, y) => x + y, 0) / levels.length : xiAvg;
+  const shown = ranked.slice(0, MAX_RECRUITS);
+  const raw = project.slots.map((sl, i) => {
+    const h = holder.get(i)!;
+    // La doublure : le meilleur des autres, le titulaire du projet compris s'il a été devancé.
+    const rest = [
+      ...others[i]!.filter((o) => !used.has(o.id)).map((o) => ({ name: o.name, fit: o.fit })),
+      ...(sl.player && sl.fit != null && h.name !== sl.player.name ? [{ name: sl.player.name, fit: sl.fit }] : []),
+    ].sort((x, y) => y.fit - x.fit);
+    const bk = rest[0] ?? null;
     let best: { id: string; name: string; fit: number } | null = null;
-    for (const r of ranked) if (r.best && r.best.slot === sl && (!best || r.best.fit > best.fit)) best = { id: String(r.target.id), name: r.target.name, fit: r.best.fit };
-    const gap = sl.fit != null && xiAvg != null ? sl.fit - xiAvg : null;
-    const thin = !bk || (sl.fit != null && bk.fit < sl.fit - 2);
-    const tone: RecruitNeed['tone'] = !sl.player || sl.status === 'recruit' || (gap != null && gap <= -0.75) ? 'bad' : (gap != null && gap <= -0.25) || thin ? 'warn' : 'good';
-    const gain = best ? best.fit - (sl.fit ?? 0) : null;
-    return { sl, bk, best, gap, thin, tone, gain };
+    for (const r of shown) if (r.best && r.best.slot === sl && (!best || r.best.fit > best.fit)) best = { id: String(r.target.id), name: r.target.name, fit: r.best.fit };
+    const gap = h.fit != null && avg != null ? h.fit - avg : null;
+    const thin = !bk || (h.fit != null && bk.fit < h.fit - 2);
+    const tone: RecruitNeed['tone'] = !h.name || (gap != null && gap <= -0.75) ? 'bad' : (gap != null && gap <= -0.25) || thin ? 'warn' : 'good';
+    const gain = best && h.fit != null ? best.fit - h.fit : best ? best.fit : null;
+    return { sl, h, bk, best, gap, thin, tone, gain };
   });
   // L'urgence : poste vacant, puis les plus loin sous la moyenne du onze ; à écart égal, celui qui n'a pas de doublure.
   const urgent = raw
     .filter((r) => r.tone !== 'good')
-    .sort((a, b) => Number(!!a.sl.player) - Number(!!b.sl.player) || (a.gap ?? 0) - (b.gap ?? 0) || Number(b.thin) - Number(a.thin));
+    .sort((a, b) => Number(!!a.h.name) - Number(!!b.h.name) || (a.gap ?? 0) - (b.gap ?? 0) || Number(b.thin) - Number(a.thin));
   const items = [...raw]
     .sort((a, b) => b.sl.y - a.sl.y || a.sl.x - b.sl.x)
     .map((r): RecruitNeed => ({
       pos: POS_LABEL[r.sl.pos],
-      name: r.sl.player ? last(r.sl.player.name) : '',
-      fit: r.sl.fit != null ? n1.format(r.sl.fit) : '',
+      name: r.h.name ? last(r.h.name) : '',
+      fit: r.h.fit != null ? n1.format(r.h.fit) : '',
       gap: r.gap != null ? signed(r.gap) : '',
       tone: r.tone,
       prio: urgent.indexOf(r) + 1,
@@ -159,8 +181,8 @@ export function recruitNeeds(t: TFunction, input: RecruitInput): { lead: string;
     ? t('ingameToday.recruit.needs.leadNone')
     : t(`ingameToday.recruit.needs.${!first.best ? 'leadEmpty' : (first.gain ?? 0) >= 0.5 ? 'leadGood' : 'leadWeak'}`, {
         pos: POS_LABEL[first.sl.pos],
-        name: first.sl.player ? last(first.sl.player.name) : t('ingameToday.recruit.needs.vacant'),
-        fit: first.sl.fit != null ? n1.format(first.sl.fit) : '?',
+        name: first.h.name ? last(first.h.name) : t('ingameToday.recruit.needs.vacant'),
+        fit: first.h.fit != null ? n1.format(first.h.fit) : '?',
         target: first.best?.name ?? '',
         gain: first.gain != null ? signed(first.gain) : '',
       });

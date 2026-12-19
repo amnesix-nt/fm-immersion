@@ -14,6 +14,9 @@ public static class Vues
     static readonly Accueil _accueil = new();
     static readonly Effectif _effectif = new();
     static TodayData? _for;
+    static VuesData? _essai;
+    static DateTime _essaiAt = DateTime.MinValue;
+    static int _tick;
 
     /// <summary>Les blocs des vues, relus à chaque nouveau fichier de l'appli.</summary>
     internal static VuesData? Data;
@@ -21,11 +24,36 @@ public static class Vues
     public static void Tick()
     {
         var today = TodayWindow.Current;
-        if (!ReferenceEquals(today, _for))
+        // Circuit d'essai local (0.21.0) : si « essai-aujourdhui.json » est posé dans le dossier de test, ses blocs passent
+        // avant ceux de l'appli. Sert à essayer un calcul de l'appli sans publier de version ; le retirer rend la main.
+        if (++_tick % 60 == 0 || _tick == 1)
+        {
+            try
+            {
+                var f = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "fmimmersion-ecrans", "essai-aujourdhui.json");
+                var at = System.IO.File.Exists(f) ? System.IO.File.GetLastWriteTimeUtc(f) : DateTime.MinValue;
+                if (at != _essaiAt)
+                {
+                    _essaiAt = at;
+                    _essai = null;
+                    if (at != DateTime.MinValue)
+                    {
+                        _essai = JsonSerializer.Deserialize<VuesData>(System.IO.File.ReadAllText(f), Opts);
+                        _essai?.Recruit?.Trim();
+                        _essai?.Effectif?.Trim();
+                        Plugin.Log.LogInfo("Vues : blocs d'essai chargés (essai-aujourdhui.json).");
+                    }
+                    _for = null;
+                }
+            }
+            catch (Exception e) { _essai = null; Plugin.Log.LogWarning($"Vues : fichier d'essai illisible ({e.GetType().Name} {e.Message})."); }
+        }
+        if (!ReferenceEquals(today, _for) || (_essai != null && !ReferenceEquals(Data, _essai)))
         {
             _for = today;
             Data = null;
-            if (today != null && today.Raw.Length > 0)
+            if (_essai != null) Data = _essai;
+            else if (today != null && today.Raw.Length > 0)
             {
                 try
                 {
