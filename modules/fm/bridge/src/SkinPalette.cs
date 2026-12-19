@@ -128,11 +128,17 @@ public class SkinPalette : MonoBehaviour
 
     // ---------- la palette ----------
 
-    /// <summary>Couleur du jeu vers couleur FM Immersion. Ne touche que la famille des violets (235° à 335°).</summary>
+    /// <summary>Couleur du jeu vers couleur FM Immersion : violets (235° à 335°), gris anthracite des fonds, rose du bouton Continuer.</summary>
     internal static Color Repaint(Color c)
     {
         ToHsv(c, out var h, out var s, out var v);
         var deg = h * 360f;
+        // Fonds gris anthracite du jeu (panneaux, tuiles, page) : bleu nuit, un peu relevé pour garder le relief.
+        // Les voiles blancs ou noirs (saturation nulle) et les gris clairs ne bougent pas.
+        if (v < 0.26f && v > 0.03f && s > 0.04f && s < 0.45f && deg >= 180f && deg < 235f)
+            return FromHsv(NightHue, 0.62f, Math.Min(v * 1.35f, 0.32f), c.a);
+        // Rose vif du bouton Continuer (341°) : ambre soutenu. Les rouges d'alerte (349° et plus) restent rouges.
+        if (s > 0.8f && deg >= 336f && deg <= 346f) return FromHsv(AmberHue, 1f, Math.Min(v, 0.72f), c.a);
         if (s < 0.12f || deg < 235f || deg > 335f) return c;
         // Foncés (fonds violets) : bleu nuit.
         if (v < 0.42f) return FromHsv(NightHue, Math.Min(s, 0.67f), v, c.a);
