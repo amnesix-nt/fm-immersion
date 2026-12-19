@@ -9,6 +9,7 @@ namespace UnityEngine
         public Object(IntPtr pointer) : base(pointer) { }
         public string name { get => throw null; set => throw null; }
         public HideFlags hideFlags { get => throw null; set => throw null; }
+        public int GetInstanceID() => throw null;
         public static Il2CppArrayBase<T> FindObjectsOfType<T>() where T : Object => throw null;
         public static T Instantiate<T>(T original) where T : Object => throw null;
         public static void DontDestroyOnLoad(Object target) => throw null;

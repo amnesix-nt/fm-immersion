@@ -13,6 +13,7 @@ namespace UnityEngine.UIElements
     public enum FlexDirection { Column, ColumnReverse, Row, RowReverse }
     public enum WhiteSpace { Normal, NoWrap, Pre, PreWrap }
     public enum LengthUnit { Pixel, Percent }
+    [Flags] public enum VersionChangeType { StyleSheet = 16, Styles = 32, Repaint = 2048 }
 
     public struct Length { public Length(float value, LengthUnit unit) => throw null; }
     public struct StyleLength
@@ -97,6 +98,7 @@ namespace UnityEngine.UIElements
         public void Add(VisualElement child) => throw null;
         public void Clear() => throw null;
         public void BringToFront() => throw null;
+        public void IncrementVersion(VersionChangeType changeType) => throw null;
         public void RegisterCallback<TEventType>(EventCallback<TEventType> callback) where TEventType : EventBase => throw null;
     }
 
@@ -127,6 +129,14 @@ namespace UnityEngine.UIElements
         public bool multiline { get => throw null; set => throw null; }
         public int maxLength { get => throw null; set => throw null; }
         public string value { get => throw null; set => throw null; }
+    }
+
+    public class StyleSheet : ScriptableObject
+    {
+        public StyleSheet(IntPtr pointer) : base(pointer) { }
+        public Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Color> colors { get => throw null; set => throw null; }
+        public int contentHash { get => throw null; set => throw null; }
+        public void MarkAsChanged() => throw null;
     }
 
     public class PanelSettings : ScriptableObject
