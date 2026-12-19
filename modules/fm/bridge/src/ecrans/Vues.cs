@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Archivix;
 
-// Les vues du skin posées sur les écrans de FM27 (accueil, Effectif, Recrutement). Ce dossier est compilé dans le
+// Les vues du skin posées sur les écrans de FM27 (accueil, Effectif, Recrutement, Tactiques). Ce dossier est compilé dans le
 // plugin, et aussi à part (ecrans/ArchivixEcrans.csproj) pour le rechargement à chaud en test : Ecrans.cs charge alors
 // cette copie sans redémarrer le jeu. Règle du dossier : aucune classe Unity injectée (pas de MonoBehaviour), et les
 // blocs de données des vues sont lus ici, dans le texte du fichier, pour qu'un nouveau champ se recharge aussi.
@@ -13,6 +13,7 @@ public static class Vues
     static readonly Recrue _recrue = new();
     static readonly Accueil _accueil = new();
     static readonly Effectif _effectif = new();
+    static readonly Tactique _tactique = new();
     static TodayData? _for;
     static VuesData? _essai;
     static DateTime _essaiAt = DateTime.MinValue;
@@ -41,6 +42,7 @@ public static class Vues
                         _essai = JsonSerializer.Deserialize<VuesData>(System.IO.File.ReadAllText(f), Opts);
                         _essai?.Recruit?.Trim();
                         _essai?.Effectif?.Trim();
+                        _essai?.Tactic?.Trim();
                         Plugin.Log.LogInfo("Vues : blocs d'essai chargés (essai-aujourdhui.json).");
                     }
                     _for = null;
@@ -60,6 +62,7 @@ public static class Vues
                     Data = JsonSerializer.Deserialize<VuesData>(today.Raw, Opts);
                     Data?.Recruit?.Trim();
                     Data?.Effectif?.Trim();
+                    Data?.Tactic?.Trim();
                 }
                 catch (Exception e) { Plugin.Log.LogWarning($"Vues : blocs illisibles ({e.GetType().Name} {e.Message})."); }
             }
@@ -67,6 +70,7 @@ public static class Vues
         _recrue.Frame();
         _accueil.Frame();
         _effectif.Frame();
+        _tactique.Frame();
     }
 
     public static void Stop()
@@ -74,6 +78,7 @@ public static class Vues
         _recrue.Stop();
         _accueil.Stop();
         _effectif.Stop();
+        _tactique.Stop();
     }
 }
 
@@ -81,4 +86,5 @@ sealed class VuesData
 {
     public RecruitData? Recruit { get; init; }
     public EffectifData? Effectif { get; init; }
+    public TacticData? Tactic { get; init; }
 }

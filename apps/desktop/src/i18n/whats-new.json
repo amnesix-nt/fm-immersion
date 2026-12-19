@@ -4,11 +4,13 @@
     "date": "2026-12-19",
     "fr": [
       "Dans FM27, l'écran Recrutement ne se contredit plus : chaque joueur suivi est comparé à ton meilleur joueur disponible au poste, partout sur l'écran. Avec le plugin 0.22.0, la bande des besoins est plus sobre (seuls les postes à renforcer sont en couleur), les lignes que le jeu n'a pas données disparaissent, et un joueur sans photo montre ses initiales.",
-      "Toujours sur cet écran, deux boutons : « Rejeter » sort tout de suite un joueur de ta liste et l'écarte aussi de tes cibles dans l'appli, « Observer » le marque et le garde en tête de son poste."
+      "Toujours sur cet écran, deux boutons : « Rejeter » sort tout de suite un joueur de ta liste et l'écarte aussi de tes cibles dans l'appli, « Observer » le marque et le garde en tête de son poste.",
+      "Dans FM27, l'écran Tactiques commence par l'avis de ton adjoint sur la tactique que tu joues vraiment : la garder ou la corriger, ce qu'il faut changer, ton onze poste par poste et le plan contre le prochain adversaire."
     ],
     "en": [
       "In FM27, the Recruitment screen no longer contradicts itself: each followed player is compared with your best available player at the position, everywhere on the screen. With plugin 0.22.0, the needs strip is calmer (only positions to strengthen are coloured), rows the game did not provide are gone, and a player without a photo shows his initials.",
-      "Also on this screen, two buttons: “Reject” removes a player from your list at once and also dismisses him from your targets in the app, “Watch” flags him and keeps him at the top of his position."
+      "Also on this screen, two buttons: “Reject” removes a player from your list at once and also dismisses him from your targets in the app, “Watch” flags him and keeps him at the top of his position.",
+      "In FM27, the Tactics screen now opens with your assistant's verdict on the tactic you actually play: keep it or fix it, what to change, your eleven position by position and the plan against the next opponent."
     ]
   },
   {

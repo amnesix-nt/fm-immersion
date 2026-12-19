@@ -19,6 +19,19 @@ import {
   clubIdentity,
   storedTargets,
   matchStats,
+  effectiveness,
+  gameInstructions,
+  gamePlayerInstructions,
+  instructionBudget,
+  instructionLoad,
+  matchPlan,
+  matchReview,
+  oppositionInstructions,
+  playerInstructions,
+  tactAbility,
+  tacticGap,
+  tacticTodo,
+  teamAdvice,
 } from '@fm-immersion/module-fm';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -35,11 +48,12 @@ import { readScoped, useFmSaveScope, writeScoped } from '../lib/save-store';
 import { readPlaced, useAutoTraining } from '../lib/training-auto';
 import { useDecisions, useDecisionVals } from './FmDecisions';
 import { useTacticChoice } from './FmTactic';
-import { useTodoDone } from './FmTacticAdvice';
+import { useTodoDone, useTodoLines } from './FmTacticAdvice';
 import { fitPct, PlayerLink, useCoach } from './FmUi';
 import { fmData } from '../lib/data';
 import { recruitLines, recruitNeeds } from '../lib/recruit-ingame';
 import { squadRows } from '../lib/squad-ingame';
+import { tacticBoard } from '../lib/tactic-ingame';
 
 /*
  * Feuille du jour (thème « Feuille de match », 12/12/2026) : l'écran d'ouverture répond à « qu'est-ce que je fais
@@ -108,7 +122,7 @@ export function FmSheet({
   onTodo?: (views: string[]) => void;
 }) {
   const { t } = useTranslation();
-  const { engine, avail, plan, fromGame, built } = useTacticChoice(players, folder, gameFormation, lineup, gameTactic);
+  const { engine, avail, plan, fromGame, built, style } = useTacticChoice(players, folder, gameFormation, lineup, gameTactic);
   const advice = useMemo(() => (plan ? lineupAdvice(engine, plan, avail, built ? 'built' : fromGame ? 'game' : 'suggested') : null), [engine, plan, avail, built, fromGame]);
   const decisionList = useDecisions(snap, players, folder, history);
   const [done, toggleDone] = useTodoDone();
@@ -232,6 +246,52 @@ export function FmSheet({
     return JSON.stringify(squadRows(t, { engine, project: buildProject(engine, own, coach), players, snapshots: [snap, ...older], starters, numbers, lang: i18n.resolvedLanguage }));
   }, [engine, players, coach, snap, entries, plan, t, i18n.resolvedLanguage]);
   useEffect(() => setSquadTable({ at: `${scope.saveId}|${snap.gameDate}`, rows: JSON.parse(squadJson) }), [squadJson, scope.saveId, snap.gameDate, setSquadTable]);
+
+  // La tactique jouée, jugée sur ce qu'elle produit : reprise dans l'écran Tactiques de FM27. Même calcul que
+  // l'écran Tactique de l'appli (bilan des matchs, corrections des consignes, liste « À changer dans FM27 »).
+  const setTactic = useCareerStore((s) => s.setTactic);
+  const tacticTodoItems = useMemo(() => {
+    if (!plan || !style || !fromGame) return [];
+    const gameTi = gameInstructions(snap);
+    const gamePi = gamePlayerInstructions(snap);
+    const review = matchReview(entries ?? [], gameTactic);
+    const tiBase: 'style' | 'game' = gameTi && Object.keys(gameTi.ti).length > 0 ? 'game' : 'style';
+    const tiAdvice = teamAdvice(plan, style, gameTi, tiBase, tiBase === 'game' && review.scoped ? review.findings : []);
+    const budget = instructionBudget(style, tactAbility(avail), instructionLoad(snap).understanding);
+    const stats = matchStats(snap);
+    const list = plan.slots.flatMap((sl) => {
+      if (!sl.player) return [];
+      const st = stats.get(sl.player.id);
+      const supported = playerInstructions(engine, sl, style, plan.slots, 3, st).list;
+      return [{ player: sl.player, list: budget < 3 ? playerInstructions(engine, sl, style, plan.slots, budget, st).list : supported, supported, game: gamePi.get(sl.player.id) ?? null }];
+    });
+    return tacticTodo({ team: tiBase === 'game' ? tiAdvice : null, lineup: advice, players: list, budget });
+  }, [engine, plan, style, fromGame, snap, entries, gameTactic, avail, advice]);
+  const tacticLines = useTodoLines(tacticTodoItems, plan!, engine);
+  const TAG: Record<string, string> = { team: 'team', starter: 'starter', piChange: 'player', piAdd: 'player', piRemove: 'player', role: 'role' };
+  const tacticLinesJson = JSON.stringify(tacticLines.map((l) => ({ tag: t(`fm.tac.todo.tag.${TAG[l.it.kind]}`), what: l.what, why: l.why, player: TAG[l.it.kind] === 'player' })));
+  const tacticJson = useMemo(() => {
+    if (!plan || !style) return 'null';
+    const opp = opponentReport(snap);
+    const threat = typeof (snap.nextMatch as { threatLevel?: unknown } | null | undefined)?.threatLevel === 'string' ? (snap.nextMatch as { threatLevel: string }).threatLevel : null;
+    return JSON.stringify(
+      tacticBoard(t, {
+        engine,
+        plan,
+        name: gameTactic ?? plan.form,
+        fromGame,
+        review: matchReview(entries ?? [], gameTactic),
+        todo: JSON.parse(tacticLinesJson),
+        gap: tacticGap(engine, plan),
+        eff: effectiveness(snap),
+        opp,
+        adjust: opp ? matchPlan(style, opp, plan, threat) : null,
+        orders: opp ? oppositionInstructions(opp, style) : [],
+        lang: i18n.resolvedLanguage,
+      }),
+    );
+  }, [engine, plan, style, snap, entries, gameTactic, fromGame, tacticLinesJson, t, i18n.resolvedLanguage]);
+  useEffect(() => setTactic({ at: `${scope.saveId}|${snap.gameDate}`, board: JSON.parse(tacticJson) }), [tacticJson, scope.saveId, snap.gameDate, setTactic]);
 
   return (
     <div className="-mx-6 -my-5 flex min-h-[calc(100vh-5.5rem)] flex-col xl:-mx-10">

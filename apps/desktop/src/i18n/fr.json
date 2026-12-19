@@ -7974,6 +7974,47 @@
         "headerPct": "Têtes",
         "possLost90": "Pertes"
       }
+    },
+    "tactic": {
+      "title": "Ta tactique",
+      "more_one": "et {{count}} autre dans FM Immersion",
+      "more_other": "et {{count}} autres dans FM Immersion",
+      "proofs": "Ce que disent tes matchs",
+      "gauges": "Efficacité lue dans le jeu",
+      "xi": "Ton onze, poste par poste",
+      "gaps": "Postes à surveiller",
+      "gapsNone": "Tous les postes sont tenus, doublures comprises.",
+      "back": "Retour à la tactique jugée",
+      "verdict": {
+        "doubt": "À remettre en cause",
+        "keep": "Garde-la, rien à changer",
+        "keepFix_one": "Garde-la, {{count}} réglage à faire",
+        "keepFix_other": "Garde-la, {{count}} réglages à faire",
+        "fix_one": "{{count}} réglage à faire",
+        "fix_other": "{{count}} réglages à faire",
+        "open": "Ni bonne ni mauvaise : à suivre",
+        "early": "Trop tôt pour la juger"
+      },
+      "kpi": {
+        "record_one": "{{count}} match",
+        "record_other": "{{count}} matchs",
+        "points": "Points par match",
+        "goals": "Buts pour – contre",
+        "xg": "xG pour – contre",
+        "possession": "Possession"
+      },
+      "gap": {
+        "hole": "personne à ce poste",
+        "weak": "{{name}} est en dessous du onze ({{fit}}) ; doublure : {{sub}}",
+        "thin": "derrière {{name}}, {{sub}} est trop juste ({{fit}})",
+        "noSub": "aucune doublure derrière {{name}}",
+        "subAhead": "{{sub}} ({{fit}}) est mieux noté que {{name}} ({{starterFit}}) : à essayer"
+      },
+      "opp": {
+        "title": "Contre {{name}}",
+        "mentality": "Mentalité",
+        "orders": "Écran Adversaire du jeu"
+      }
     }
   },
   "social": {

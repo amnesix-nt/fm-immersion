@@ -7974,6 +7974,47 @@
         "headerPct": "Headers",
         "possLost90": "Losses"
       }
+    },
+    "tactic": {
+      "title": "Your tactic",
+      "more_one": "and {{count}} more in FM Immersion",
+      "more_other": "and {{count}} more in FM Immersion",
+      "proofs": "What your matches say",
+      "gauges": "Effectiveness read from the game",
+      "xi": "Your eleven, position by position",
+      "gaps": "Positions to watch",
+      "gapsNone": "Every position is covered, backups included.",
+      "back": "Back to the judged tactic",
+      "verdict": {
+        "doubt": "Time to question it",
+        "keep": "Keep it, nothing to change",
+        "keepFix_one": "Keep it, {{count}} tweak to make",
+        "keepFix_other": "Keep it, {{count}} tweaks to make",
+        "fix_one": "{{count}} tweak to make",
+        "fix_other": "{{count}} tweaks to make",
+        "open": "Neither good nor bad: keep watching",
+        "early": "Too early to judge it"
+      },
+      "kpi": {
+        "record_one": "{{count}} match",
+        "record_other": "{{count}} matches",
+        "points": "Points per match",
+        "goals": "Goals for – against",
+        "xg": "xG for – against",
+        "possession": "Possession"
+      },
+      "gap": {
+        "hole": "nobody in this position",
+        "weak": "{{name}} is below the eleven ({{fit}}); backup: {{sub}}",
+        "thin": "behind {{name}}, {{sub}} is too weak ({{fit}})",
+        "noSub": "no backup behind {{name}}",
+        "subAhead": "{{sub}} ({{fit}}) rates higher than {{name}} ({{starterFit}}): worth a try"
+      },
+      "opp": {
+        "title": "Against {{name}}",
+        "mentality": "Mentality",
+        "orders": "The game's Opposition screen"
+      }
     }
   },
   "social": {

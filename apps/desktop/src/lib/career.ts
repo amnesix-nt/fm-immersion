@@ -1,5 +1,6 @@
 import type { RecruitLine, RecruitNeed } from './recruit-ingame';
 import type { SquadRow } from './squad-ingame';
+import type { TacticBoard } from './tactic-ingame';
 import { useQuery } from '@tanstack/react-query';
 import { create } from 'zustand';
 import { savesData } from './data';
@@ -65,6 +66,9 @@ interface CareerState {
   /** L'effectif en table (stats de match, note de projet), calculé par la Feuille du jour pour l'écran Effectif de FM27. */
   squadTable: { at: string; rows: SquadRow[] };
   setSquadTable: (squadTable: { at: string; rows: SquadRow[] }) => void;
+  /** La tactique jouée, jugée sur ses matchs, calculée par la Feuille du jour pour l'écran Tactiques de FM27. */
+  tactic: { at: string; board: TacticBoard | null };
+  setTactic: (tactic: { at: string; board: TacticBoard | null }) => void;
 }
 
 /** Un titulaire : son poste, son nom et le verdict de l'adjoint en quelques mots. */
@@ -106,7 +110,7 @@ export const useCareerStore = create<CareerState>((set) => ({
     } catch {
       /* stockage indisponible : le choix n'est pas retenu */
     }
-    set({ saveId, sync: { free: null, other: null, bridgeOk: null, now: null }, todo: { at: '', views: [] }, brief: { at: '', items: [] }, xi: { at: '', items: [] }, recruit: { at: '', culture: [], items: [] }, squadTable: { at: '', rows: [] } });
+    set({ saveId, sync: { free: null, other: null, bridgeOk: null, now: null }, todo: { at: '', views: [] }, brief: { at: '', items: [] }, xi: { at: '', items: [] }, recruit: { at: '', culture: [], items: [] }, squadTable: { at: '', rows: [] }, tactic: { at: '', board: null } });
   },
   sync: { free: null, other: null, bridgeOk: null, now: null },
   // La lecture du plugin repasse toutes les 5 s : sans changement réel, l'état garde la même référence, sinon tout écran
@@ -122,6 +126,8 @@ export const useCareerStore = create<CareerState>((set) => ({
   setRecruit: (recruit) => set({ recruit }),
   squadTable: { at: '', rows: [] },
   setSquadTable: (squadTable) => set({ squadTable }),
+  tactic: { at: '', board: null },
+  setTactic: (tactic) => set({ tactic }),
 }));
 
 /**
