@@ -1,4 +1,4 @@
-import { breakingNews, gazetteIssues, nextMatchOf, watchAlerts, type BreakingNews, type GazetteIssue, type NextMatch, type TargetRecord, type WatchSignal } from '@fm-immersion/module-fm';
+import { breakingNews, gazetteIssues, nextMatchOf, timelineOf, watchAlerts, type BreakingNews, type GazetteIssue, type NextMatch, type TargetRecord, type WatchSignal } from '@fm-immersion/module-fm';
 import { useQuery } from '@tanstack/react-query';
 import { invoke } from '@tauri-apps/api/core';
 import type { TFunction } from 'i18next';
@@ -10,6 +10,7 @@ import { useHistory } from './fm-cache';
 import { useFmFolder } from './fm-sync';
 import { breakingText } from './breaking-page';
 import { storyText } from './gazette-text';
+import { inGameTime, type InGameTime } from './time-ingame';
 
 /**
  * Accueil FM Immersion dans FM27 (skin « Jour de match », plugin 0.10.0) : FM Immersion dépose dans le dossier du plugin
@@ -60,6 +61,8 @@ export interface InGameToday {
   squad: { title: string; players: { pos: string; name: string; line: string; tone: XiLine['tone']; face: string; num: number }[] } | null;
   /** Le repérage pour l'écran Recrutement du jeu (plugin 0.12.0) : les joueurs suivis, ceux qui bougent d'abord. */
   scout: { title: string; players: InGameScout[] } | null;
+  /** « Le Temps » (plugin 0.13.0) : la partie sur une ligne de jours, voir `time-ingame.ts`. Ignoré par les plugins plus anciens. */
+  time?: InGameTime | null;
   ui: {
     close: string;
     hint: string;
@@ -147,7 +150,7 @@ function posterBlock(t: TFunction, m: NextMatch | null, ourFace: string): InGame
 /** Le panneau tel que le plugin l'affiche, dans la langue du joueur. */
 export function inGameToday(
   t: TFunction,
-  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null; ourFace?: string; xi?: XiLine[]; faces?: Record<string, string>; scout?: Omit<InGameScout, 'face'>[] },
+  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null; ourFace?: string; xi?: XiLine[]; faces?: Record<string, string>; scout?: Omit<InGameScout, 'face'>[]; time?: InGameTime | null },
   lang?: string,
 ): InGameToday {
   const { issue } = input;
@@ -198,6 +201,7 @@ export function inGameToday(
     squad: input.xi?.length
       ? { title: t('ingameToday.squad.title'), players: input.xi.slice(0, 11).map((x) => ({ pos: x.pos, name: x.name, line: x.line, tone: x.tone, face: input.faces?.[x.id] ?? '', num: x.num ?? 0 })) }
       : null,
+    time: input.time ?? null,
     scout: input.scout?.length ? { title: t('ingameToday.scout.title'), players: input.scout.map((p) => ({ ...p, face: input.faces?.[p.id] ?? '' })) } : null,
     ui: {
       close: t('ingameToday.close'),
@@ -279,7 +283,8 @@ export function useTodayInGame() {
   const { data: history = [] } = useHistory(saveId);
   // Le briefing est calculé par l'accueil (`FmBriefing`), qui le range ici avec sa date de jeu.
   const brief = useCareerStore((s) => s.brief);
-  const issue = useMemo(() => gazetteIssues(history)[0] ?? null, [history]);
+  const issues = useMemo(() => gazetteIssues(history), [history]);
+  const issue = issues[0] ?? null;
   const breaking = useMemo(() => breakingNews(history), [history]);
   const last = history.at(-1);
   const match = useMemo(() => (last ? nextMatchOf(last.data) : null), [last]);
@@ -304,7 +309,10 @@ export function useTodayInGame() {
   const scoutDate = last?.gameDate ?? '';
   const { data: targetRows } = useQuery({ queryKey: ['fm', saveId, 'targets', scoutDate], queryFn: () => fmData.targets(saveId!), enabled: !!saveId && !!scoutDate });
   const scout = useMemo(() => (targetRows && scoutDate ? scoutPlayers(t, targetRows, scoutDate) : NO_SCOUT), [t, targetRows, scoutDate]);
-  const xiIds = [...xi.map((x) => x.id), ...scout.map((p) => p.id)].join(',');
+  // « Le Temps » : la ligne de jours, le onze prévu en tête.
+  const starters = useMemo(() => xi.map((x) => x.id), [xi]);
+  const timeline = useMemo(() => timelineOf(history, { starters }), [history, starters]);
+  const xiIds = [...new Set([...xi.map((x) => x.id), ...scout.map((p) => p.id), ...(timeline?.players.map((p) => p.id) ?? [])])].join(',');
   const [faces, setFaces] = useState<{ ids: string; paths: Record<string, string> }>({ ids: '', paths: {} });
   useEffect(() => {
     if (!folder || !xiIds) return;
@@ -328,12 +336,16 @@ export function useTodayInGame() {
   const gameDate = fresh ? briefDate! : (last?.gameDate ?? '');
   const ready = !!saveId && !!gameDate;
   const items = fresh ? brief.items : NO_BRIEF;
+  const time = useMemo(
+    () => (timeline && last ? inGameTime(t, { timeline, snapshot: last.data, club: last.data.club ?? '', issues, faces: xiFaces }, lang) : null),
+    [timeline, last, t, issues, xiFaces, lang],
+  );
   const json = useMemo(
     () =>
       ready
-        ? JSON.stringify(inGameToday(t, { saveId, gameDate, club: last?.data.club ?? issue?.club ?? '', brief: items, issue, breaking, match, ourFace, xi, faces: xiFaces, scout }, lang), null, 1)
+        ? JSON.stringify(inGameToday(t, { saveId, gameDate, club: last?.data.club ?? issue?.club ?? '', brief: items, issue, breaking, match, ourFace, xi, faces: xiFaces, scout, time }, lang), null, 1)
         : undefined,
-    [ready, t, saveId, gameDate, last, issue, items, breaking, match, ourFace, xi, xiFaces, scout, lang],
+    [ready, t, saveId, gameDate, last, issue, items, breaking, match, ourFace, xi, xiFaces, scout, time, lang],
   );
   const written = useRef<string | undefined>(undefined);
   useEffect(() => {

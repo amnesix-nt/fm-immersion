@@ -66,6 +66,7 @@ export * from './registration';
 export * from './takers';
 export * from './reliability';
 export * from './results';
+export * from './timeline';
 export * from './replacement';
 export * from './needs';
 export * from './diagnose';

@@ -3,12 +3,14 @@
     "version": "0.1.271",
     "date": "2026-12-19",
     "fr": [
-      "Dans FM27, ton adjoint annote maintenant les écrans du jeu : c'est « La marge ». Sur l'Effectif, une colonne à droite liste ce qu'il a vu, et chaque note porte un numéro que tu retrouves devant la ligne du joueur. Le jeu garde son apparence, et F9 retire tout ou le remet. Il faut le plugin FM27 0.12.0.",
-      "Ton adjoint se souvient de tes décisions. Quand tu réponds « Je change » ou « Je garde » dans la Feuille du jour, il le note avec la date du jeu. Quelques semaines plus tard, il y revient : il maintient son avis, ou il reconnaît que tu avais raison."
+      "Premier essai de « Le Temps » dans FM27 : avec le plugin 0.13.0, l'accueil du jeu devient une ligne de jours. Tu y vois tes matchs passés et à venir, les minutes, la forme et le rythme de chaque joueur, les échéances, l'argent et la gazette, sans changer de menu.",
+      "Ton adjoint se souvient de tes décisions. Quand tu réponds « Je change » ou « Je garde » dans la Feuille du jour, il le note avec la date du jeu. Quelques semaines plus tard, il y revient : il maintient son avis, ou il reconnaît que tu avais raison.",
+      "C'est un prototype en lecture seule : rien n'est modifié dans ta partie, et F9 rend le jeu d'origine."
     ],
     "en": [
-      "In FM27, your assistant now annotates the game's own screens: this is \"The margin\". On the Squad screen, a column on the right lists what he spotted, and each note carries a number you find again in front of the player's row. The game keeps its look, and F9 removes everything or brings it back. Needs FM27 plugin 0.12.0.",
-      "Your assistant remembers your decisions. When you answer \"I'll change\" or \"I'll keep\" in Today's sheet, he notes it with the in-game date. A few weeks later he comes back to it: he stands by his advice, or admits you were right."
+      "First trial of \"Time\" inside FM27: with plugin 0.13.0, the game's home becomes a line of days. You see past and upcoming matches, each player's minutes, condition and sharpness, deadlines, money and the gazette, without changing menus.",
+      "Your assistant remembers your decisions. When you answer \"I'll change\" or \"I'll keep\" in Today's sheet, he notes it with the in-game date. A few weeks later he comes back to it: he stands by his advice, or admits you were right.",
+      "It is a read-only prototype: nothing is changed in your save, and F9 brings back the original game."
     ]
   },
   {

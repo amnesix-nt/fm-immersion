@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using UnityCore::UnityEngine;
 using UnityEngine;
@@ -25,6 +26,9 @@ public class TodayWindow : MonoBehaviour
     internal const string File_ = "fmimmersion-aujourdhui.json";
 
     static volatile TodayData? _incoming;
+
+    /// <summary>Le contenu en cours, pour « Le Temps » (Temps.cs).</summary>
+    internal static TodayData? Current;
 
     TodayData? _data;
     string _tab = "today";
@@ -88,9 +92,12 @@ public class TodayWindow : MonoBehaviour
                 // L'avant-match est maintenant sur l'accueil : un ancien onglet y ramène.
                 if (_tab == "match") _tab = "today";
                 _data = fresh;
+                Current = fresh;
                 if (_layer != null && !_game) Rebuild();
             }
             // Ni touche ni fenêtre : on s'installe dans le Portail du jeu, et on s'y réinstalle à chaque retour dessus.
+            // « Le Temps » tient le Portail et remplace la marge : nous n'y posons alors plus rien.
+            if (TempsWindow.Owns(_data)) { Detach(); DetachMarge(); return; }
             if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 0.5f; Attach(); AttachMarge(); }
         }
         catch (Exception e) { Restore(); Fail("image", e); }
@@ -867,6 +874,8 @@ sealed class TodayData
     public TodayPoster? Poster { get; init; }
     public TodaySquad? Squad { get; init; }
     public TodayScout? Scout { get; init; }
+    /// <summary>« Le Temps » (0.13.0, facultatif) : la partie sur une ligne de jours.</summary>
+    [JsonPropertyName("time")] public TimeData? Temps { get; set; }
     public TodayUi Ui { get; init; } = new();
 
     const int MaxItems = 8, MaxOthers = 3, MaxStories = 6, MaxBreaking = 5, MaxRows = 8;
@@ -884,6 +893,7 @@ sealed class TodayData
         if (d.Poster != null) Cap(d.Poster.Chips, 4);
         if (d.Squad != null) Cap(d.Squad.Players, 11);
         if (d.Scout != null) Cap(d.Scout.Players, 10);
+        if (d.Temps != null && !d.Temps.Valid()) d.Temps = null;
         return d;
     }
 

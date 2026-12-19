@@ -7649,6 +7649,74 @@
     }
   },
   "ingameToday": {
+    "time": {
+      "zooms": {
+        "match": "Match",
+        "day": "Jour",
+        "weeks": "Semaines",
+        "season": "Saison",
+        "career": "Carrière"
+      },
+      "zoomSoon": "Seul le zoom Semaines existe dans ce prototype.",
+      "matchDay": "jour de match",
+      "past": "‹ Passé",
+      "future": "À venir ›",
+      "lanes": {
+        "matches": "Matchs",
+        "deadlines": "Échéances",
+        "money": "Argent",
+        "standing": "Classement",
+        "gazette": "Gazette"
+      },
+      "note": {
+        "injured": "blessé",
+        "back": "{{injury}} · retour dans {{count}} jour",
+        "back_other": "{{injury}} · retour dans {{count}} jours",
+        "form": "forme {{n}} : à ménager",
+        "sharp": "rythme {{n}} : à relancer par du temps de jeu",
+        "contract": "fin de contrat le {{date}}",
+        "scorer": "{{goals}} buts en {{apps}} matchs · {{rating}} de moyenne"
+      },
+      "contracts": "{{count}} contrat finit le {{date}} : {{names}}",
+      "contracts_other": "{{count}} contrats finissent le {{date}} : {{names}}",
+      "returns": "{{name}} de retour",
+      "money": {
+        "transfers": "transferts {{v}}",
+        "wages": "salaires : reste {{v}}",
+        "projection": "projection fin de saison {{v}}"
+      },
+      "standing": "{{rank}} au classement",
+      "goal": "objectif : {{goal}}",
+      "issue": "N° {{n}}",
+      "dock": {
+        "moment": "Le moment sélectionné",
+        "xi": "Le onze prévu",
+        "decide": "L'avis de l'adjoint",
+        "around": "Autour de ce moment",
+        "noMatch": "Aucun match dans les jours montrés.",
+        "noXi": "Ouvre la Feuille du jour dans FM Immersion pour voir ton onze ici.",
+        "cols": {
+          "pos": "Poste",
+          "player": "Joueur",
+          "form": "Forme",
+          "sharp": "Rythme",
+          "apps": "MJ",
+          "goals": "Buts",
+          "rating": "Note"
+        }
+      },
+      "go": {
+        "title": "Dans FM27",
+        "squad": "Effectif",
+        "tactics": "Tactiques",
+        "recruitment": "Recrutement",
+        "club": "Club",
+        "back": "‹ Revenir au Temps",
+        "original": "F9 : jeu d'origine",
+        "failed": "Le passage vers cet écran de FM27 n'a pas marché : utilise le menu du jeu."
+      },
+      "readOnly": "Prototype en lecture seule : rien n'est envoyé au jeu."
+    },
     "heading": "FM Immersion",
     "empty": "Rien d'urgent aujourd'hui, coach.",
     "close": "Fermer",
