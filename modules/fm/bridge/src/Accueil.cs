@@ -125,7 +125,25 @@ public class Accueil : MonoBehaviour
 
         // La scène : notre homme du match dans le halo du club, le leur dans un halo rouge.
         L.Add(Recrue.Img(B(-40, -160, 940, 880, Bg), Recrue.Glow(), club));
-        var themFace = po?.Them != null && po.Them.Face.Length > 0 && Faces.Get(po.Them.Face) != null;
+        // Un écran de moins à ouvrir : le onze est sur l'accueil, à droite de l'affiche (il prend la place du buteur d'en face).
+        var xi = d.Squad != null && d.Squad.Players.Count > 0 ? d.Squad : null;
+        var themFace = xi == null && po?.Them != null && po.Them.Face.Length > 0 && Faces.Get(po.Them.Face) != null;
+        if (xi != null)
+        {
+            L.Add(C(xi.Title, 980, 60, 360, Amber));
+            var i = 0;
+            foreach (var p in xi.Players.Take(12))
+            {
+                var px = 980f + (i % 4) * 92f; var py = 88f + (i / 4) * 128f;
+                L.Add(B(px, py, 80, 80, new Color(1f, 1f, 1f, 0.04f)));
+                if (p.Face.Length > 0) L.Add(Face(p.Face, px, py, 80));
+                L.Add(B(px, py + 80, 80, 3, Recrue.ToneCol(p.Tone)));
+                var nm = p.Name.Trim(); var sp = nm.LastIndexOf(' ');
+                L.Add(T(sp > 0 ? nm[(sp + 1)..] : nm, px - 4, py + 86, 88, 18, 11.5f, White, true, TextAnchor.MiddleCenter));
+                L.Add(T(p.Pos, px - 4, py + 102, 88, 16, 10, Soft, false, TextAnchor.MiddleCenter));
+                i++;
+            }
+        }
         if (themFace) L.Add(Recrue.Img(B(820, -40, 640, 620, Bg), Recrue.Glow(), new Color(0.75f, 0.2f, 0.2f, 0.6f)));
         var tag = T(((m?.Tag ?? d.Heading) + (d.Sub.Length > 0 ? "  ·  " + d.Sub : "")).ToUpperInvariant(), 40, 22, 1300, 18, 11, new Color(0.5f, 0.71f, 0.9f, 1f), true);
         tag.style.letterSpacing = 3f * S;
@@ -135,13 +153,13 @@ public class Accueil : MonoBehaviour
         if (po != null)
         {
             var mineTop = po.Mine == "top";
-            float Size(string s) => Math.Min(88f, 900f / Math.Max(1, s.Length) / 0.6f);
+            float Size(string s) => Math.Min(88f, (xi != null ? 570f : 900f) / Math.Max(1, s.Length) / 0.6f);
             L.Add(T(po.Top.ToUpperInvariant(), 380, 150, 940, 96, Size(po.Top), mineTop ? White : new Color(0.82f, 0.84f, 0.87f, 0.85f), true));
             L.Add(T(po.Bottom.ToUpperInvariant(), 380, 240, 940, 96, Size(po.Bottom), mineTop ? new Color(0.82f, 0.84f, 0.87f, 0.85f) : White, true));
             L.Add(B(384, 150 + (mineTop ? 0 : 90) + 14, 6, 68, Amber));
             if (po.Us != null) { L.Add(T(po.Us.Name, 60, 446, 400, 22, 15, White, true, TextAnchor.MiddleCenter)); L.Add(T(po.Us.Line, 60, 468, 400, 18, 11.5f, Soft, false, TextAnchor.MiddleCenter)); }
             if (po.Them != null && themFace) { L.Add(T(po.Them.Name, 1000, 396, 300, 22, 14, White, true, TextAnchor.MiddleCenter)); L.Add(T(po.Them.Line, 1000, 418, 300, 18, 11.5f, Soft, false, TextAnchor.MiddleCenter)); }
-            else if (po.Them != null)
+            else if (po.Them != null && xi == null)
             {
                 // Pas de visage en face : son nom, en clair, à côté du titre.
                 L.Add(B(1000, 196, 3, 44, new Color(0.878f, 0.322f, 0.322f, 1f)));
@@ -152,7 +170,7 @@ public class Accueil : MonoBehaviour
             foreach (var chip in po.Chips)
             {
                 var cw = 24f + chip.Length * 6.8f;
-                if (cx + cw > 1000f) break;
+                if (cx + cw > 960f) break;
                 var c = T(chip, cx, 350, cw, 24, 11.5f, Ink, false, TextAnchor.MiddleCenter, new Color(0.027f, 0.043f, 0.063f, 0.7f));
                 Recrue.Border(c, new Color(0.165f, 0.212f, 0.267f, 1f));
                 L.Add(c);
@@ -234,9 +252,25 @@ public class Accueil : MonoBehaviour
         var ry = 22f;
         if (t != null)
         {
+            // Les derniers résultats, puis la suite : plus besoin d'ouvrir le calendrier.
+            var past = t.Matches.Where(x => x.Day < t.Today).OrderByDescending(x => x.Day).Take(3).ToList();
+            if (past.Count > 0 && t.Ui.Past.Length > 0)
+            {
+                L.Add(C(t.Ui.Past, RX, ry, RW, Amber));
+                ry += 26f;
+                foreach (var mt in past)
+                {
+                    L.Add(B(RX, ry + 2, 3, 22, Recrue.ToneCol(mt.Tone)));
+                    L.Add(T(mt.Title, RX + 14, ry, RW - 110, 24, 13.5f, White, true));
+                    var dl = mt.Day < t.DayLabels.Count ? t.DayLabels[mt.Day] : "";
+                    L.Add(T(dl, RX + RW - 100, ry, 100, 24, 12, Soft, false, TextAnchor.MiddleRight));
+                    ry += 30f;
+                }
+                ry += 10f;
+            }
             L.Add(C(t.Ui.Future, RX, ry, RW, Amber));
             ry += 28f;
-            foreach (var mt in t.Matches.Where(x => x.Day >= t.Today).Take(5))
+            foreach (var mt in t.Matches.Where(x => x.Day >= t.Today).Take(4))
             {
                 L.Add(B(RX, ry + 2, 3, 36, mt.Day == t.Today ? Amber : Mute));
                 L.Add(T(mt.Title, RX + 14, ry, RW - 110, 22, 14, White, true));
