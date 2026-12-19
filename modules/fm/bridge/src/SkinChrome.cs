@@ -34,6 +34,7 @@ public class SkinChrome : MonoBehaviour
             var root = GameUi.Root();
             if (root == null) return;
             Bars(root);
+            Survey(root);
             foreach (var zone in new[] { "MenuBody", "ReportBody", "CardBody", "MenuBodyMatch" })
             {
                 var z = GameUi.Child(root, zone);
@@ -77,9 +78,10 @@ public class SkinChrome : MonoBehaviour
         }
     }
 
-    // Les tuiles du jeu s'appellent toutes « layout-block-base-container ». On ne descend pas dans une tuile déjà
-    // habillée : le parcours reste court même sur un écran de plusieurs milliers d'éléments.
-    void Tiles(VisualElement e, int depth)
+    // Les blocs du jeu : « layout-block-base-container » et « layout-tile-base-container », avec parfois un cadre à part
+    // (« Border_TIle », « Tile_Border »). On ne redescend pas loin dans un bloc déjà habillé : le parcours reste court
+    // même sur un écran de plusieurs milliers d'éléments.
+    void Tiles(VisualElement e, int depth, int inside = 0)
     {
         if (depth > 60) return;
         var n = e.childCount;
@@ -87,20 +89,95 @@ public class SkinChrome : MonoBehaviour
         {
             var c = e[i];
             if (c == null) continue;
-            if (c.name == "layout-block-base-container")
+            var name = c.name;
+            var block = name == "layout-block-base-container" || name == "layout-tile-base-container";
+            var frame = name == "Border_TIle" || name == "Tile_Border";
+            if ((block || frame) && !c.ClassListContains(Done))
             {
-                if (c.ClassListContains(Done)) continue;
                 c.AddToClassList(Done);
-                c.style.backgroundColor = Tile;
                 Affiche.Round(c, 0);
-                Affiche.Border(c, Affiche.Line, 1);
-                c.style.borderTopWidth = 3;
-                c.style.borderTopColor = Affiche.Amber;
-                if (_tiles++ == 0) Plugin.Log.LogInfo("Skin FM Immersion : première tuile habillée.");
-                continue;
+                if (block)
+                {
+                    c.style.backgroundColor = Tile;
+                    Affiche.Border(c, Affiche.Line, 1);
+                    c.style.borderTopWidth = 3;
+                    c.style.borderTopColor = Affiche.Amber;
+                }
+                if (_tiles++ == 0) Plugin.Log.LogInfo($"Skin FM Immersion : premier bloc habillé ({name}).");
             }
-            Tiles(c, depth + 1);
+            var deep = block || frame ? 1 : inside > 0 ? inside + 1 : 0;
+            if (deep <= 6) Tiles(c, depth + 1, deep);
         }
+    }
+
+    // ---------- relevé des écrans (diagnostic) ----------
+
+    // Pour dessiner le skin écran par écran sans tâtonner : à chaque changement d'écran, deux secondes plus tard, le
+    // plugin note dans BepInEx\config\fmimmersion-skin-releves\<écran>.json les éléments de l'écran avec leur nom, leur
+    // type, leur place et leur style calculé (fond, arrondi, bordure). Lecture seule, un fichier par écran.
+    string _screen = "";
+    float _dumpAt = -1f;
+
+    void Survey(VisualElement root)
+    {
+        var body = GameUi.Child(root, "MenuBody");
+        var first = body != null && body.childCount > 0 ? body[0] : null;
+        var name = first?.name ?? "";
+        if (name != _screen) { _screen = name; _dumpAt = Time.unscaledTime + 2f; return; }
+        if (_dumpAt < 0 || Time.unscaledTime < _dumpAt || name.Length == 0) return;
+        _dumpAt = -1f;
+        var dir = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "fmimmersion-skin-releves");
+        var file = System.IO.Path.Combine(dir, Safe(name) + ".json");
+        if (System.IO.File.Exists(file)) return;
+        var sb = new System.Text.StringBuilder(200_000);
+        var count = 0;
+        Node(sb, root, 0, ref count);
+        System.IO.Directory.CreateDirectory(dir);
+        System.IO.File.WriteAllText(file, sb.ToString());
+        Plugin.Log.LogInfo($"Skin FM Immersion : relevé de l'écran {name} ({count} éléments).");
+    }
+
+    static string Safe(string s)
+    {
+        var a = s.ToCharArray();
+        for (var i = 0; i < a.Length; i++) if (!char.IsLetterOrDigit(a[i]) && a[i] != '-' && a[i] != '_') a[i] = '_';
+        return new string(a);
+    }
+
+    static string F(float v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    static string Hex(Color c) => $"{(int)(c.r * 255):X2}{(int)(c.g * 255):X2}{(int)(c.b * 255):X2}{(int)(c.a * 255):X2}";
+
+    void Node(System.Text.StringBuilder sb, VisualElement e, int depth, ref int count)
+    {
+        if (count > 9000 || depth > 70) { sb.Append("{}"); return; }
+        count++;
+        var r = e.worldBound;
+        var st = e.resolvedStyle;
+        sb.Append("{\"n\":\"").Append(Safe(e.name ?? "")).Append("\",\"t\":\"").Append(Safe(e.GetIl2CppType().Name)).Append('"');
+        if (r.width > 0 && r.height > 0)
+        {
+            sb.Append(",\"r\":[").Append(F(r.x)).Append(',').Append(F(r.y)).Append(',').Append(F(r.width)).Append(',').Append(F(r.height)).Append(']');
+            var bg = st.backgroundColor;
+            if (bg.a > 0.01f) sb.Append(",\"bg\":\"").Append(Hex(bg)).Append('"');
+            if (st.borderTopLeftRadius > 0.1f) sb.Append(",\"rad\":").Append(F(st.borderTopLeftRadius));
+            if (st.borderTopWidth > 0.1f) sb.Append(",\"bw\":").Append(F(st.borderTopWidth)).Append(",\"bc\":\"").Append(Hex(st.borderTopColor)).Append('"');
+            if (e.GetIl2CppType().Name.Contains("Text") || e.GetIl2CppType().Name == "Label")
+                sb.Append(",\"fs\":").Append(F(st.fontSize)).Append(",\"c\":\"").Append(Hex(st.color)).Append('"');
+        }
+        var n = r.width > 0 && r.height > 0 ? e.childCount : 0;
+        if (n > 0)
+        {
+            sb.Append(",\"e\":[");
+            for (var i = 0; i < n; i++)
+            {
+                var c = e[i];
+                if (c == null) continue;
+                if (i > 0) sb.Append(',');
+                Node(sb, c, depth + 1, ref count);
+            }
+            sb.Append(']');
+        }
+        sb.Append('}');
     }
 
     void Fail(Exception e)

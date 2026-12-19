@@ -101,6 +101,11 @@ namespace UnityEngine.UIElements
     {
         public IResolvedStyle(IntPtr pointer) : base(pointer) { }
         public float fontSize => throw null;
+        public Color backgroundColor => throw null;
+        public Color borderTopColor => throw null;
+        public Color color => throw null;
+        public float borderTopLeftRadius => throw null;
+        public float borderTopWidth => throw null;
         public StyleFontDefinition unityFontDefinition => throw null;
     }
 
