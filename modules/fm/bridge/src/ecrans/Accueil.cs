@@ -14,9 +14,10 @@ namespace Archivix;
 // - Lecture seule, tout vient de fmimmersion-aujourdhui.json déjà écrit par FM Immersion (aucun bloc nouveau).
 // - « Écran du jeu » rend le Portail d'origine (messages, calendrier du jeu) ; une pastille ambre ramène l'accueil.
 //   Le choix est gardé tant que le jeu tourne. F9 retire tout.
-public class Accueil : MonoBehaviour
+public sealed class Accueil
 {
-    public Accueil(IntPtr p) : base(p) { }
+    /// <summary>Retire la vue (rechargement à chaud, arrêt).</summary>
+    public void Stop() { try { Detach(); DropPill(); } catch { } }
 
     static readonly Color Bg = new(0.027f, 0.043f, 0.063f, 1f);        // #070B10
     static readonly Color Head = new(0.063f, 0.086f, 0.114f, 1f);
@@ -36,7 +37,7 @@ public class Accueil : MonoBehaviour
     bool _gameView, _stopped, _logged;
     int _errors;
 
-    void Update()
+    public void Frame()
     {
         if (_stopped || Time.unscaledTime < _scanAt) return;
         _scanAt = Time.unscaledTime + 0.25f;
@@ -119,7 +120,7 @@ public class Accueil : MonoBehaviour
     {
         S = w / 2258f;
         var H = h / S;
-        var club = Recrue.Tint(d.Recruit?.Tint ?? "");
+        var club = Recrue.Tint(Vues.Data?.Recruit?.Tint ?? "");
         var po = d.Poster;
         var m = d.Match;
 
@@ -311,7 +312,7 @@ public class Accueil : MonoBehaviour
             }
         }
         // Le recrutement en trois lignes : les joueurs suivis les mieux notés, sans ouvrir l'écran.
-        var rec = d.Recruit;
+        var rec = Vues.Data?.Recruit;
         if (rec != null && rec.Players.Count > 0 && ry < H - 110f)
         {
             L.Add(C(rec.Title, RX, ry, RW, Amber));

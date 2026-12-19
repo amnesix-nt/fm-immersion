@@ -12,13 +12,16 @@
     <RootNamespace>Archivix</RootNamespace>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <Version>0.17.0</Version>
+    <Version>0.18.0</Version>
     <FMDir Condition="'$(FMDir)' == ''">$(FM27_DIR)</FMDir>
     <FMDir Condition="'$(FMDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Football Manager 27</FMDir>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src\*.cs" />
+    <!-- Les vues du skin (rechargeables à chaud en test, voir Ecrans.cs et ecrans/ArchivixEcrans.csproj). -->
+    <Compile Include="src\ecrans\*.cs" />
+    <InternalsVisibleTo Include="ArchivixEcrans" />
     <!-- Police des titres du skin « Direct TV » : Big Shoulders Display ExtraBold, SIL Open Font License (assets/). -->
     <EmbeddedResource Include="assets\BigShouldersDisplay-ExtraBold.ttf" LogicalName="fmi.titres.ttf" />
   </ItemGroup>

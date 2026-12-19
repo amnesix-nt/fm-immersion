@@ -75,7 +75,7 @@ public class TempsWindow : MonoBehaviour
             // La vue en lignes vit sous l'Effectif : l'écran du jeu d'abord, la vue sur clic de la pastille.
             var onSquad = screen != null && screen.name == "SquadScreen" && (match == null || match.childCount == 0);
             if (!onSquad) { Open = false; Detach(); DropPill(); return; }
-            if (!Open) { Detach(); Pill(root, body, !Effectif.Covering); return; }
+            if (!Open) { Detach(); Pill(root, body, !Ecrans.EffectifCovering); return; }
             DropPill();
             // Place : sous la barre du menu du jeu, par-dessus sa barre secondaire et le Portail.
             var title = GameUi.Child(root!, "MenuTitle");

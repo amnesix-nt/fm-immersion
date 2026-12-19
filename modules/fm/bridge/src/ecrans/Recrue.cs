@@ -18,9 +18,10 @@ namespace Archivix;
 // - La vue prend la place de l'écran Recrutement du jeu, sous ses barres. « Écran du jeu » la retire pour chercher
 //   ou faire une offre ; une pastille ambre la ramène. Elle n'est posée que si le bloc existe.
 // - F9 la retire (jeu d'origine). Erreur : la vue est retirée et le jeu reste tel quel.
-public class Recrue : MonoBehaviour
+public sealed class Recrue
 {
-    public Recrue(IntPtr p) : base(p) { }
+    /// <summary>Retire la vue (rechargement à chaud, arrêt).</summary>
+    public void Stop() { try { Detach(); DropPill(); } catch { } }
 
     static readonly Color Bg = new(0.043f, 0.059f, 0.078f, 1f);        // #0B0F14
     static readonly Color BgAlt = new(0.059f, 0.078f, 0.102f, 1f);     // #0F141A
@@ -43,7 +44,7 @@ public class Recrue : MonoBehaviour
     bool _gameView, _stopped, _logged;
     int _errors;
 
-    void Update()
+    public void Frame()
     {
         if (_stopped || Time.unscaledTime < _scanAt) return;
         _scanAt = Time.unscaledTime + 0.25f;
@@ -55,7 +56,7 @@ public class Recrue : MonoBehaviour
 
     void Tick()
     {
-        var d = TodayWindow.Current?.Recruit;
+        var d = TodayWindow.Current == null ? null : Vues.Data?.Recruit;
         var root = GameUi.Root();
         if (!Skin.On || root == null || d == null || d.Players.Count == 0) { Detach(); DropPill(); return; }
         var body = GameUi.Child(root, "MenuBody");
