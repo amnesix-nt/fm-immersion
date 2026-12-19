@@ -47,6 +47,8 @@ namespace UnityEngine
         public Texture(IntPtr pointer) : base(pointer) { }
     }
 
+    public sealed class Sprite : Object { public Sprite(IntPtr pointer) : base(pointer) { } }
+
     public sealed class Texture2D : Texture
     {
         public Texture2D(IntPtr pointer) : base(pointer) { }

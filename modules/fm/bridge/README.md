@@ -321,13 +321,16 @@ hors jeu) : `StyleSheet.colors`, `contentHash`, `MarkAsChanged()`, `VisualElemen
 se repeignent bien (sinon, seuls les écrans ouverts ensuite le seront).
 
 **0.10.0, habillage** (`SkinChrome.cs`, avec `SkinEnJeu`) : les écrans du jeu prennent l'allure « Jour de match » par des
-styles posés sur leurs éléments, retrouvés par nom : barres du haut sans le dégradé du club (fond presque noir, filet
-ambre), fond des écrans bleu nuit, tuiles (`layout-block-base-container`) à angles vifs avec liseré ambre.
+styles posés sur leurs éléments : barres du haut sans le dégradé du club (fond presque noir, filet ambre), fond des
+écrans bleu nuit. Les panneaux sont reconnus à leur style calculé (fond sombre, angles arrondis) plutôt qu'à leur nom :
+angles vifs partout (sauf pastilles et ronds), panneaux bleu nuit à liseré ambre, cases de la grille des écrans d'accueil
+(`GridLayoutElementContent`) dotées du même panneau, titres de blocs en ambre. Un relevé de chaque écran (diagnostic)
+est écrit une fois dans `BepInEx\config\fmimmersion-skin-releves-2`.
 
-**0.10.0** : accueil « Jour de match » (`Affiche.cs`, `TodayWindow.cs`), fondu dans l'interface du jeu, sans touche : une
-entrée « FM Immersion » est ajoutée en tête du menu principal de FM27 (`ManagingClubButtons`) et la page est une couche
-du document du jeu, au-dessus de `MenuBody`/`ReportBody`, avec la police de son menu ; un clic dans la barre de titre du
-jeu la referme. Attention : une compilation `-p:Stubs=true` ne tourne pas en jeu (types de style différents), il faut
+**0.10.0** : accueil « Jour de match » (`Affiche.cs`, `TodayWindow.cs`), fondu dans l'interface du jeu, sans touche ni
+fenêtre : il prend la place de la grande case du Portail de FM27 (`PortalAdaptiveContent`), avec la police du menu du
+jeu ; le bouton « Vue du jeu » remontre le contenu d'origine, resté intact dessous. Tant que l'appli n'a rien écrit, le
+Portail n'est pas touché. Attention : une compilation `-p:Stubs=true` ne tourne pas en jeu (types de style différents), il faut
 compiler avec les vraies DLL du jeu. Contenu : affiche du prochain match (notre club en ambre), duel de notre buteur et du leur (photo lue sur le PC du
 joueur par `ImageConversion.LoadImage`, chemin donné par l'appli dans le bloc facultatif `poster`, initiale en grand
 sans photo), mot de l'adjoint, cartes gazette, dépêches et avant-match, fil en bas. Gazette et dépêches en colonne de

@@ -19,7 +19,9 @@ namespace UnityEngine.UIElements
     public enum Overflow { Visible, Hidden }
     public enum BackgroundSizeType { Length, Cover, Contain }
     public enum BackgroundPositionKeyword { Center, Top, Bottom, Left, Right }
-    public struct StyleBackground { public StyleBackground(Texture2D v) => throw null; }
+    public enum StyleKeyword { Undefined, Null, Auto, None, Initial }
+    public struct StyleBackground { public StyleBackground(Texture2D v) => throw null; public StyleBackground(StyleKeyword k) => throw null; }
+    public class Background { public Texture2D texture => throw null; public Sprite sprite => throw null; }
     public struct BackgroundSize { public BackgroundSize(BackgroundSizeType sizeType) => throw null; }
     public struct StyleBackgroundSize { public static implicit operator StyleBackgroundSize(BackgroundSize v) => throw null; }
     public struct BackgroundPosition { public BackgroundPosition(BackgroundPositionKeyword keyword) => throw null; }
@@ -106,6 +108,9 @@ namespace UnityEngine.UIElements
         public Color color => throw null;
         public float borderTopLeftRadius => throw null;
         public float borderTopWidth => throw null;
+        public float width => throw null;
+        public float height => throw null;
+        public Background backgroundImage => throw null;
         public StyleFontDefinition unityFontDefinition => throw null;
     }
 

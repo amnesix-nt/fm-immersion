@@ -10,14 +10,14 @@ using UnityEngine.UIElements;
 
 namespace Archivix;
 
-// Accueil FM Immersion dans FM27 (skin « Jour de match », 0.10.0 : plein écran ; onglets papier en 0.8.0, « Aujourd'hui »
-// seul depuis 0.6.5). Même principe que la conférence de presse (PressWindow) : un panneau UI Toolkit à nous, posé
-// PAR-DESSUS l'interface du jeu, qui n'envoie rien au jeu. Habillage dans Affiche.cs.
+// Accueil FM Immersion dans FM27 (skin « Jour de match »). 0.10.0 : il prend la place de la grande case du Portail du
+// jeu (avant : plein écran sur F7, puis entrée de menu ; onglets papier en 0.8.0, « Aujourd'hui » seul depuis 0.6.5).
+// Des éléments UI Toolkit à nous, posés dans l'interface du jeu, qui n'envoient rien au jeu. Habillage dans Affiche.cs.
 //
 // - FM Immersion écrit dans <Dossier>\fmimmersion-aujourdhui.json (format fmi-aujourdhui/2, /1 encore lu) le briefing
 //   de l'adjoint, la gazette (une et articles), les dépêches récentes et l'avant-match, déjà rédigés dans la langue du joueur.
-// - Le plugin relit ce fichier toutes les 5 s (thread à part). Pas de touche : une entrée « FM Immersion » est ajoutée
-//   au menu principal du jeu, et la page s'affiche dans la zone de contenu du jeu (voir Attach). Trois écrans : Jour de match (affiche, adjoint, cartes), Gazette, Dépêches.
+// - Le plugin relit ce fichier toutes les 5 s (thread à part). Ni touche ni fenêtre : voir Attach. Trois écrans :
+//   Jour de match (affiche, adjoint, cartes), Gazette, Dépêches, et un bouton « Vue du jeu » pour retrouver le Portail d'origine.
 public class TodayWindow : MonoBehaviour
 {
     public TodayWindow(IntPtr p) : base(p) { }
@@ -29,12 +29,10 @@ public class TodayWindow : MonoBehaviour
     TodayData? _data;
     string _tab = "today";
     int _page;
-    bool _open, _stopped;
+    bool _stopped;
     int _errors;
     float _scanAt;
-    // Nos éléments posés DANS l'interface du jeu : l'entrée du menu principal et la page, sous les barres du jeu.
-    VisualElement? _nav, _body;
-    Label? _navText;
+    // Notre page, posée DANS le Portail du jeu (voir Attach).
     readonly Dictionary<string, Texture2D?> _faces = new();
     VisualElement? _layer;
 
@@ -80,87 +78,97 @@ public class TodayWindow : MonoBehaviour
                 // L'avant-match est maintenant sur l'accueil : un ancien onglet y ramène.
                 if (_tab == "match") _tab = "today";
                 _data = fresh;
-                if (_layer != null) Rebuild();
+                if (_layer != null && !_game) Rebuild();
             }
-            // Plus de touche : on s'installe dans le menu du jeu, et on s'y réinstalle si le jeu reconstruit son interface.
-            if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 1.5f; Attach(); }
+            // Ni touche ni fenêtre : on s'installe dans le Portail du jeu, et on s'y réinstalle à chaque retour dessus.
+            if (Time.unscaledTime > _scanAt) { _scanAt = Time.unscaledTime + 0.5f; Attach(); }
         }
         catch (Exception e) { Fail("image", e); }
     }
 
-    void Show(bool open)
-    {
-        _open = open;
-        if (_navText != null)
-        {
-            _navText.style.color = open ? Affiche.Amber : Affiche.Text_;
-            _navText.style.borderBottomColor = open ? Affiche.Amber : Affiche.Clear;
-        }
-        if (open) Rebuild();
-        if (_layer == null) return;
-        if (open && _body != null) _layer.style.top = _body.worldBound.y;
-        _layer.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
-    }
-
     // ---------- installation dans l'interface du jeu ----------
 
-    // L'interface de FM27 (relevée le 19/12/2026) : un document « MainUIDocument-container » avec la barre de titre
-    // (« MenuTitle », qui porte le menu principal « ManagingClubButtons » : Portail, Effectif...) puis le contenu
-    // (« MenuBody », « ReportBody »). On ajoute une entrée « FM Immersion » en tête du menu, et notre page comme une
-    // couche du jeu, juste au-dessus du contenu et sous ses fenêtres (cartes, dialogues). Un clic dans la barre de titre
-    // du jeu (autre menu, Continuer) referme notre page : on se comporte comme un écran du jeu. Rien n'est envoyé au jeu.
+    // Le Portail de FM27 (relevé du 19/12/2026) est une grille « GridLayoutElementContent » : les messages à gauche, des
+    // tuiles à droite et, au centre, la grande case « PortalAdaptiveContent » (actualités, calendrier, classement).
+    // Notre « Jour de match » prend la place de cette case : c'est le Portail du jeu qui devient l'accueil de FM
+    // Immersion, sans touche ni fenêtre à part. Le contenu du jeu reste dessous, intact : le bouton « Vue du jeu » le
+    // remontre, et « Jour de match » revient. Tant que FM Immersion n'a rien écrit, le Portail du jeu reste tel quel.
+    // Rien n'est envoyé au jeu.
+    VisualElement? _cell, _back;
+    bool _game;
+
     void Attach()
     {
-        if (_nav != null && _nav.panel != null && _layer != null && _layer.panel != null) return;
+        if (_data == null) { Detach(); return; }
+        if (_layer != null && _layer.panel != null && _cell != null && _cell.panel != null) return;
         var root = GameUi.Root();
-        if (root == null) return;
-        var title = GameUi.Child(root, "MenuTitle");
-        var body = GameUi.Child(root, "MenuBody");
+        var body = root == null ? null : GameUi.Child(root, "MenuBody");
+        var screen = body != null && body.childCount > 0 ? body[0] : null;
+        if (screen == null || screen.name != "PortalScreen") return;
+        var grid = GameUi.Find(screen, "GridLayoutElementContent", 0);
+        var cell = grid == null ? null : GameUi.Child(grid, "PortalAdaptiveContent");
+        if (cell == null || cell.childCount == 0) return;
+
+        Detach();
+        _cell = cell;
+        // Même police que le menu du jeu pour nos titres.
+        var title = GameUi.Child(root!, "MenuTitle");
         var buttons = title == null ? null : GameUi.Find(title, "ManagingClubButtons", 0);
-        // Pas de club (sans emploi, menu de démarrage) : pas de menu, on attend.
-        if (title == null || body == null || buttons == null) return;
+        var sample = buttons == null ? null : GameUi.Find(buttons, "text", 0);
+        if (sample != null) Affiche.FontSource = sample;
 
-        _nav?.RemoveFromHierarchy();
-        _layer?.RemoveFromHierarchy();
-        _body = body;
-
-        _nav = new VisualElement { name = "FMImmersionNav" };
-        _nav.style.justifyContent = Justify.Center;
-        _nav.style.paddingLeft = 14; _nav.style.paddingRight = 14;
-        _navText = Affiche.Text("FM IMMERSION", 15, Affiche.Text_, true);
-        _navText.style.borderBottomWidth = 2;
-        _navText.style.borderBottomColor = Affiche.Clear;
-        // Même police et même taille que les entrées du jeu.
-        var sample = GameUi.Find(buttons, "text", 0);
-        if (sample != null)
-        {
-            Affiche.FontSource = sample;
-            _navText.style.unityFontDefinition = sample.resolvedStyle.unityFontDefinition;
-            if (sample.resolvedStyle.fontSize > 6f) _navText.style.fontSize = sample.resolvedStyle.fontSize;
-        }
-        _nav.Add(_navText);
-        _nav.RegisterCallback<ClickEvent>((EventCallback<ClickEvent>)(_ =>
-        {
-            try { Show(true); } catch (Exception e) { Fail("menu", e); }
-        }));
-        buttons.Insert(0, _nav);
-
-        // Un clic ailleurs dans la barre du jeu : on rend la main au jeu (notre propre entrée rouvre aussitôt la page).
-        title.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ =>
-        {
-            try { if (_open) Show(false); } catch (Exception e) { Fail("menu", e); }
-        }), TrickleDown.TrickleDown);
-
-        _layer = new VisualElement { name = "FMImmersionPage", pickingMode = PickingMode.Position };
+        _layer = new VisualElement { name = "FMImmersionPortail", pickingMode = PickingMode.Position };
         _layer.style.position = Position.Absolute;
-        _layer.style.left = 0; _layer.style.right = 0; _layer.style.bottom = 0;
-        _layer.style.top = body.worldBound.y;
+        _layer.style.left = 0; _layer.style.right = 0; _layer.style.top = 0; _layer.style.bottom = 0;
         _layer.style.backgroundColor = Affiche.Night;
-        _layer.style.display = DisplayStyle.None;
-        var report = GameUi.Child(root, "ReportBody");
-        root.Insert(root.IndexOf(report ?? body) + 1, _layer);
-        Plugin.Log.LogInfo("FM Immersion : entrée ajoutée au menu du jeu.");
-        if (_open) Show(true);
+        _layer.style.overflow = Overflow.Hidden;
+        _layer.style.borderTopWidth = 3; _layer.style.borderTopColor = Affiche.Amber;
+        cell.Add(_layer);
+
+        // Le retour vers notre accueil quand le joueur regarde la vue du jeu : un petit bouton en haut à droite de la case.
+        _back = Affiche.Primary((_data?.Ui.Tabs.Home ?? "Jour de match").ToUpperInvariant() + " ›", () => View(false), e => Fail("clic", e));
+        _back.name = "FMImmersionRetour";
+        _back.style.position = Position.Absolute;
+        _back.style.right = 10; _back.style.top = 8;
+        cell.Add(_back);
+
+        Plugin.Log.LogInfo("FM Immersion : « Jour de match » installé dans le Portail du jeu.");
+        View(_game);
+    }
+
+    void Detach()
+    {
+        if (_cell != null && _cell.panel != null)
+        {
+            var n = _cell.childCount;
+            for (var i = 0; i < n; i++)
+            {
+                var c = _cell[i];
+                if (c != null && !(c.name ?? "").StartsWith("FMImmersion", StringComparison.Ordinal)) c.style.display = DisplayStyle.Flex;
+            }
+        }
+        _layer?.RemoveFromHierarchy();
+        _back?.RemoveFromHierarchy();
+        _layer = null; _back = null; _cell = null;
+    }
+
+    /// <summary>Vue du jeu (son contenu d'origine) ou notre « Jour de match » dans la case du Portail.</summary>
+    void View(bool game)
+    {
+        _game = game;
+        if (_cell == null || _layer == null || _back == null) return;
+        var n = _cell.childCount;
+        for (var i = 0; i < n; i++)
+        {
+            var c = _cell[i];
+            if (c == null) continue;
+            var name = c.name ?? "";
+            if (name.StartsWith("FMImmersion", StringComparison.Ordinal)) continue;
+            c.style.display = game ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+        _layer.style.display = game ? DisplayStyle.None : DisplayStyle.Flex;
+        _back.style.display = game ? DisplayStyle.Flex : DisplayStyle.None;
+        if (!game) Rebuild();
     }
 
     // ---------- construction ----------
@@ -176,7 +184,7 @@ public class TodayWindow : MonoBehaviour
             var bar = Affiche.Row();
             bar.style.backgroundColor = Affiche.Bar;
             bar.style.flexShrink = 0;
-            Affiche.Pad(bar, 28, 10);
+            Affiche.Pad(bar, 18, 6);
             if (d != null)
                 foreach (var (id, label) in new[] { ("today", d.Ui.Tabs.Home), ("gazette", d.Ui.Tabs.Gazette), ("breaking", d.Ui.Tabs.Breaking) })
                     bar.Add(Affiche.Nav(label, _tab == id, () => Go(id), e => Fail("clic", e)));
@@ -189,6 +197,7 @@ public class TodayWindow : MonoBehaviour
                 sub.style.marginRight = 18;
                 bar.Add(sub);
             }
+            bar.Add(Affiche.Ghost(d?.Ui.GameView.Length > 0 ? d.Ui.GameView : "Vue du jeu", () => View(true), e => Fail("clic", e)));
             _layer.Add(bar);
 
             if (d == null)
@@ -220,9 +229,9 @@ public class TodayWindow : MonoBehaviour
     {
         var c = new VisualElement();
         c.style.alignSelf = Align.Center;
-        c.style.width = new Length(52, LengthUnit.Percent);
-        c.style.minWidth = 620;
-        c.style.marginTop = 36;
+        c.style.width = new Length(64, LengthUnit.Percent);
+        c.style.minWidth = 560;
+        c.style.marginTop = 24;
         _layer!.Add(c);
         return c;
     }
@@ -238,7 +247,7 @@ public class TodayWindow : MonoBehaviour
         var hero = Affiche.Row();
         hero.style.alignItems = Align.Stretch;
         hero.style.flexGrow = 1.25f; hero.style.flexShrink = 1; hero.style.flexBasis = 0;
-        hero.style.paddingLeft = 48; hero.style.paddingRight = 28; hero.style.paddingTop = 30; hero.style.paddingBottom = 22;
+        hero.style.paddingLeft = 26; hero.style.paddingRight = 18; hero.style.paddingTop = 16; hero.style.paddingBottom = 14;
         _layer!.Add(hero);
 
         var left = new VisualElement();
@@ -255,14 +264,14 @@ public class TodayWindow : MonoBehaviour
             var top = p?.Top.Length > 0 ? p.Top : sep > 0 ? m.Headline[..sep] : m.Headline;
             var bottom = p?.Bottom.Length > 0 ? p.Bottom : sep > 0 ? m.Headline[(sep + 3)..] : "";
             var mineTop = p != null && p.Mine == "top";
-            var size = Math.Max(top.Length, bottom.Length) > 16 ? 52 : 70;
+            var size = Math.Max(top.Length, bottom.Length) > 16 ? 40 : 54;
             var t1 = Affiche.Big(top, size, mineTop ? Affiche.Amber : Affiche.Text_);
             t1.style.marginTop = 10;
             left.Add(t1);
             if (bottom.Length > 0) left.Add(Affiche.Big(bottom, size, mineTop ? Affiche.Text_ : Affiche.Amber));
 
             var chips = Affiche.Row();
-            chips.style.marginTop = 14; chips.style.marginBottom = 16;
+            chips.style.marginTop = 10; chips.style.marginBottom = 10;
             var first = true;
             if (p != null && p.Chips.Count > 0)
                 foreach (var c in p.Chips) { chips.Add(Affiche.Chip(c, first)); first = false; }
@@ -293,7 +302,7 @@ public class TodayWindow : MonoBehaviour
         var shown = 0;
         foreach (var it in d.Brief.Items)
         {
-            if (shown++ >= 4) break;
+            if (shown++ >= 3) break;
             var row = Affiche.Row();
             row.style.alignItems = Align.FlexStart;
             row.style.marginTop = 6;
@@ -319,7 +328,7 @@ public class TodayWindow : MonoBehaviour
         var cards = Affiche.Row();
         cards.style.alignItems = Align.Stretch;
         cards.style.flexGrow = 1; cards.style.flexShrink = 1; cards.style.flexBasis = 0;
-        cards.style.paddingLeft = 28; cards.style.paddingRight = 28; cards.style.paddingBottom = 18;
+        cards.style.paddingLeft = 18; cards.style.paddingRight = 18; cards.style.paddingBottom = 12;
         _layer.Add(cards);
 
         var g = d.Gazette;
@@ -442,7 +451,7 @@ public class TodayWindow : MonoBehaviour
         else
         {
             // Pas de photo (adversaire, ou pas de pack de visages) : l'initiale en très grand, en filigrane.
-            var init = Affiche.Text(f.Name.Length > 0 ? f.Name[..1].ToUpperInvariant() : "?", 150, accent, true);
+            var init = Affiche.Text(f.Name.Length > 0 ? f.Name[..1].ToUpperInvariant() : "?", 110, accent, true);
             init.style.unityTextAlign = TextAnchor.MiddleCenter;
             init.style.opacity = 0.35f;
             photo.Add(init);
@@ -687,4 +696,5 @@ sealed class TodayUi
     public string GazetteEmpty { get; init; } = "Pas encore de gazette pour cette partie.";
     public string MatchEmpty { get; init; } = "Pas de match prévu pour l'instant.";
     public string Wire { get; init; } = "Le fil";
+    public string GameView { get; init; } = "Vue du jeu";
 }

@@ -25,23 +25,56 @@ public class SkinChrome : MonoBehaviour
     int _errors, _tiles;
     float _next;
 
+    // Le grand balayage (tous les éléments de l'écran) coûte : on le fait quand l'écran change, deux fois juste après
+    // (le jeu remplit ses blocs en plusieurs temps), puis de loin en loin pour ce qui arrive plus tard (listes, onglets).
+    string _seen = "";
+    int _burst;
+    float _sweepAt;
+
     void Update()
     {
         if (_stopped || Time.unscaledTime < _next) return;
-        _next = Time.unscaledTime + 1f;
+        _next = Time.unscaledTime + 0.4f;
         try
         {
             var root = GameUi.Root();
             if (root == null) return;
             Bars(root);
             Survey(root);
-            foreach (var zone in new[] { "MenuBody", "ReportBody", "CardBody", "MenuBodyMatch" })
+            var key = ScreenKey(root);
+            if (key != _seen) { _seen = key; _burst = 3; _sweepAt = 0f; }
+            if (Time.unscaledTime < _sweepAt) return;
+            _sweepAt = Time.unscaledTime + (_burst > 0 ? 1.2f : 6f);
+            if (_burst > 0) _burst--;
+            foreach (var zone in Zones)
             {
                 var z = GameUi.Child(root, zone);
-                if (z != null) Tiles(z, 0);
+                if (z != null) Sweep(z, 0);
             }
         }
         catch (Exception e) { Fail(e); }
+    }
+
+    static readonly string[] Zones = { "MenuBody", "ReportBody", "CardBody", "Card", "MenuBodyMatch" };
+
+    /// <summary>L'écran du moment : le premier élément visible de chaque zone du jeu (écran, rapport, fiche).</summary>
+    static string ScreenKey(VisualElement root)
+    {
+        var key = "";
+        foreach (var zone in Zones)
+        {
+            var z = GameUi.Child(root, zone);
+            if (z == null) continue;
+            var n = z.childCount;
+            for (var i = 0; i < n; i++)
+            {
+                var c = z[i];
+                if (c == null || c.worldBound.width < 1f) continue;
+                key += (key.Length > 0 ? "+" : "") + c.name;
+                break;
+            }
+        }
+        return key;
     }
 
     void Bars(VisualElement root)
@@ -78,55 +111,129 @@ public class SkinChrome : MonoBehaviour
         }
     }
 
-    // Les blocs du jeu : « layout-block-base-container » et « layout-tile-base-container », avec parfois un cadre à part
-    // (« Border_TIle », « Tile_Border »). On ne redescend pas loin dans un bloc déjà habillé : le parcours reste court
-    // même sur un écran de plusieurs milliers d'éléments.
-    void Tiles(VisualElement e, int depth, int inside = 0)
+    // Les panneaux du jeu se reconnaissent à leur style calculé plus qu'à leur nom (relevés du 19/12/2026 : Portail,
+    // Effectif, Tactiques) : un fond sombre, des angles arrondis de 8 et un filet clair. Règles, sur tout élément visible :
+    // - angles arrondis (2 à 9) : angles vifs, sauf les pastilles et les ronds (arrondi proche de la demi-hauteur) ;
+    // - grand panneau sombre arrondi : fond bleu nuit, filet discret, liseré ambre en tête ;
+    // - cases de la grille des écrans d'accueil (« GridLayoutElementContent ») : même panneau, posé derrière la case,
+    //   et l'image de fond arrondie du jeu retirée ;
+    // - titres des blocs (« Heading ») : en ambre, lettres espacées.
+    void Sweep(VisualElement e, int depth)
     {
-        if (depth > 60) return;
+        if (depth > 70) return;
         var n = e.childCount;
         for (var i = 0; i < n; i++)
         {
             var c = e[i];
             if (c == null) continue;
-            var name = c.name;
-            var block = name == "layout-block-base-container" || name == "layout-tile-base-container";
-            var frame = name == "Border_TIle" || name == "Tile_Border";
-            if ((block || frame) && !c.ClassListContains(Done))
+            var name = c.name ?? "";
+            if (name.StartsWith("FMImmersion", StringComparison.Ordinal) || name == Back) continue;
+            var st = c.resolvedStyle;
+            var w = st.width;
+            var h = st.height;
+            // Caché ou pas encore mis en page : rien à habiller dessous pour l'instant.
+            if (!(w >= 1f) || !(h >= 1f)) continue;
+            if (name == "GridLayoutElementContent") Grid(c);
+            else if (name == "Heading") Heading(c);
+            var rad = st.borderTopLeftRadius;
+            if (rad >= 2f && rad <= 9.5f && Math.Min(w, h) > rad * 2.6f && !c.ClassListContains(Done))
             {
                 c.AddToClassList(Done);
                 Affiche.Round(c, 0);
-                if (block)
+                var bg = st.backgroundColor;
+                // Les panneaux sombres seulement : un terrain vert ou un bouton coloré garde sa couleur.
+                if (rad >= 6f && w > 150f && h > 60f && bg.a > 0.3f && bg.r < 0.2f && bg.g < 0.2f && bg.g <= bg.b + 0.02f)
                 {
-                    c.style.backgroundColor = Tile;
-                    Affiche.Border(c, Affiche.Line, 1);
-                    c.style.borderTopWidth = 3;
-                    c.style.borderTopColor = Affiche.Amber;
+                    Panel(c);
+                    if (_tiles++ == 0) Plugin.Log.LogInfo($"Skin FM Immersion : premier panneau habillé ({name}, {w:0}x{h:0}).");
                 }
-                if (_tiles++ == 0) Plugin.Log.LogInfo($"Skin FM Immersion : premier bloc habillé ({name}).");
             }
-            var deep = block || frame ? 1 : inside > 0 ? inside + 1 : 0;
-            if (deep <= 6) Tiles(c, depth + 1, deep);
+            Sweep(c, depth + 1);
         }
+    }
+
+    static void Panel(VisualElement c)
+    {
+        c.style.backgroundColor = Tile;
+        Affiche.Border(c, Affiche.Line, 1);
+        c.style.borderTopWidth = 3;
+        c.style.borderTopColor = Affiche.Amber;
+    }
+
+    const string Back = "FMImmersionFond";
+    const string NoImage = "fmi-image-retiree";
+    int _cells;
+
+    void Grid(VisualElement grid)
+    {
+        var n = grid.childCount;
+        for (var i = 0; i < n; i++)
+        {
+            var cell = grid[i];
+            if (cell == null || cell.ClassListContains(Done)) continue;
+            var st = cell.resolvedStyle;
+            if (!(st.width > 100f) || !(st.height > 60f)) continue;
+            cell.AddToClassList(Done);
+            var back = new VisualElement { name = Back, pickingMode = PickingMode.Ignore };
+            back.style.position = Position.Absolute;
+            back.style.left = 0; back.style.right = 0; back.style.top = 0; back.style.bottom = 0;
+            Panel(back);
+            cell.Insert(0, back);
+            Unframe(cell, st.width, st.height, 0);
+            if (_cells++ == 0) Plugin.Log.LogInfo($"Skin FM Immersion : première case de grille habillée ({cell.name}).");
+        }
+    }
+
+    /// <summary>Dans une case : les éléments de la taille de la case qui portent le cadre arrondi du jeu le perdent.</summary>
+    void Unframe(VisualElement e, float w, float h, int depth)
+    {
+        if (depth > 9) return;
+        var n = e.childCount;
+        for (var i = 0; i < n; i++)
+        {
+            var c = e[i];
+            if (c == null || c.name == Back) continue;
+            var st = c.resolvedStyle;
+            if (Math.Abs(st.width - w) > 4f || Math.Abs(st.height - h) > 4f) continue;
+            var img = st.backgroundImage;
+            if (img.sprite != null || img.texture != null)
+            {
+                c.style.backgroundImage = new StyleBackground(StyleKeyword.None);
+                c.AddToClassList(NoImage);
+            }
+            if (st.backgroundColor.a > 0.01f) c.style.backgroundColor = Affiche.Clear;
+            if (st.borderTopWidth > 0.1f) Affiche.Border(c, Affiche.Clear, 0);
+            if (st.borderTopLeftRadius > 0.1f) Affiche.Round(c, 0);
+            c.AddToClassList(Done);
+            Unframe(c, w, h, depth + 1);
+        }
+    }
+
+    void Heading(VisualElement head)
+    {
+        if (head.ClassListContains(Done) || head.childCount == 0) return;
+        head.AddToClassList(Done);
+        var t = head[0];
+        if (t == null) return;
+        t.style.color = Affiche.Amber;
+        t.style.letterSpacing = 1.5f;
     }
 
     // ---------- relevé des écrans (diagnostic) ----------
 
     // Pour dessiner le skin écran par écran sans tâtonner : à chaque changement d'écran, deux secondes plus tard, le
-    // plugin note dans BepInEx\config\fmimmersion-skin-releves\<écran>.json les éléments de l'écran avec leur nom, leur
+    // plugin note dans BepInEx\config\fmimmersion-skin-releves-2\<écran>.json les éléments de l'écran avec leur nom, leur
     // type, leur place et leur style calculé (fond, arrondi, bordure). Lecture seule, un fichier par écran.
     string _screen = "";
     float _dumpAt = -1f;
 
     void Survey(VisualElement root)
     {
-        var body = GameUi.Child(root, "MenuBody");
-        var first = body != null && body.childCount > 0 ? body[0] : null;
-        var name = first?.name ?? "";
+        var name = ScreenKey(root);
         if (name != _screen) { _screen = name; _dumpAt = Time.unscaledTime + 2f; return; }
         if (_dumpAt < 0 || Time.unscaledTime < _dumpAt || name.Length == 0) return;
         _dumpAt = -1f;
-        var dir = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "fmimmersion-skin-releves");
+        var dir = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "fmimmersion-skin-releves-2");
         var file = System.IO.Path.Combine(dir, Safe(name) + ".json");
         if (System.IO.File.Exists(file)) return;
         var sb = new System.Text.StringBuilder(200_000);
@@ -159,6 +266,10 @@ public class SkinChrome : MonoBehaviour
             sb.Append(",\"r\":[").Append(F(r.x)).Append(',').Append(F(r.y)).Append(',').Append(F(r.width)).Append(',').Append(F(r.height)).Append(']');
             var bg = st.backgroundColor;
             if (bg.a > 0.01f) sb.Append(",\"bg\":\"").Append(Hex(bg)).Append('"');
+            var img = st.backgroundImage;
+            if (img.sprite != null || img.texture != null) sb.Append(",\"img\":1");
+            if (e.ClassListContains(NoImage)) sb.Append(",\"img\":2");
+            if (e.ClassListContains(Done)) sb.Append(",\"h\":1");
             if (st.borderTopLeftRadius > 0.1f) sb.Append(",\"rad\":").Append(F(st.borderTopLeftRadius));
             if (st.borderTopWidth > 0.1f) sb.Append(",\"bw\":").Append(F(st.borderTopWidth)).Append(",\"bc\":\"").Append(Hex(st.borderTopColor)).Append('"');
             if (e.GetIl2CppType().Name.Contains("Text") || e.GetIl2CppType().Name == "Label")
