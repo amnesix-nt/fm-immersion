@@ -196,6 +196,9 @@ public sealed class Recrue
         return f;
     }
 
+    /// <summary>Couleur d'une conclusion : « info » reste bleu (une doublure possible n'est pas un inconnu).</summary>
+    static Color TC2(string tone) => ToneCol(tone);
+
     static Color TC(string tone) => tone == "info" ? Mute : ToneCol(tone);
 
     /// <summary>Un bloc de preuves : titre, verdict en tampon, puis une ligne par fait (pastille, libellé, valeur).</summary>
@@ -274,304 +277,309 @@ public sealed class Recrue
             var tx0 = 14f + fs + 10f;
             var l1 = (CardH - 44f) / 2f;
             L.Add(T(q.Name, tx0, cy + l1, 232f - tx0, 16, 12.5f, White, true));
-            if (q.Price.Length > 0) L.Add(T(q.Price, 232, cy + l1, 80, 16, 11, q.PriceTone == "bad" ? Red : Soft, true, TextAnchor.MiddleRight));
+            if (q.Price.Length > 0) L.Add(T(q.Price, 214, cy + l1, 80, 16, 11, q.PriceTone == "bad" ? Red : Soft, true, TextAnchor.MiddleRight));
             L.Add(T(q.Sub, tx0, cy + l1 + 15, 312f - tx0, 14, 10, Soft));
-            // Troisième ligne : ce qu'il apporte au onze, puis ce qu'il vaut.
-            var vl = T(q.Verdict.ToUpperInvariant(), tx0, cy + l1 + 30, 150, 13, 9.5f, qt, true);
+            // Troisième ligne : la conclusion de l'adjoint (0.20.0), puis ce qu'il apporte au onze. Une seule couleur
+            // par joueur, celle de la conclusion : avant, la lettre de projet prenait la couleur d'un autre jugement.
+            var mark = q.Call != null && q.Call.Label.Length > 0 ? TC2(q.Call.Tone) : q.Worth != null ? TC2(q.Worth.Tone) : qt;
+            var l3 = q.Call != null && q.Call.Label.Length > 0 ? q.Call.Label : q.Worth != null && q.Worth.Verdict.Length > 0 ? q.Worth.Verdict : q.Verdict;
+            var vl = T(l3.ToUpperInvariant(), tx0, cy + l1 + 30, 150, 13, 9.5f, mark, true);
             vl.style.letterSpacing = 1.1f * S;
             L.Add(vl);
-            if (q.Worth != null && q.Worth.Verdict.Length > 0)
-            {
-                var wx = tx0 + q.Verdict.Length * 7.4f + 14f;
-                var wv = T("· " + q.Worth.Verdict.ToUpperInvariant(), wx, cy + l1 + 30, 312f - wx, 13, 9.5f, ToneCol(q.Worth.Tone), true);
-                wv.style.letterSpacing = 0.8f * S;
-                L.Add(wv);
-            }
-            if (q.Grade.Length > 0) L.Add(T(q.Grade, 318, cy + (CardH - 40f) / 2f, 40, 40, 26, qt, true, TextAnchor.MiddleCenter));
+            if (l3 != q.Verdict) L.Add(T("· " + q.Verdict, tx0 + l3.Length * 6.6f + 12f, cy + l1 + 30, 120, 13, 9.5f, Soft));
+            var big = q.Worth != null && q.Worth.Fit.Length > 0 ? q.Worth.Fit : q.Grade;
+            if (big.Length > 0) L.Add(T(big, 300, cy + (CardH - 40f) / 2f, 60, 40, big.Length > 2 ? 19 : 26, mark, true, TextAnchor.MiddleCenter));
             // Le liseré de droite dit la fiabilité.
             if (q.Trust != null) L.Add(B(RailW - 4, cy + 6, 3, CardH - 12, q.Trust.Tone == "info" ? Mute : ToneCol(q.Trust.Tone)));
             cy += CardH;
         }
 
-        // Au centre : le joueur en vignette, puis la donnée (0.17.0 : la grande tête ne disait rien).
-        var tag = T((d.Title + (p.Grade.Length > 0 ? "  ·  " + d.Ui.Grade.Replace("{0}", p.Grade) : "")).ToUpperInvariant(), 400, 14, 780, 18, 11, new Color(0.5f, 0.71f, 0.9f, 1f), true);
-        tag.style.letterSpacing = 3f * S;
-        L.Add(tag);
-        L.Add(Face(p.Face, 400, 40, 132, new Color(1f, 1f, 1f, 0.03f)));
+        // 0.20.0, « trois questions » : un bandeau (qui est-il, la décision en cinq tuiles), puis trois colonnes qui
+        // répondent chacune à une question : est-ce un bon coup, est-il meilleur que le mien, peut-on le prendre.
+        var soft = new Color(0.9f, 0.92f, 0.94f, 1f);
+        var panel = new Color(0.027f, 0.043f, 0.063f, 0.82f);
+
+        // --- Le bandeau ---
+        L.Add(Face(p.Face, 400, 12, 100, new Color(1f, 1f, 1f, 0.03f)));
         var cut = p.Name.LastIndexOf(' ');
         var first = cut > 0 ? p.Name[..cut] : "";
         var last = cut > 0 ? p.Name[(cut + 1)..] : p.Name;
-        if (first.Length > 0) L.Add(T(first.ToUpperInvariant(), 548, 38, 640, 26, 19, new Color(0.62f, 0.79f, 0.93f, 1f), true));
-        var size = Math.Min(60f, 640f / Math.Max(1, last.Length) / 0.62f);
-        L.Add(T(last.ToUpperInvariant(), 545, 60, 650, 70, size, White, true));
-        var cx = 548f;
-        foreach (var chip in p.Chips)
-        {
-            var cw = 20f + chip.Length * 6.5f;
-            if (cx + cw > 1196f) break;
-            var c = T(chip, cx, 138, cw, 24, 11.5f, Ink, false, TextAnchor.MiddleCenter, new Color(0.027f, 0.043f, 0.063f, 0.7f));
-            Border(c, new Color(0.165f, 0.212f, 0.267f, 1f));
-            L.Add(c);
-            cx += cw + 6f;
-        }
-        // Le verdict : une bannière en biais à la couleur du verdict, la phrase de l'adjoint dessous.
-        L.Add(Img(B(386, 184, 810, 46, Bg), Banner(), tone));
+        if (first.Length > 0) L.Add(T(first.ToUpperInvariant(), 514, 8, 300, 20, 14, new Color(0.62f, 0.79f, 0.93f, 1f), true));
+        var size = Math.Min(42f, 300f / Math.Max(1, last.Length) / 0.6f);
+        L.Add(T(last.ToUpperInvariant(), 512, first.Length > 0 ? 24 : 12, 310, 48, size, White, true));
+        // Ce qu'il apporte au onze, en pastille, puis ses étiquettes sur la même ligne.
         var head = p.Verdict + (p.Pos.Length > 0 ? " · " + p.Pos : "");
-        var vd = T(head.ToUpperInvariant(), 418, 184, 560, 46, 25, Bg, true);
+        var vw = Math.Min(240f, 20f + head.Length * 8f);
+        var vd = T(head.ToUpperInvariant(), 514, 66, vw, 22, 12, Bg, true, TextAnchor.MiddleCenter, tone);
         vd.style.letterSpacing = 1f * S;
         L.Add(vd);
-        var say = T("« " + p.Line + " »", 400, 238, 790, 24, 14, new Color(0.9f, 0.92f, 0.94f, 1f));
-        say.style.unityFontStyleAndWeight = FontStyle.Italic;
-        L.Add(say);
-
-        // La décision d'abord (0.19.0) : cinq réponses courtes, colorées, avant toute preuve.
-        var keys = new List<(string Label, string Value, Color Col)>();
-        if (p.Worth != null && p.Worth.Fit.Length > 0) keys.Add((d.Ui.KLevel, p.Worth.Fit, p.Worth.Rows.Count > 0 ? TC(p.Worth.Rows[0].Tone) : Sky));
-        if (p.Worth != null && p.Worth.Verdict.Length > 0) keys.Add((d.Ui.KWorth, p.Worth.Verdict, TC(p.Worth.Tone)));
-        if (p.Trust != null && p.Trust.Verdict.Length > 0) keys.Add((d.Ui.KTrust, p.Trust.Verdict, TC(p.Trust.Tone)));
-        if (p.Grade.Length > 0) keys.Add((d.Ui.KProject, p.Grade, p.Grade is "A" or "B" ? Green : p.Grade == "C" ? Amber : Red));
-        if (p.Identity.Count > 0)
+        var cx = 514f;
+        foreach (var chip in p.Chips.Take(5))
         {
-            var ok = p.Identity.Count(r => r.Ok == true); var no = p.Identity.Count(r => r.Ok == false);
-            keys.Add((d.Ui.KIdentity, ok + " / " + p.Identity.Count, no * 2 >= p.Identity.Count ? Red : no > 0 ? Amber : ok > 0 ? Green : Mute));
+            var cw = 14f + Math.Min(chip.Length, 20) * 6f;
+            if (cx + cw > 826f) break;
+            var c = T(chip, cx, 92, cw, 20, 10, Ink, false, TextAnchor.MiddleCenter, panel);
+            Border(c, new Color(0.165f, 0.212f, 0.267f, 1f));
+            L.Add(c);
+            cx += cw + 4f;
         }
-        if (keys.Count > 0)
+        // La conclusion de l'adjoint (0.20.0) : une consigne, en bloc plein, et sa raison. Sans elle, sa phrase.
+        if (p.Call != null && p.Call.Label.Length > 0)
         {
-            var kw = (796f - (keys.Count - 1) * 10f) / keys.Count;
-            for (var i = 0; i < keys.Count; i++)
-            {
-                var kx = 400f + i * (kw + 10f);
-                L.Add(B(kx, 272, kw, 66, new Color(0.027f, 0.043f, 0.063f, 0.82f)));
-                L.Add(B(kx, 272, kw, 3, keys[i].Col));
-                var kl = T(keys[i].Label.ToUpperInvariant(), kx + 10, 279, kw - 20, 14, 9.5f, Soft, true);
-                kl.style.letterSpacing = 1.8f * S;
-                L.Add(kl);
-                var len = keys[i].Value.Length;
-                var kv = T(len > 12 ? keys[i].Value : keys[i].Value.ToUpperInvariant(), kx + 10, 293, kw - 20, 42, len <= 5 ? 28 : len <= 12 ? 17 : 13, keys[i].Col, true);
-                kv.style.whiteSpace = WhiteSpace.Normal;
-                L.Add(kv);
-            }
-        }
-
-        // Tous ses attributs par famille, face au joueur du duel : vert s'il est meilleur, rouge s'il est moins bon.
-        // Sous la dernière famille, la fiabilité : ce qu'on sait, et ce qu'on ne sait pas.
-        var GY = keys.Count > 0 ? 350f : 276f;
-        var by = H - 50f;
-        var groups = p.Attrs.Take(3).ToList();
-        var slots = Math.Max(15, groups.Count == 0 ? 15 : groups.Max(g => g.Rows.Count) + 1);
-        var gh = Math.Clamp((by - 10f - GY) / slots, 19f, 34f);
-        var gfs = gh >= 28f ? 14f : gh >= 23f ? 13f : 12f;
-        const float GW = 256f;
-        var lastX = 400f; var lastY = GY;
-        for (var gi = 0; gi < groups.Count; gi++)
-        {
-            var g = groups[gi];
-            var gx = 400f + gi * (GW + 16f);
-            L.Add(C(g.Group, gx, GY + (gh - 18f) / 2f, GW, Amber));
-            L.Add(B(gx, GY + gh - 1, GW, 1, new Color(1f, 0.71f, 0.278f, 0.35f)));
-            var gy = GY + gh;
-            foreach (var r in g.Rows)
-            {
-                if (gy + gh > by - 4f) break;
-                var better = r.B.HasValue && r.A > r.B.Value; var worse = r.B.HasValue && r.A < r.B.Value;
-                L.Add(B(gx, gy + gh - 1, GW, 1, new Color(1f, 1f, 1f, 0.045f)));
-                if (r.Key) L.Add(B(gx, gy + gh / 2f - 3f, 6, 6, Amber));
-                L.Add(T(r.Label, gx + 12, gy, GW - 100, gh, gfs - 1f, r.Key ? White : Soft, r.Key));
-                if (better || worse) L.Add(B(gx + GW - 84, gy + 2, 40, gh - 4, better ? new Color(0.247f, 0.749f, 0.498f, 0.16f) : new Color(0.878f, 0.322f, 0.322f, 0.18f)));
-                L.Add(T(r.A.ToString(), gx + GW - 84, gy, 40, gh, gfs + 2f, better ? Green : worse ? Red : White, true, TextAnchor.MiddleCenter));
-                if (r.B.HasValue) L.Add(T(r.B.Value.ToString(), gx + GW - 38, gy, 34, gh, gfs - 1f, Mute, false, TextAnchor.MiddleRight));
-                gy += gh;
-            }
-            lastX = gx; lastY = gy;
-        }
-        var bx = 400f;
-        if (d.Players.Count > 1)
-        {
-            var nw = 40f + d.Ui.Next.Length * 9f;
-            var next = T(d.Ui.Next.ToUpperInvariant(), bx, by, nw, 36, 12.5f, Bg, true, TextAnchor.MiddleCenter, Amber);
-            next.style.letterSpacing = 1.4f * S;
-            next.pickingMode = PickingMode.Position;
-            next.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => Select((_sel + 1) % Math.Max(1, d.Players.Count))));
-            L.Add(next);
-            bx += nw + 10f;
-        }
-        var gw = 40f + d.Ui.Game.Length * 9f;
-        var game = T(d.Ui.Game.ToUpperInvariant(), bx, by, gw, 36, 12.5f, Ink, true, TextAnchor.MiddleCenter, new Color(0.027f, 0.043f, 0.063f, 0.7f));
-        game.style.letterSpacing = 1.4f * S;
-        game.pickingMode = PickingMode.Position;
-        Border(game, Mute);
-        game.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { _gameView = true; _scanAt = 0f; }));
-        L.Add(game);
-
-        // Le duel au poste.
-        const float DX = 1220f, DW = 500f;
-        L.Add(C(d.Ui.Duel, DX, 14, DW, Amber));
-        var duel = p.Duel;
-        var dy = 110f;
-        if (duel != null && duel.Rows.Count > 0)
-        {
-            // En-tête sur une ligne (0.19.0) : les deux vignettes, les noms, le score du duel.
-            var overLast = duel.Over.LastIndexOf(' ') > 0 ? duel.Over[(duel.Over.LastIndexOf(' ') + 1)..] : duel.Over;
-            L.Add(Face(p.Face, DX, 40, 44, Head));
-            L.Add(B(DX, 84, 44, 2, Amber));
-            L.Add(T(last.ToUpperInvariant(), DX + 54, 40, 140, 26, 15, White, true));
-            L.Add(T(d.Ui.Target, DX + 54, 64, 140, 16, 10.5f, Soft));
-            L.Add(Face(p.OverFace, DX + DW - 44, 40, 44, Head));
-            L.Add(B(DX + DW - 44, 84, 44, 2, Sky));
-            L.Add(T(overLast.ToUpperInvariant(), DX + DW - 194, 40, 140, 26, 15, White, true, TextAnchor.MiddleRight));
-            L.Add(T(duel.OverSub, DX + DW - 194, 64, 140, 16, 10.5f, Soft, false, TextAnchor.MiddleRight));
-            L.Add(T(duel.Won.ToString(), DX + 170, 38, 60, 48, 38, Amber, true, TextAnchor.MiddleRight));
-            L.Add(T("–", DX + 232, 38, 36, 48, 24, Mute, true, TextAnchor.MiddleCenter));
-            L.Add(T(duel.Lost.ToString(), DX + 270, 38, 60, 48, 38, Sky, true, TextAnchor.MiddleLeft));
-            var ry = 96f;
-            const float BarW = 150f;
-            var proofs = (p.Worth?.Rows.Count > 0 ? p.Worth.Rows.Count + 1 : 0) + (p.Trust?.Rows.Count > 0 ? p.Trust.Rows.Count + 1 : 0);
-            var RH = Math.Clamp((H - ry - 64f - proofs * 27f - 20f) / Math.Max(1, duel.Rows.Count), 24f, 44f);
-            foreach (var r in duel.Rows)
-            {
-                L.Add(B(DX, ry, DW, 1, new Color(1f, 1f, 1f, 0.05f)));
-                var aw = r.A > r.B; var bw = r.B > r.A;
-                L.Add(T(r.A.ToString(), DX, ry, 28, RH, 16, aw ? White : bw ? Mute : Soft, true, TextAnchor.MiddleCenter));
-                L.Add(B(DX + 36, ry + RH / 2f - 4f, BarW, 7, Track));
-                var fa = BarW * Math.Clamp(r.A, 0, 20) / 20f;
-                L.Add(B(DX + 36 + BarW - fa, ry + RH / 2f - 4f, fa, 7, aw ? Amber : Mute));
-                L.Add(T(r.Label, DX + 36 + BarW, ry, DW - 2 * (36 + BarW), RH, 12.5f, new Color(0.65f, 0.69f, 0.73f, 1f), false, TextAnchor.MiddleCenter));
-                L.Add(B(DX + DW - 36 - BarW, ry + RH / 2f - 4f, BarW, 7, Track));
-                L.Add(B(DX + DW - 36 - BarW, ry + RH / 2f - 4f, BarW * Math.Clamp(r.B, 0, 20) / 20f, 7, bw ? Sky : Mute));
-                L.Add(T(r.B.ToString(), DX + DW - 28, ry, 28, RH, 16, bw ? White : aw ? Mute : Soft, true, TextAnchor.MiddleCenter));
-                ry += RH;
-            }
-            L.Add(B(DX, ry + 12, 3, 44, tone));
-            var sum = T(duel.Summary, DX + 14, ry + 12, DW - 14, 44, 12.5f, new Color(0.9f, 0.92f, 0.94f, 1f), false, TextAnchor.MiddleLeft, new Color(0.027f, 0.043f, 0.063f, 0.75f));
-            sum.style.whiteSpace = WhiteSpace.Normal;
-            sum.style.paddingLeft = 10 * S; sum.style.paddingRight = 10 * S;
-            L.Add(sum);
-            dy = ry + 68f;
+            var cc = TC2(p.Call.Tone);
+            L.Add(B(838, 12, 300, 100, new Color(cc.r, cc.g, cc.b, 0.16f)));
+            L.Add(B(838, 12, 5, 100, cc));
+            var ct = T(d.Ui.Adjoint.ToUpperInvariant(), 856, 18, 270, 14, 9.5f, Soft, true);
+            ct.style.letterSpacing = 1.8f * S;
+            L.Add(ct);
+            L.Add(T(p.Call.Label.ToUpperInvariant(), 856, 32, 276, 36, p.Call.Label.Length > 14 ? 20 : 26, cc, true));
+            var why = T(p.Call.Why, 856, 68, 274, 40, 11.5f, soft, false, TextAnchor.UpperLeft);
+            why.style.whiteSpace = WhiteSpace.Normal;
+            L.Add(why);
         }
         else
         {
-            var none = T(p.Line, DX, 44, DW, 60, 13, Soft, false, TextAnchor.UpperLeft);
-            none.style.whiteSpace = WhiteSpace.Normal;
-            L.Add(none);
+            var say = T("« " + p.Line + " »", 838, 14, 296, 96, 12.5f, soft, false, TextAnchor.UpperLeft);
+            say.style.unityFontStyleAndWeight = FontStyle.Italic;
+            say.style.whiteSpace = WhiteSpace.Normal;
+            L.Add(say);
         }
 
-        // Les preuves, sous le duel : ce qu'il vaut, puis si on peut compter sur lui.
-        var prh = Math.Clamp((H - dy - 14f) / Math.Max(1, (p.Worth?.Rows.Count ?? 0) + (p.Trust?.Rows.Count ?? 0) + 2.6f), 20f, 30f);
-        if (p.Worth != null && p.Worth.Rows.Count > 0) dy = Proof(L, d.Ui.Worth, p.Worth.Verdict, p.Worth.Tone, p.Worth.Rows, DX, dy, DW, prh, H) + prh * 0.6f;
-        if (p.Trust != null && p.Trust.Rows.Count > 0) Proof(L, d.Ui.Trust, p.Trust.Verdict, p.Trust.Tone, p.Trust.Rows, DX, dy, DW, prh, H);
+        // La décision : cinq réponses courtes et colorées, chacune avec sa raison en petit.
+        var keys = new List<(string Label, string Value, string Why, Color Col)>();
+        if (p.Worth != null && p.Worth.Fit.Length > 0) keys.Add((d.Ui.KLevel, p.Worth.Fit, p.Worth.Rows.Count > 0 ? p.Worth.Rows[0].Value : "", p.Worth.Rows.Count > 0 ? TC(p.Worth.Rows[0].Tone) : Sky));
+        if (p.Worth != null && p.Worth.Verdict.Length > 0) keys.Add((d.Ui.KWorth, p.Worth.Verdict, p.Price, TC(p.Worth.Tone)));
+        if (p.Trust != null && p.Trust.Verdict.Length > 0)
+        {
+            var worst = p.Trust.Rows.FirstOrDefault(r => r.Tone == "bad") ?? p.Trust.Rows.FirstOrDefault(r => r.Tone == "warn");
+            keys.Add((d.Ui.KTrust, p.Trust.Verdict, worst != null ? worst.Label + " : " + worst.Value : "", TC(p.Trust.Tone)));
+        }
+        if (p.Grade.Length > 0) keys.Add((d.Ui.KProject, p.Grade, "", p.Grade is "A" or "B" ? Green : p.Grade == "C" ? Amber : Red));
+        if (p.Identity.Count > 0)
+        {
+            var ok = p.Identity.Count(r => r.Ok == true); var no = p.Identity.Count(r => r.Ok == false);
+            keys.Add((d.Ui.KIdentity, ok + " / " + p.Identity.Count, "", no * 2 >= p.Identity.Count ? Red : no > 0 ? Amber : ok > 0 ? Green : Mute));
+        }
+        const float KX = 1150f, KR = 2240f;
+        if (keys.Count > 0)
+        {
+            var kw = (KR - KX - (keys.Count - 1) * 8f) / keys.Count;
+            for (var i = 0; i < keys.Count; i++)
+            {
+                var kx = KX + i * (kw + 8f);
+                L.Add(B(kx, 12, kw, 100, panel));
+                L.Add(B(kx, 12, kw, 4, keys[i].Col));
+                var kl = T(keys[i].Label.ToUpperInvariant(), kx + 12, 22, kw - 24, 14, 10, Soft, true);
+                kl.style.letterSpacing = 1.8f * S;
+                L.Add(kl);
+                var len = keys[i].Value.Length;
+                var kv = T(len > 12 ? keys[i].Value : keys[i].Value.ToUpperInvariant(), kx + 12, 38, kw - 24, 44, len <= 5 ? 32 : len <= 12 ? 20 : 14.5f, keys[i].Col, true);
+                kv.style.whiteSpace = WhiteSpace.Normal;
+                L.Add(kv);
+                if (keys[i].Why.Length > 0) L.Add(T(keys[i].Why, kx + 12, 86, kw - 24, 18, 10.5f, Soft));
+            }
+        }
+        L.Add(B(400, 122, KR - 400, 1, Rule));
 
-        // À droite : sa place sur le terrain, l'identité du club, l'argent.
-        var RX = 1760f; var RW = 2258f - 18f - RX;
-        var ry2 = 44f;
+        const float Top = 134f;
+        var by = H - 50f;
+
+        // --- Colonne 1 : est-ce un bon coup ? Son niveau chez nous, ses stats de match, la note de l'adjoint. ---
+        const float AX = 400f, AW = 540f;
+        var ay = Top;
+        if (p.Worth != null && p.Worth.Rows.Count > 0) ay = Proof(L, d.Ui.Worth, p.Worth.Verdict, p.Worth.Tone, p.Worth.Rows, AX, ay, AW, 27f, H) + 18f;
         if (p.Data != null && p.Data.Rows.Count > 0)
         {
-            // Ses stats de match (0.19.0) remplacent le terrain : chaque stat située dans notre ligne, en barre.
-            L.Add(C(d.Ui.Data, RX, 14, 230, Amber));
-            L.Add(T(p.Data.Minutes + (p.Pitch != null && p.Pitch.Label.Length > 0 ? "  ·  " + p.Pitch.Label : ""), RX + 230, 14, RW - 230, 18, 11, Soft, false, TextAnchor.MiddleRight));
-            L.Add(B(RX, 38, RW, 1, new Color(1f, 0.71f, 0.278f, 0.35f)));
-            const float SR = 23f;
+            L.Add(C(d.Ui.Data, AX, ay + 4, 230, Amber));
+            L.Add(T(p.Data.Minutes, AX + 230, ay + 4, AW - 230, 18, 11, Soft, false, TextAnchor.MiddleRight));
+            L.Add(B(AX, ay + 26, AW, 1, new Color(1f, 0.71f, 0.278f, 0.35f)));
+            ay += 28f;
+            var room = by + 40f - ay - (p.Parts.Length > 0 ? 160f : 0f);
+            var SR = Math.Clamp(room / Math.Max(1, Math.Min(12, p.Data.Rows.Count)), 19f, 26f);
             foreach (var r in p.Data.Rows.Take(12))
             {
+                if (ay + SR > H) break;
                 var sc = r.Tone == "good" ? Green : r.Tone == "bad" ? Red : White;
-                L.Add(B(RX, ry2 + SR - 1, RW, 1, new Color(1f, 1f, 1f, 0.045f)));
-                L.Add(T(r.Label, RX, ry2, 196, SR, 12, Soft));
-                L.Add(T(r.Value, RX + 196, ry2, 74, SR, 13, sc, true, TextAnchor.MiddleRight));
+                L.Add(B(AX, ay + SR - 1, AW, 1, new Color(1f, 1f, 1f, 0.045f)));
+                L.Add(T(r.Label, AX, ay, 200, SR, 12, Soft));
+                L.Add(T(r.Value, AX + 200, ay, 70, SR, 13, sc, true, TextAnchor.MiddleRight));
                 if (r.Rank.HasValue)
                 {
-                    var bw = RW - 286f;
-                    L.Add(B(RX + 286, ry2 + SR / 2f - 3f, bw, 6, Track));
-                    L.Add(B(RX + 286, ry2 + SR / 2f - 3f, Math.Max(3f, bw * Math.Clamp(r.Rank.Value, 0f, 1f)), 6, r.Tone == "good" ? Green : r.Tone == "bad" ? Red : Sky));
-                    L.Add(B(RX + 286 + bw / 2f, ry2 + SR / 2f - 5f, 1, 10, Mute));
+                    var bw = AW - 290f;
+                    L.Add(B(AX + 290, ay + SR / 2f - 3f, bw, 6, Track));
+                    L.Add(B(AX + 290, ay + SR / 2f - 3f, Math.Max(3f, bw * Math.Clamp(r.Rank.Value, 0f, 1f)), 6, r.Tone == "good" ? Green : r.Tone == "bad" ? Red : Sky));
+                    L.Add(B(AX + 290 + bw / 2f, ay + SR / 2f - 5f, 1, 10, Mute));
                 }
-                ry2 += SR;
+                ay += SR;
             }
-            ry2 += 16f;
+            ay += 18f;
         }
-        else if (p.Pitch != null && p.Pitch.Slots.Count > 0)
+        else if (p.Pitch != null && p.Pitch.Slots.Count > 0 && ay + 250f < H)
         {
-            L.Add(C(d.Ui.Pitch, RX, 14, RW, Amber));
-            const float PW = 460f, PH = 250f;
-            var px = RX + (RW - PW) / 2f;
-            L.Add(Img(B(px, ry2, PW, PH, Bg), Pitch()));
+            // Pas de stats de match lues : sa place dans le onze, pour ne pas laisser de vide.
+            L.Add(C(d.Ui.Pitch + (p.Pitch.Label.Length > 0 ? " · " + p.Pitch.Label : ""), AX, ay + 4, AW, Amber));
+            ay += 30f;
+            const float PW = 400f, PH = 210f;
+            var px = AX + (AW - PW) / 2f;
+            L.Add(Img(B(px, ay, PW, PH, Bg), Pitch()));
             for (var i = 0; i < p.Pitch.Slots.Count; i++)
             {
                 var sl = p.Pitch.Slots[i];
                 var v = Math.Clamp(sl.Y / 100f, 0.04f, 0.96f);
                 var x = (px + PitchX(Math.Clamp(sl.X / 100f, 0f, 1f), v) * PW) * S;
-                var y = (ry2 + v * PH) * S;
+                var y = (ay + v * PH) * S;
                 if (i == p.Pitch.At)
                 {
-                    L.Add(Img(Box(x - 34 * S, y - 34 * S, 68 * S, 68 * S, Bg), Glow(), Amber));
-                    L.Add(Dot(x, y, 20, Amber));
+                    L.Add(Img(Box(x - 30 * S, y - 30 * S, 60 * S, 60 * S, Bg), Glow(), Amber));
+                    L.Add(Dot(x, y, 18, Amber));
                 }
-                else L.Add(Dot(x, y, 12, new Color(0.87f, 0.9f, 0.94f, 1f)));
+                else L.Add(Dot(x, y, 11, new Color(0.87f, 0.9f, 0.94f, 1f)));
             }
-            ry2 += PH + 6f;
-            var lab = T(p.Pitch.Label.ToUpperInvariant(), RX, ry2, RW, 20, 13, Amber, true);
-            lab.style.letterSpacing = 1.5f * S;
-            L.Add(lab);
-            ry2 += 34f;
+            ay += PH + 18f;
         }
-        if (d.Culture.Count > 0)
-        {
-            L.Add(C(d.CultureTitle, RX, ry2, RW, Amber));
-            ry2 += 26f;
-            for (var i = 0; i < p.Identity.Count && i < 5; i++)
-            {
-                var r = p.Identity[i];
-                L.Add(B(RX, ry2, RW, 1, new Color(1f, 1f, 1f, 0.06f)));
-                var sc = r.Ok == true ? Green : r.Ok == false ? Red : Mute;
-                var st = T(r.Ok == true ? d.Ui.Yes : r.Ok == false ? d.Ui.No : "?", RX, ry2 + 9, 58, 26, 12, sc, true, TextAnchor.MiddleCenter);
-                st.style.letterSpacing = 1.5f * S;
-                Border(st, sc);
-                L.Add(st);
-                L.Add(T(r.Text, RX + 72, ry2 + 5, RW - 72, 18, 12, new Color(0.9f, 0.92f, 0.94f, 1f)));
-                L.Add(T(r.Note, RX + 72, ry2 + 23, RW - 72, 16, 11, Soft));
-                ry2 += 44f;
-            }
-            ry2 += 14f;
-        }
-        // Pourquoi cette note : les parts du jugement de l'adjoint, en barres sur 100.
+        // Pourquoi cette note de projet : les parts du jugement de l'adjoint, en barres sur 100.
         var parts = p.Parts.Split('·').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
-        if (parts.Count > 0 && ry2 < H - 60f - parts.Count * 30f)
+        if (parts.Count > 0 && ay + 30f + parts.Count * 28f <= H)
         {
-            L.Add(C(d.Ui.Adjoint + (p.Grade.Length > 0 ? " · " + d.Ui.Grade.Replace("{0}", p.Grade) : ""), RX, ry2, RW, Amber));
-            ry2 += 26f;
+            L.Add(C(d.Ui.Adjoint + (p.Grade.Length > 0 ? " · " + d.Ui.Grade.Replace("{0}", p.Grade) : ""), AX, ay + 4, AW, Amber));
+            L.Add(B(AX, ay + 26, AW, 1, new Color(1f, 0.71f, 0.278f, 0.35f)));
+            ay += 30f;
             foreach (var part in parts)
             {
                 var sp = part.LastIndexOf(' ');
                 var num = sp > 0 && float.TryParse(part[(sp + 1)..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : -1f;
                 var lbl = num >= 0 ? part[..sp] : part;
-                L.Add(T(lbl, RX, ry2, 190, 24, 12, Ink));
+                L.Add(T(lbl, AX, ay, 200, 24, 12, Soft));
                 if (num >= 0)
                 {
                     var bc = num >= 80f ? Green : num >= 60f ? Amber : Red;
-                    L.Add(B(RX + 196, ry2 + 9, RW - 250, 7, Track));
-                    L.Add(B(RX + 196, ry2 + 9, (RW - 250) * Math.Clamp(num, 0f, 100f) / 100f, 7, bc));
-                    L.Add(T(num.ToString("0"), RX + RW - 46, ry2, 46, 24, 15, White, true, TextAnchor.MiddleRight));
+                    L.Add(T(num.ToString("0"), AX + 200, ay, 70, 24, 13, White, true, TextAnchor.MiddleRight));
+                    L.Add(B(AX + 290, ay + 9, AW - 290, 6, Track));
+                    L.Add(B(AX + 290, ay + 9, (AW - 290) * Math.Clamp(num, 0f, 100f) / 100f, 6, bc));
                 }
-                ry2 += 30f;
+                ay += 28f;
             }
-            ry2 += 14f;
         }
-        if (ry2 < H - 90f && (p.Price.Length > 0 || p.Money.Wage.Length > 0))
+
+        // --- Colonne 2 : est-il meilleur que le mien ? Le score du duel, puis tous les attributs face à lui. ---
+        const float DX = 968f, DW = 800f;
+        L.Add(B(DX - 14, Top, 1, H - Top, Rule));
+        var duel = p.Duel;
+        var GY = Top;
+        if (duel != null && duel.Rows.Count > 0)
         {
-            L.Add(C(d.Ui.Money, RX, ry2, RW, Amber));
-            ry2 += 24f;
+            var overLast = duel.Over.LastIndexOf(' ') > 0 ? duel.Over[(duel.Over.LastIndexOf(' ') + 1)..] : duel.Over;
+            L.Add(C(d.Ui.Duel, DX, Top + 4, 260, Amber));
+            L.Add(Face(p.Face, DX + 270, Top - 2, 40, Head));
+            L.Add(T(last.ToUpperInvariant(), DX + 318, Top - 2, 130, 40, 14, White, true));
+            L.Add(T(duel.Won.ToString(), DX + 440, Top - 6, 50, 48, 34, Amber, true, TextAnchor.MiddleRight));
+            L.Add(T("–", DX + 492, Top - 6, 26, 48, 22, Mute, true, TextAnchor.MiddleCenter));
+            L.Add(T(duel.Lost.ToString(), DX + 520, Top - 6, 50, 48, 34, Sky, true, TextAnchor.MiddleLeft));
+            L.Add(T(overLast.ToUpperInvariant(), DX + 572, Top - 2, 180, 24, 14, White, true, TextAnchor.MiddleRight));
+            L.Add(T(duel.OverSub, DX + 572, Top + 20, 180, 16, 10.5f, Soft, false, TextAnchor.MiddleRight));
+            L.Add(Face(p.OverFace, DX + DW - 40, Top - 2, 40, Head));
+            L.Add(B(DX, Top + 46, 3, 30, tone));
+            var sum = T(duel.Summary, DX + 12, Top + 46, DW - 12, 30, 12.5f, soft, false, TextAnchor.MiddleLeft, panel);
+            sum.style.paddingLeft = 10 * S;
+            L.Add(sum);
+            GY = Top + 88f;
+        }
+        var groups = p.Attrs.Take(3).ToList();
+        var slots = Math.Max(15, groups.Count == 0 ? 15 : groups.Max(g => g.Rows.Count) + 1);
+        var gh = Math.Clamp((H - 8f - GY) / slots, 19f, 34f);
+        var gfs = gh >= 28f ? 14f : gh >= 23f ? 13f : 12f;
+        const float GW = 256f;
+        for (var gi = 0; gi < groups.Count; gi++)
+        {
+            var g = groups[gi];
+            var gx = DX + gi * (GW + 16f);
+            L.Add(C(g.Group, gx, GY + (gh - 18f) / 2f, GW, Amber));
+            L.Add(B(gx, GY + gh - 1, GW, 1, new Color(1f, 0.71f, 0.278f, 0.35f)));
+            var gy = GY + gh;
+            foreach (var r in g.Rows)
+            {
+                if (gy + gh > H) break;
+                L.Add(B(gx, gy + gh - 1, GW, 1, new Color(1f, 1f, 1f, 0.045f)));
+                if (r.Key) L.Add(B(gx, gy + gh / 2f - 3f, 6, 6, Amber));
+                L.Add(T(r.Label, gx + 12, gy, GW - 100, gh, gfs, r.Key ? White : Soft, r.Key));
+                var better = r.B.HasValue && r.A > r.B.Value; var worse = r.B.HasValue && r.A < r.B.Value;
+                var fill = better ? new Color(0.18f, 0.62f, 0.38f, 0.30f) : worse ? new Color(0.85f, 0.24f, 0.24f, 0.30f) : new Color(0f, 0f, 0f, 0f);
+                L.Add(T(r.A.ToString(), gx + GW - 86, gy + 2, 40, gh - 4, gfs + 1.5f, better ? Green : worse ? Red : White, true, TextAnchor.MiddleCenter, fill));
+                if (r.B.HasValue) L.Add(T(r.B.Value.ToString(), gx + GW - 38, gy, 34, gh, gfs - 1f, Mute, false, TextAnchor.MiddleRight));
+                gy += gh;
+            }
+        }
+        if (groups.Count == 0)
+        {
+            var none = T(p.Line, DX, GY, DW, 60, 13, Soft, false, TextAnchor.UpperLeft);
+            none.style.whiteSpace = WhiteSpace.Normal;
+            L.Add(none);
+        }
+
+        // --- Colonne 3 : peut-on le prendre ? Sa fiabilité, l'identité du club, l'argent. ---
+        const float RX = 1796f; var RW = KR - RX;
+        L.Add(B(RX - 14, Top, 1, H - Top, Rule));
+        var ry2 = Top;
+        if (p.Trust != null && p.Trust.Rows.Count > 0) ry2 = Proof(L, d.Ui.Trust, p.Trust.Verdict, p.Trust.Tone, p.Trust.Rows, RX, ry2, RW, 27f, H) + 18f;
+        if (p.Identity.Count > 0)
+        {
+            L.Add(C(d.CultureTitle, RX, ry2 + 4, RW, Amber));
+            L.Add(B(RX, ry2 + 26, RW, 1, new Color(1f, 0.71f, 0.278f, 0.35f)));
+            ry2 += 30f;
+            for (var i = 0; i < p.Identity.Count && i < 5; i++)
+            {
+                if (ry2 + 40f > by - 120f) break;
+                var r = p.Identity[i];
+                var sc = r.Ok == true ? Green : r.Ok == false ? Red : Mute;
+                var st = T(r.Ok == true ? d.Ui.Yes : r.Ok == false ? d.Ui.No : "?", RX, ry2 + 7, 50, 24, 11, sc, true, TextAnchor.MiddleCenter);
+                st.style.letterSpacing = 1.2f * S;
+                Border(st, sc);
+                L.Add(st);
+                L.Add(T(r.Text, RX + 62, ry2 + 2, RW - 62, 18, 11.5f, soft));
+                L.Add(T(r.Note, RX + 62, ry2 + 19, RW - 62, 16, 10.5f, Soft));
+                L.Add(B(RX, ry2 + 39, RW, 1, new Color(1f, 1f, 1f, 0.045f)));
+                ry2 += 40f;
+            }
+            ry2 += 16f;
+        }
+        if (ry2 < by - 90f && (p.Price.Length > 0 || p.Money.Wage.Length > 0))
+        {
+            L.Add(C(d.Ui.Money, RX, ry2 + 4, RW, Amber));
+            L.Add(B(RX, ry2 + 26, RW, 1, new Color(1f, 0.71f, 0.278f, 0.35f)));
+            ry2 += 32f;
             if (p.Price.Length > 0)
             {
-                L.Add(T(p.Price, RX, ry2, RW, 30, 22, p.PriceTone == "bad" ? Red : White, true));
+                L.Add(T(p.Price, RX, ry2, RW, 30, 24, p.PriceTone == "bad" ? Red : White, true));
                 L.Add(T(p.Money.Budget, RX, ry2, RW, 30, 11, Soft, false, TextAnchor.MiddleRight));
-                ry2 += 32f;
+                ry2 += 34f;
                 if (p.Money.Share.HasValue)
                 {
                     L.Add(B(RX, ry2, RW, 8, Track));
                     L.Add(B(RX, ry2, Math.Max(4f, RW * Math.Clamp(p.Money.Share.Value, 0f, 1f)), 8, p.PriceTone == "bad" ? Red : Green));
-                    ry2 += 18f;
+                    ry2 += 16f;
                 }
             }
             if (p.Money.Wage.Length > 0) L.Add(T(p.Money.Wage, RX, ry2, RW, 22, 12.5f, Ink));
         }
+        // Les deux boutons, en bas de la dernière colonne.
+        var bx = RX;
+        if (d.Players.Count > 1)
+        {
+            var nw = 36f + d.Ui.Next.Length * 8.6f;
+            var next = T(d.Ui.Next.ToUpperInvariant(), bx, by, nw, 36, 12, Bg, true, TextAnchor.MiddleCenter, Amber);
+            next.style.letterSpacing = 1.2f * S;
+            next.pickingMode = PickingMode.Position;
+            next.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => Select((_sel + 1) % Math.Max(1, d.Players.Count))));
+            L.Add(next);
+            bx += nw + 10f;
+        }
+        var gw = Math.Min(KR - bx, 36f + d.Ui.Game.Length * 8.6f);
+        var game = T(d.Ui.Game.ToUpperInvariant(), bx, by, gw, 36, 12, Ink, true, TextAnchor.MiddleCenter, panel);
+        game.style.letterSpacing = 1.2f * S;
+        game.pickingMode = PickingMode.Position;
+        Border(game, Mute);
+        game.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { _gameView = true; _scanAt = 0f; }));
+        L.Add(game);
     }
 
     VisualElement Dot(float x, float y, float size, Color c)
@@ -717,6 +725,8 @@ sealed class RecruitPlayer
     public RecruitTrust? Trust { get; init; }
     /// <summary>« Est-ce un bon coup ? » (0.19.0) : niveau face au groupe, prix face au niveau, âge.</summary>
     public RecruitWorth? Worth { get; init; }
+    /// <summary>La conclusion de l'adjoint : quoi faire de ce joueur, et pourquoi (0.20.0).</summary>
+    public RecruitCall? Call { get; init; }
     /// <summary>Ses stats de match situées dans notre ligne (0.19.0).</summary>
     public RecruitStats? Data { get; init; }
 }
@@ -771,6 +781,13 @@ sealed class RecruitStat
     public string Value { get; init; } = "";
     public float? Rank { get; init; }
     public string Tone { get; init; } = "info";
+}
+
+sealed class RecruitCall
+{
+    public string Label { get; init; } = "";
+    public string Tone { get; init; } = "info";
+    public string Why { get; init; } = "";
 }
 
 sealed class RecruitWorth

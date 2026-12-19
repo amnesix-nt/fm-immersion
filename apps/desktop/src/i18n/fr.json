@@ -7858,7 +7858,7 @@
       "worth": {
         "title": "Est-ce un bon coup ?",
         "rank": "Dans ton rôle",
-        "rankValue": "{{rank}}ᵉ sur {{total}} au poste",
+        "rankValue": "{{rank}}e sur {{total}} au poste",
         "xi": "Face à ton onze",
         "xiValue": "{{gap}} sur la moyenne ({{avg}})",
         "price": "Son prix",
@@ -7878,7 +7878,8 @@
           "pricey": "Cher pour son niveau",
           "good": "Bon joueur pour toi",
           "level": "Niveau de ton groupe"
-        }
+        },
+        "followed": "Parmi tes suivis"
       },
       "key": {
         "level": "Niveau",
@@ -7891,6 +7892,42 @@
         "title": "Ses stats de match",
         "minutes": "{{n}} min cette saison",
         "none": "Pas encore lues : elles arrivent au prochain jour de jeu."
+      },
+      "call": {
+        "go": {
+          "label": "Fonce",
+          "why": "Il prend la place de {{over}} et son prix tient la route.",
+          "whyFree": "Il prend un poste libre de ton onze et son prix tient la route."
+        },
+        "bargain": {
+          "label": "Bon pari",
+          "why": "Peu cher pour ce qu'il apporte, et il a de la marge."
+        },
+        "watch": {
+          "label": "Fais-le observer",
+          "why": "Trop d'inconnues pour signer : {{what}}."
+        },
+        "haggle": {
+          "label": "Négocie",
+          "why": "Utile, mais {{v}} c'est trop : vise {{fair}}."
+        },
+        "budget": {
+          "label": "Hors budget",
+          "why": "À {{v}}, il coûte plus que ton budget de transfert."
+        },
+        "pass": {
+          "label": "Passe ton tour",
+          "why": "Il ne ferait pas mieux que {{over}}.",
+          "whyFree": "Il n'apporte rien à ton onze."
+        },
+        "depth": {
+          "label": "Doublure possible",
+          "why": "Il double le poste sans faire progresser ton onze."
+        },
+        "unknown": {
+          "label": "À juger",
+          "why": "Pas assez lu pour trancher."
+        }
       }
     },
     "effectif": {

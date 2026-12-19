@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.1.277",
+    "date": "2026-12-19",
+    "fr": [
+      "Dans FM27, l'écran Recrutement se lit en trois questions : est-ce un bon coup, que fait-il sur le terrain face à ton joueur, peut-on compter sur lui. Avec le plugin 0.20.0, l'adjoint conclut en tête de fiche : fonce, bonne affaire, à négocier, à observer, hors budget ou passe ton tour, avec la raison et le prix à viser.",
+      "Dans la liste, chaque joueur suivi a une seule couleur, celle de cette conclusion, et son niveau en chiffre."
+    ],
+    "en": [
+      "In FM27, the Recruitment screen now reads as three questions: is he a good deal, what does he do on the pitch against your player, can you rely on him. With plugin 0.20.0, your assistant concludes at the top: go for it, bargain, negotiate, keep watching, over budget or pass, with the reason and the price to aim for.",
+      "In the list, each followed player has a single colour, that of this conclusion, and his level as a number."
+    ]
+  },
+  {
     "version": "0.1.276",
     "date": "2026-12-19",
     "fr": [
