@@ -8030,7 +8030,11 @@
         "sent": "Change made in the game.",
         "same": "The game did not take this change.",
         "failed": "The game's line-up can't be read right now.",
-        "unknown": "This position isn't found in the game's line-up: use “Game screen”."
+        "unknown": "This position isn't found in the game's line-up: use “Game screen”.",
+        "later": "The game's line-up has not been read yet: open another screen (Squad, Portal) then come back.",
+        "cond": "Fitness",
+        "sharp": "Sharpness",
+        "risk": "Injury risk"
       }
     }
   },

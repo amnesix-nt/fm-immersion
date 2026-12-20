@@ -293,10 +293,11 @@ export function FmSheet({
           text: checkText(t, c, (x) => new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 1 }).format(x)),
           tip: t(`fm.tac.check.${c.id}.tip`, { defaultValue: '' }),
         })),
+        players,
         lang: i18n.resolvedLanguage,
       }),
     );
-  }, [engine, plan, style, snap, entries, gameTactic, fromGame, tacticLinesJson, t, i18n.resolvedLanguage]);
+  }, [engine, plan, style, snap, players, entries, gameTactic, fromGame, tacticLinesJson, t, i18n.resolvedLanguage]);
   useEffect(() => setTactic({ at: `${scope.saveId}|${snap.gameDate}`, board: JSON.parse(tacticJson) }), [tacticJson, scope.saveId, snap.gameDate, setTactic]);
 
   return (

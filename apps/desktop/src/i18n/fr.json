@@ -8030,7 +8030,11 @@
         "sent": "Changement fait dans le jeu.",
         "same": "Le jeu n'a pas pris ce changement.",
         "failed": "Compo du jeu illisible pour l'instant.",
-        "unknown": "Ce poste n'est pas retrouvé dans la compo du jeu : passe par « Écran du jeu »."
+        "unknown": "Ce poste n'est pas retrouvé dans la compo du jeu : passe par « Écran du jeu ».",
+        "later": "Compo du jeu pas encore lue : passe par un autre écran (Effectif, Portail) puis reviens ici.",
+        "cond": "Forme",
+        "sharp": "Rythme",
+        "risk": "Risque de blessure"
       }
     }
   },

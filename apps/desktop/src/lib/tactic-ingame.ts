@@ -1,4 +1,4 @@
-import { EFF_COMPONENTS, opponentAdvice, POS_LABEL, type Effectiveness, type FormationPlan, type MatchPlan, type MatchReview, type OpponentReport, type OppositionInstruction, type TacticEngine, type TacticGap } from '@fm-immersion/module-fm';
+import { EFF_COMPONENTS, opponentAdvice, POS_LABEL, type Effectiveness, type FormationPlan, type MatchPlan, type MatchReview, type OpponentReport, type OppositionInstruction, type FmPlayer, type TacticEngine, type TacticGap } from '@fm-immersion/module-fm';
 import type { TFunction } from 'i18next';
 
 /**
@@ -44,6 +44,21 @@ export interface TacticSlotView {
   subs: { id: string; name: string }[];
 }
 
+/** État d'un joueur le jour même : de quoi choisir qui joue. */
+export interface TacticMan {
+  id: string;
+  name: string;
+  pos: string;
+  /** Forme physique en %, null si inconnue. */
+  cond: number | null;
+  /** Rythme de match en %, null si inconnu. */
+  sharp: number | null;
+  /** Risque de blessure : '', 'warn' (accru) ou 'bad' (élevé). */
+  risk: '' | 'warn' | 'bad';
+  /** Indisponible : blessure ou suspension, texte du jeu ; vide sinon. */
+  out: string;
+}
+
 export interface TacticBoard {
   name: string;
   form: string;
@@ -55,6 +70,8 @@ export interface TacticBoard {
   findings: { tone: Tone; text: string }[];
   gauges: { label: string; value: number; text: string }[];
   slots: TacticSlotView[];
+  /** Forme et rythme de chaque joueur de l'effectif. */
+  men: TacticMan[];
   gaps: { pos: string; text: string; tone: Tone }[];
   opp: { name: string; sub: string; lines: TacticLine[]; orders: { name: string; pos: string; text: string }[]; reads: string[] } | null;
   /** Les derniers matchs officiels, du plus récent au plus ancien. */
@@ -93,6 +110,8 @@ export function tacticBoard(
     orders: OppositionInstruction[];
     /** Contrôles d'équilibre du onze, déjà rédigés. */
     balance: { status: 'good' | 'warn' | 'bad'; title: string; text: string; tip: string }[];
+    /** Tout l'effectif, pour la forme et le rythme de chacun (terrain, banc, liste des remplaçants). */
+    players?: FmPlayer[];
     lang?: string;
   },
 ): TacticBoard {
@@ -248,6 +267,15 @@ export function tacticBoard(
     findings: review.findings.slice(0, MAX_FINDINGS).map((f) => ({ tone: f.tone === 'good' ? 'good' : f.tone === 'warn' ? 'bad' : 'info', text: t(`fm.tac.review.finding.${f.id}`, fmt(f.vals)) })),
     gauges,
     slots,
+    men: (input.players ?? []).map((p) => ({
+      id: String(p.id),
+      name: p.name,
+      pos: p.positionsLabel,
+      cond: p.condition != null ? Math.round(p.condition) : null,
+      sharp: p.sharpness != null ? Math.round(p.sharpness) : null,
+      risk: (p.injuryRisk ?? 0) >= 300 ? 'bad' : (p.injuryRisk ?? 0) >= 180 ? 'warn' : '',
+      out: p.injury ?? p.suspension ?? '',
+    })),
     gaps,
     opp: oppBlock,
     matches: review.recent.slice(0, 7).map((m) => ({

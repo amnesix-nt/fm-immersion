@@ -23,6 +23,8 @@ static class GameLineup
     internal sealed class Man
     {
         public string Id = "";
+        /// <summary>Nom donné par le jeu (pour un joueur que l'appli ne connaît pas).</summary>
+        public string Name = "";
         /// <summary>Index dans la sélection du jeu : 0 à 10 le onze, 11 et plus le banc, -1 hors du groupe.</summary>
         public int Index = -1;
         public TypedValue? Person;
@@ -100,9 +102,10 @@ static class GameLineup
         for (var i = 0; i < 24; i++)
         {
             var n = i;   // valeurs de contexte créées sur le thread du jeu, au moment de la demande (sinon recyclées)
-            var person = Get(tactic, i < 11 ? 4000 : 1200, "PlayerFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)));
+            var person = Get(tactic, i < 11 ? 4000 : 2500, "PlayerFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)));
             if (person == null) { if (i < 11) { xi.Add(new Man { Index = i }); continue; } break; }
-            var m = new Man { Index = i, Person = person, Id = Num(Get(person, 3000, "UniqueId")) };
+            var m = new Man { Index = i, Person = person, Id = Num(Get(person, 3000, "UniqueId")), Name = Str(Get(person, 2000, "Name")) };
+            if (m.Id.Length == 0 && i >= 11) continue;
             if (i < 11)
             {
                 m.Mask = Get(tactic, 3000, "PositionFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)), ("InPossession", () => TypedValue.Create(true)));
@@ -118,8 +121,10 @@ static class GameLineup
             foreach (var p in Main(() => List(squad).Select(x => TypedValue.CreateCopyFrom(x)).ToList()))
             {
                 var id = Num(Get(p, 3000, "UniqueId"));
-                if (id.Length > 0 && taken.Add(id)) others.Add(new Man { Id = id, Person = p });
+                if (id.Length > 0 && taken.Add(id)) others.Add(new Man { Id = id, Person = p, Name = Str(Get(p, 2000, "Name")) });
             }
+        // Liste de l'effectif restée sans réponse : on garde les joueurs hors du groupe de la lecture d'avant.
+        if (others.Count == 0) others = Others.Where(m => taken.Add(m.Id)).ToList();
         if (xi.Count(m => m.Id.Length > 0) == 0) throw new InvalidOperationException("le jeu ne donne pas la sélection");
         _tactic = tactic; Xi = xi; Bench = bench; Others = others;
         Plugin.Log.LogInfo($"Compo : sélection du jeu lue ({xi.Count(m => m.Id.Length > 0)} titulaires, {bench.Count} sur le banc, {others.Count} hors du groupe).");
@@ -156,11 +161,14 @@ static class GameLineup
         });
     }
 
+    /// <summary>Nom du joueur dans le jeu, vide si inconnu.</summary>
+    internal static string NameOf(string id) => (Xi.Find(m => m.Id == id) ?? Bench.Find(m => m.Id == id) ?? Others.Find(m => m.Id == id))?.Name ?? "";
+
     static void Apply(Man incoming, Man target)
     {
         var xi = Xi.ToList(); var bench = Bench.ToList(); var others = Others.ToList();
-        var a = new Man { Id = incoming.Id, Person = incoming.Person, Index = target.Index, Mask = target.Mask };
-        var b = new Man { Id = target.Id, Person = target.Person, Index = incoming.Index, Mask = incoming.Index is >= 0 and < 11 ? incoming.Mask : null };
+        var a = new Man { Id = incoming.Id, Name = incoming.Name, Person = incoming.Person, Index = target.Index, Mask = target.Mask };
+        var b = new Man { Id = target.Id, Name = target.Name, Person = target.Person, Index = incoming.Index, Mask = incoming.Index is >= 0 and < 11 ? incoming.Mask : null };
         void Put(Man old, Man neu)
         {
             int k;
@@ -217,6 +225,11 @@ static class GameLineup
         var l = Obj(v)?.TryCast<Il2CppSystem.Collections.Generic.List<TypedValue>>();
         if (l != null) foreach (var x in l) if (x != null) res.Add(x);
         return res;
+    }
+    static string Str(TypedValue? v)
+    {
+        if (v == null) return "";
+        try { return Main(() => v.IsNull ? "" : (v.ToString() ?? "")).Trim(); } catch { return ""; }
     }
     static string Num(TypedValue? v)
     {
