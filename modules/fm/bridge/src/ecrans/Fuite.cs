@@ -20,6 +20,7 @@ static class Fuite
 {
     static Il2CppSystem.Object? _owner;
     static volatile bool _busy, _built;
+    static string _prop = "Name";
 
     internal static void Poll()
     {
@@ -47,6 +48,8 @@ static class Fuite
         int mode = parts.Length > 0 && int.TryParse(parts[0], out var m) ? m : 1;
         int n = parts.Length > 1 && int.TryParse(parts[1], out var k) ? Math.Clamp(k, 10, 5000) : 1000;
         // 5 à 8 : les mêmes essais 1 à 4 avec une demande construite (BuildRequest + Bind), comme les demandes avec contexte.
+        // 9 et 10 : les essais 1 et 5 sur une propriété qui n'existe pas (demande qui ne reçoit jamais de réponse).
+        _prop = mode >= 9 ? "FmImmersionSansReponse" : "Name"; if (mode == 9) mode = 1; else if (mode == 10) mode = 5;
         _built = mode >= 5; if (_built) mode -= 4;
         _busy = true;
         System.Threading.Tasks.Task.Run(() =>
@@ -98,8 +101,8 @@ static class Fuite
     }
 
     static Bindings.Key Req(Bindings b, TypedValue team, Bindings.ValueChangedCallback cb) => _built
-        ? BindingUtils.BuildRequest(b, team).Bind(Il2CppSystem.MemoryExtensions.AsSpan("Name"), _owner, cb)
-        : BindingUtils.Request(b, team, "Name", _owner, cb);
+        ? BindingUtils.BuildRequest(b, team).Bind(Il2CppSystem.MemoryExtensions.AsSpan(_prop), _owner, cb)
+        : BindingUtils.Request(b, team, _prop, _owner, cb);
 
     static bool Ex(Bindings b, Bindings.Key key) { var k = key; return b.Exists(ref k); }
 
