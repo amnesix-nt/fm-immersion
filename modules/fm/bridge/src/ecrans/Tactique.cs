@@ -280,7 +280,10 @@ public sealed class Tactique
         // Chaque poste de la page retrouve son index dans la sélection du jeu par le joueur qui l'occupe.
         if (ready && (!ReferenceEquals(_mapFor, d) || _map == null))
         {
-            _map = d.Slots.Select(x => GameLineup.Xi.FindIndex(m => m.Id.Length > 0 && m.Id == x.Id)).ToArray();
+            _map = d.Slots.Select(x => x.Id.Length == 0 ? -1 : GameLineup.Xi.FindIndex(m => m.Id == x.Id)).ToArray();
+            // Postes vides de l'appli : les postes vides du jeu, dans l'ordre.
+            var holes = new Queue<int>(Enumerable.Range(0, GameLineup.Xi.Count).Where(i => GameLineup.Xi[i].Id.Length == 0));
+            for (var i = 0; i < _map.Length; i++) if (d.Slots[i].Id.Length == 0 && holes.Count > 0) _map[i] = holes.Dequeue();
             _mapFor = d;
         }
         GameLineup.Man? At(int k) => ready && _map != null && k < _map.Length && _map[k] >= 0 && _map[k] < GameLineup.Xi.Count ? GameLineup.Xi[_map[k]] : null;
@@ -327,9 +330,14 @@ public sealed class Tactique
             if (_sel < 0) _sel = d.Slots.FindIndex(x => x.Tone == "warn");
             if (_sel < 0) _sel = 0;
         }
-        float yMin = 100f, yMax = 0f;
-        foreach (var s in d.Slots) { yMin = Math.Min(yMin, s.Y); yMax = Math.Max(yMax, s.Y); }
-        var span = Math.Max(1f, yMax - yMin);
+        // Les lignes de la formation (regroupées à 7 points près) sont réparties sur toute la hauteur, et chaque ligne
+        // sur toute la largeur : les noms et les remarques ne se touchent plus.
+        var levels = new List<float>();
+        foreach (var yv in d.Slots.Select(x => x.Y).OrderBy(v => v)) if (levels.Count == 0 || yv - levels[^1] > 7f) levels.Add(yv);
+        int LevelOf(float yv) { var best = 0; for (var i = 1; i < levels.Count; i++) if (Math.Abs(levels[i] - yv) < Math.Abs(levels[best] - yv)) best = i; return best; }
+        float xMin = 100f, xMax = 0f;
+        foreach (var s in d.Slots) { xMin = Math.Min(xMin, s.X); xMax = Math.Max(xMax, s.X); }
+        var xSpan = Math.Max(1f, xMax - xMin);
         for (var k = 0; k < d.Slots.Count; k++)
         {
             var s = d.Slots[k];
@@ -338,8 +346,8 @@ public sealed class Tactique
             var moved = g != null && g.Id.Length > 0 && g.Id != s.Id;
             var who = moved ? Who(g!.Id) : (s.Name, s.Pos, s.Fit, s.Face);
             var pid = moved ? g!.Id : s.Id;
-            var cx = BX + 60f + (PW - 120f) * Math.Clamp(s.X, 0, 100) / 100f;
-            var cy = py + 42f + (ph - 142f) * (s.Y - yMin) / span;
+            var cx = BX + 62f + (PW - 124f) * (s.X - xMin) / xSpan;
+            var cy = py + 42f + (ph - 142f) * (levels.Count > 1 ? LevelOf(s.Y) / (float)(levels.Count - 1) : 0.5f);
             var c = moved ? Tone("info") : Tone(s.Tone);
             var on = k == _sel && _benchSel < 0;
             if (on) L.Add(B(cx - Cw / 2f, cy - Fs / 2f - 8, Cw, Fs + 66, new Color(1f, 0.71f, 0.278f, 0.16f)));

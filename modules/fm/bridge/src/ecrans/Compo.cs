@@ -42,7 +42,28 @@ static class GameLineup
     static TypedValue? _tactic;
     static volatile bool _busy;
 
-    static void Set(Step s, string note) { State = s; Note = note; Rev++; }
+    static void Set(Step s, string note) { State = s; Note = note; Rev++; if (s == Step.Ready) Keep(); }
+
+    // La dernière sélection lue survit au rechargement des vues (essais sans redémarrage) : rangée dans le domaine, en
+    // types simples, et reprise au chargement. Sinon chaque rechargement sur l'écran Tactiques la faisait perdre.
+    const string Slot0 = "fmimmersion.compo";
+    static object?[] Pack(Man m) => new object?[] { m.Id, m.Name, m.Index, m.Person, m.Mask };
+    static Man Unpack(object?[] r) => new() { Id = (string)r[0]!, Name = (string)r[1]!, Index = (int)r[2]!, Person = r[3] as TypedValue, Mask = r[4] as TypedValue };
+    static void Keep()
+    {
+        try { AppDomain.CurrentDomain.SetData(Slot0, new object?[] { _tactic, Xi.Select(Pack).ToArray(), Bench.Select(Pack).ToArray(), Others.Select(Pack).ToArray() }); } catch { }
+    }
+    static GameLineup()
+    {
+        try
+        {
+            if (AppDomain.CurrentDomain.GetData(Slot0) is not object?[] k || k[0] is not TypedValue t) return;
+            _tactic = t;
+            Xi = ((object?[][])k[1]!).Select(Unpack).ToList(); Bench = ((object?[][])k[2]!).Select(Unpack).ToList(); Others = ((object?[][])k[3]!).Select(Unpack).ToList();
+            State = Step.Ready;
+        }
+        catch { }
+    }
 
     static bool _stale = true;
     static float _next, _readAt;
@@ -57,7 +78,7 @@ static class GameLineup
     {
         var now = (Environment.TickCount64 / 1000f);
         if (now < _next || _busy || Plugin.InMatch) return;
-        _next = now + 5f;
+        _next = now + (State == Step.Ready ? 3f : 1f);
         if (!(_stale || State == Step.Idle || State == Step.Failed || now - _readAt > 120f)) return;
         _busy = true;
         System.Threading.Tasks.Task.Run(() =>
@@ -81,6 +102,7 @@ static class GameLineup
 
     static void Read()
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         var root = Main(Root);
         var team = Get(root, 4000, "GameCurrentManagerClubTeam") ?? throw new InvalidOperationException("équipe du club illisible");
         // La tactique du joueur est celle que l'équipe renvoie (Tactic{Boolean=true}, comme la lecture des instantanés) :
@@ -97,37 +119,43 @@ static class GameLineup
             r.SetValue(t);
             return r;
         });
-        var xi = new List<Man>();
-        var bench = new List<Man>();
-        for (var i = 0; i < 24; i++)
+        // Toutes les demandes d'une étape partent ensemble (une lecture à la file prenait plus de dix secondes).
+        TypedValue? Mask(int n) => Get(tactic, 2000, "PositionFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)), ("InPossession", () => TypedValue.Create(true)));
+        Man Slot(int n)
         {
-            var n = i;   // valeurs de contexte créées sur le thread du jeu, au moment de la demande (sinon recyclées)
-            var person = Get(tactic, i < 11 ? 4000 : 2500, "PlayerFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)));
-            if (person == null) { if (i < 11) { xi.Add(new Man { Index = i }); continue; } break; }
-            var m = new Man { Index = i, Person = person, Id = Num(Get(person, 3000, "UniqueId")), Name = Str(Get(person, 2000, "Name")) };
-            if (m.Id.Length == 0 && i >= 11) continue;
-            if (i < 11)
-            {
-                m.Mask = Get(tactic, 3000, "PositionFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)), ("InPossession", () => TypedValue.Create(true)));
-                xi.Add(m);
-            }
-            else bench.Add(m);
+            // Valeurs de contexte créées sur le thread du jeu, au moment de la demande (sinon recyclées).
+            var person = Get(tactic, 2000, "PlayerFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)));
+            // Poste vide du onze : on garde son masque, pour pouvoir y mettre quelqu'un.
+            if (person == null) return new Man { Index = n, Mask = n < 11 ? Mask(n) : null };
+            var parts = All(new Func<TypedValue?>[] { () => Get(person, 2000, "UniqueId"), () => Get(person, 2000, "Name"), () => n < 11 ? Mask(n) : null });
+            return new Man { Index = n, Person = person, Id = Num(parts[0]), Name = Str(parts[1]), Mask = parts[2] };
         }
-        var taken = new HashSet<string>(xi.Concat(bench).Select(m => m.Id));
-        var others = new List<Man>();
-        var club = Get(team, 4000, "Club");
-        var squad = Get(club, 4000, "Squad");
-        if (squad != null)
-            foreach (var p in Main(() => List(squad).Select(x => TypedValue.CreateCopyFrom(x)).ToList()))
+        Man[]? slots = null; List<Man>? rest = null;
+        All(new Func<int>[]
+        {
+            () => { slots = All(Enumerable.Range(0, 24).Select(n => (Func<Man>)(() => Slot(n))).ToArray()); return 0; },
+            () =>
             {
-                var id = Num(Get(p, 3000, "UniqueId"));
-                if (id.Length > 0 && taken.Add(id)) others.Add(new Man { Id = id, Person = p, Name = Str(Get(p, 2000, "Name")) });
-            }
+                var squad = Get(Get(team, 3000, "Club"), 3000, "Squad");
+                if (squad == null) return 0;
+                var people = Main(() => List(squad).Select(x => TypedValue.CreateCopyFrom(x)).ToList());
+                rest = All(people.Select(p => (Func<Man>)(() =>
+                {
+                    var parts = All(new Func<TypedValue?>[] { () => Get(p, 2500, "UniqueId"), () => Get(p, 2500, "Name") });
+                    return new Man { Id = Num(parts[0]), Person = p, Name = Str(parts[1]) };
+                })).ToArray()).ToList();
+                return 0;
+            },
+        });
+        var xi = slots!.Take(11).ToList();
+        var bench = slots!.Skip(11).Where(m => m.Id.Length > 0).ToList();
+        var taken = new HashSet<string>(xi.Concat(bench).Select(m => m.Id));
+        var others = (rest ?? new List<Man>()).Where(m => m.Id.Length > 0 && taken.Add(m.Id)).ToList();
         // Liste de l'effectif restée sans réponse : on garde les joueurs hors du groupe de la lecture d'avant.
         if (others.Count == 0) others = Others.Where(m => taken.Add(m.Id)).ToList();
         if (xi.Count(m => m.Id.Length > 0) == 0) throw new InvalidOperationException("le jeu ne donne pas la sélection");
         _tactic = tactic; Xi = xi; Bench = bench; Others = others;
-        Plugin.Log.LogInfo($"Compo : sélection du jeu lue ({xi.Count(m => m.Id.Length > 0)} titulaires, {bench.Count} sur le banc, {others.Count} hors du groupe).");
+        Plugin.Log.LogInfo($"Compo : sélection du jeu lue ({xi.Count(m => m.Id.Length > 0)} titulaires, {bench.Count} sur le banc, {others.Count} hors du groupe, {sw.ElapsedMilliseconds} ms).");
     }
 
     /// <summary>Met `incoming` à la place de `target` : la commande de glisser-déposer du jeu, puis relecture.</summary>
@@ -179,6 +207,7 @@ static class GameLineup
         Put(incoming, b); Put(target, a);
         Xi = xi.OrderBy(m => m.Index).ToList(); Bench = bench.OrderBy(m => m.Index).ToList(); Others = others;
         _stale = true;
+        Keep();
     }
 
     // Un côté du glisser-déposer : un poste du onze (masque du poste, index) ou un joueur (référence, index ou -1).
@@ -212,6 +241,18 @@ static class GameLineup
             .FirstOrDefault(m => m.Name == "SendEvent" && m.GetParameters() is { Length: 3 } p && p[0].ParameterType == typeof(uint))
             ?? throw new InvalidOperationException("SendEvent introuvable");
         send.Invoke(gi, new object[] { id, to, data });
+    }
+
+    /// <summary>Lance les demandes ensemble, chacune sur son fil (elles attendent toutes le thread du jeu), et rend les réponses dans l'ordre.</summary>
+    static T[] All<T>(Func<T>[] jobs)
+    {
+        var res = new T[jobs.Length];
+        Exception? err = null;
+        var threads = jobs.Select((job, k) => new System.Threading.Thread(() => { try { res[k] = job(); } catch (Exception e) { err = e; } }) { IsBackground = true }).ToArray();
+        foreach (var t in threads) t.Start();
+        foreach (var t in threads) t.Join();
+        if (err != null) throw err;
+        return res;
     }
 
     static TypedValue? Root() { var r = TypedValue.GetReferenceTypedValue(); r.SetValue(FM.UI.GameReference.GetInstance() ?? new FM.UI.GameReference()); return r; }
