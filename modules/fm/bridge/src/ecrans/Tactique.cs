@@ -38,6 +38,15 @@ public sealed class Tactique
     TacticData? _shown;
     int _facesRev, _errors, _sel = -1, _benchSel = -1, _lineRev = -1;
     int[]? _map;
+    // Glisser-déposer (20/12/2026) : un joueur du terrain, du banc ou de la liste glissé sur un autre les échange, par la
+    // même commande que le clic. Un appui sans déplacement reste un clic (choisir un poste, un remplaçant).
+    GameLineup.Man? _drag;
+    string _dragName = "";
+    Action? _dragClick;
+    float _dragX, _dragY;
+    bool _dragging;
+    VisualElement? _ghost;
+    readonly List<(float X, float Y, float W, float H, GameLineup.Man Man)> _drops = new();
     TacticData? _mapFor;
     float _w, _h, _scanAt, S = 1f;
     bool _gameView, _stopped, _logged;
@@ -122,6 +131,53 @@ public sealed class Tactique
         _logged = true;
     }
 
+    /// <summary>Un élément qu'on peut cliquer ou glisser : l'appui arme le glisser, le relâcher sans bouger fait le clic.</summary>
+    void Source(VisualElement el, GameLineup.Man? man, string name, Action click)
+    {
+        el.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(e =>
+        {
+            _drag = man; _dragName = name; _dragClick = click; _dragging = false;
+            _dragX = e.position.x; _dragY = e.position.y;
+        }));
+    }
+
+    void DragMove(VisualElement layer, float x, float y)
+    {
+        if (_drag == null || _drag.Person == null || GameLineup.State != GameLineup.Step.Ready) return;
+        if (!_dragging)
+        {
+            if (Math.Abs(x - _dragX) + Math.Abs(y - _dragY) < 10f * S) return;
+            _dragging = true;
+            _ghost = Recrue.Txt(_dragName.ToUpperInvariant(), 0, 0, 150 * S, 26 * S, Math.Max(8, (int)Math.Round(12 * S)), Bg, true, TextAnchor.MiddleCenter, Amber);
+            layer.Add(_ghost);
+        }
+        if (_ghost == null) return;
+        var o = layer.worldBound;
+        _ghost.style.left = x - o.x - 75 * S; _ghost.style.top = y - o.y - 34 * S;
+    }
+
+    void DragEnd(VisualElement layer, float x, float y)
+    {
+        var man = _drag; var click = _dragClick; var was = _dragging;
+        _drag = null; _dragClick = null; _dragging = false;
+        if (_ghost != null) { try { _ghost.RemoveFromHierarchy(); } catch { } _ghost = null; }
+        if (!was) { click?.Invoke(); return; }
+        if (man == null) return;
+        var o = layer.worldBound;
+        float lx = x - o.x, ly = y - o.y;
+        foreach (var t in _drops)
+        {
+            if (lx < t.X || lx > t.X + t.W || ly < t.Y || ly > t.Y + t.H) continue;
+            if (ReferenceEquals(t.Man, man) || (t.Man.Id.Length > 0 && t.Man.Id == man.Id)) return;
+            // Un titulaire lâché sur un remplaçant : c'est le remplaçant qui prend sa place. Sinon, le joueur glissé
+            // prend la place de celui sur lequel on le lâche (titulaire, place vide du onze, ou place sur le banc).
+            if (man.Index is >= 0 and < 11 && t.Man.Index >= 11) GameLineup.Swap(t.Man, man);
+            else GameLineup.Swap(man, t.Man);
+            _scanAt = 0f;
+            return;
+        }
+    }
+
     VisualElement B(float x, float y, float w, float h, Color c) => Recrue.Box(x * S, y * S, w * S, h * S, c);
 
     Label T(string t, float x, float y, float w, float h, float size, Color c, bool bold = false, TextAnchor align = TextAnchor.MiddleLeft, Color? fill = null)
@@ -185,6 +241,9 @@ public sealed class Tactique
     {
         S = w / 2258f;
         var H = h / S;
+        _drag = null; _dragging = false; _ghost = null; _dragClick = null; _drops.Clear();
+        L.RegisterCallback<PointerMoveEvent>((EventCallback<PointerMoveEvent>)(e => DragMove(L, e.position.x, e.position.y)));
+        L.RegisterCallback<PointerUpEvent>((EventCallback<PointerUpEvent>)(e => DragEnd(L, e.position.x, e.position.y)));
         var club = Recrue.Tint(Vues.Data?.Recruit?.Tint ?? "");
         var tone = Tone(d.Verdict.Tone);
 
@@ -354,7 +413,8 @@ public sealed class Tactique
             var hit = B(cx - Cw / 2f, cy - Fs / 2f - 8, Cw, Fs + 66, Clear);
             hit.pickingMode = PickingMode.Position;
             var at = k;
-            hit.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { _sel = at; _benchSel = -1; _shown = null; _scanAt = 0f; }));
+            Source(hit, g, Last(who.Item1), () => { _sel = at; _benchSel = -1; _shown = null; _scanAt = 0f; });
+            if (g != null) _drops.Add(((cx - Cw / 2f) * S, (cy - Fs / 2f - 8) * S, Cw * S, (Fs + 66) * S, g));
             L.Add(B(cx - Fs / 2f - 2, cy - Fs / 2f - 2, Fs + 4, Fs + 4, on ? Amber : c));
             L.Add(Thumb(who.Item4, who.Item1, cx - Fs / 2f, cy - Fs / 2f, Fs));
             if (who.Item3.Length > 0) L.Add(T(who.Item3, cx + Fs / 2f - 6, cy - Fs / 2f - 8, 30, 19, 12f, Bg, true, TextAnchor.MiddleCenter, c));
@@ -396,7 +456,8 @@ public sealed class Tactique
                 var row = B(SX, yy, SW, RowH - 2, on ? new Color(1f, 0.71f, 0.278f, 0.22f) : Panel);
                 row.pickingMode = PickingMode.Position;
                 var at = k;
-                row.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { _benchSel = _benchSel == at ? -1 : at; _shown = null; _scanAt = 0f; }));
+                Source(row, m, Short(who.Name), () => { _benchSel = _benchSel == at ? -1 : at; _shown = null; _scanAt = 0f; });
+                _drops.Add((SX * S, yy * S, SW * S, (RowH - 2) * S, m));
                 L.Add(row);
                 if (on) L.Add(B(SX, yy, 3, RowH - 2, Amber));
                 var ko = Out(m.Id);
@@ -453,14 +514,14 @@ public sealed class Tactique
                 var parts = new List<string>();
                 if (selMan.Cond is int cv) parts.Add(d.Ui.Cond + " " + cv + " %");
                 if (selMan.Sharp is int sv) parts.Add(d.Ui.Sharp + " " + sv + " %");
-                // Fatigue du jeu, en mots : l'échelle exacte n'est pas connue (relevés du 20/12/2026 : -490 pour un joueur
-                // reposé, +76 pour un titulaire qui enchaîne), les seuils sont donc provisoires.
+                // Fatigue du jeu, en mots. Seuils tirés des essais du joueur (fiches du 12/12/2026) : sans effet jusqu'à
+                // 400, elle coûte à partir de 500 environ ; en dessous de zéro, le joueur est reposé.
                 var tired = GameLineup.FatigueOf(selId);
-                if (tired is int tv) parts.Add(tv >= 250 ? d.Ui.TiredHigh : tv >= 0 ? d.Ui.TiredMid : d.Ui.TiredLow);
+                if (tired is int tv && (tv < 0 || tv >= 400)) parts.Add(tv >= 500 ? d.Ui.TiredHigh : tv >= 400 ? d.Ui.TiredMid : d.Ui.TiredLow);
                 if (selMan.Risk.Length > 0) parts.Add(d.Ui.Risk);
                 if (selMan.Out.Length > 0) parts.Add(selMan.Out);
-                var bad = selMan.Out.Length > 0 || selMan.Risk == "bad" || tired is >= 250 || (selMan.Cond is int c1 && c1 < 80) || (selMan.Sharp is int s1 && s1 < 70);
-                var mid = selMan.Risk == "warn" || (selMan.Cond is int c2 && c2 < 90) || (selMan.Sharp is int s2 && s2 < 85);
+                var bad = selMan.Out.Length > 0 || selMan.Risk == "bad" || tired is >= 500 || (selMan.Cond is int c1 && c1 < 80) || (selMan.Sharp is int s1 && s1 < 70);
+                var mid = selMan.Risk == "warn" || tired is >= 400 || (selMan.Cond is int c2 && c2 < 90) || (selMan.Sharp is int s2 && s2 < 85);
                 if (parts.Count > 0) L.Add(T(string.Join(" · ", parts), SX + 14, dy + DetH - 20, SW - 24, 17, 11f, bad ? Red : mid ? Amber : Green, true));
             }
 
@@ -468,6 +529,7 @@ public sealed class Tactique
             var lx = SX; var lw = SW;
             var ly0 = dy + DetH + 10f;
             L.Add(C(d.Ui.Replace, lx, ly0, 190, Amber));
+            if (status.Length == 0 && ready) L.Add(T(d.Ui.Drag, lx + 150, ly0, lw - 150, 18, 10f, Mute, false, TextAnchor.MiddleRight));
             if (status.Length > 0 && ready) L.Add(T(status, lx + 150, ly0, lw - 150, 18, 10.5f, GameLineup.Note == "sent" ? Green : GameLineup.Note == "failed" || GameLineup.Note == "same" ? Red : Soft, true, TextAnchor.MiddleRight));
             if (!ready || target == null || target.Index < 0)
                 W(L, ready ? d.Ui.LineUnknown : d.Ui.LineLater, lx, ly0 + 24, lw, 12f, Soft, false, 4);
@@ -495,7 +557,7 @@ public sealed class Tactique
                     var row = B(lx, ly, lw, 23, Clear);
                     row.pickingMode = PickingMode.Position;
                     var inc = m; var tgt = target;
-                    if (!busy) row.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { GameLineup.Swap(inc, tgt); _scanAt = 0f; }));
+                    if (!busy) Source(row, inc, Short(who.Name), () => { GameLineup.Swap(inc, tgt); _scanAt = 0f; });
                     L.Add(row);
                     L.Add(T((bench ? d.Ui.TagBench : d.Ui.TagOut).ToUpperInvariant(), lx, ly + 3, 40, 17, 9f, bench ? Bg : Soft, true, TextAnchor.MiddleCenter, bench ? Amber : Track));
                     var ko = Out(m.Id);
@@ -839,6 +901,7 @@ sealed class TacticUi
     public string LineSame { get; init; } = "Le jeu n'a pas pris ce changement.";
     public string LineLater { get; init; } = "Compo du jeu pas encore lue : passe par un autre écran (Effectif, Portail) puis reviens ici.";
     public string LineFailed { get; init; } = "Compo du jeu illisible pour l'instant.";
+    public string Drag { get; init; } = "Glisse un joueur sur un autre pour les échanger";
     public string LineUnknown { get; init; } = "Ce poste n'est pas retrouvé dans la compo du jeu : passe par « Écran du jeu ».";
 }
 

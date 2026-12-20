@@ -8037,6 +8037,7 @@
         "risk": "Injury risk",
         "tiredLow": "Rested",
         "tiredMid": "Fatigue building",
+        "drag": "Drag a player onto another to swap them",
         "tiredHigh": "Very tired"
       }
     }

@@ -125,7 +125,9 @@ namespace UnityEngine.UIElements
 
     public class EventBase : Il2CppSystem.Object { public EventBase(IntPtr pointer) : base(pointer) { } }
     public class ClickEvent : EventBase { public ClickEvent(IntPtr pointer) : base(pointer) { } }
-    public class PointerDownEvent : EventBase { public PointerDownEvent(IntPtr pointer) : base(pointer) { } }
+    public class PointerDownEvent : EventBase { public PointerDownEvent(IntPtr pointer) : base(pointer) { } public UnityEngine.Vector3 position => throw null; }
+    public class PointerMoveEvent : EventBase { public PointerMoveEvent(IntPtr pointer) : base(pointer) { } public UnityEngine.Vector3 position => throw null; }
+    public class PointerUpEvent : EventBase { public PointerUpEvent(IntPtr pointer) : base(pointer) { } public UnityEngine.Vector3 position => throw null; }
     public class MouseEnterEvent : EventBase { public MouseEnterEvent(IntPtr pointer) : base(pointer) { } }
     public class MouseLeaveEvent : EventBase { public MouseLeaveEvent(IntPtr pointer) : base(pointer) { } }
 
