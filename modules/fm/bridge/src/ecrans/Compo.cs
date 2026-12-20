@@ -25,6 +25,8 @@ static class GameLineup
         public string Id = "";
         /// <summary>Nom donné par le jeu (pour un joueur que l'appli ne connaît pas).</summary>
         public string Name = "";
+        /// <summary>Fatigue lue dans le jeu (valeur brute de `Fatigue`), vide si le jeu ne la donne pas.</summary>
+        public string Fatigue = "";
         /// <summary>Index dans la sélection du jeu : 0 à 10 le onze, 11 et plus le banc, -1 hors du groupe.</summary>
         public int Index = -1;
         public TypedValue? Person;
@@ -47,8 +49,8 @@ static class GameLineup
     // La dernière sélection lue survit au rechargement des vues (essais sans redémarrage) : rangée dans le domaine, en
     // types simples, et reprise au chargement. Sinon chaque rechargement sur l'écran Tactiques la faisait perdre.
     const string Slot0 = "fmimmersion.compo";
-    static object?[] Pack(Man m) => new object?[] { m.Id, m.Name, m.Index, m.Person, m.Mask };
-    static Man Unpack(object?[] r) => new() { Id = (string)r[0]!, Name = (string)r[1]!, Index = (int)r[2]!, Person = r[3] as TypedValue, Mask = r[4] as TypedValue };
+    static object?[] Pack(Man m) => new object?[] { m.Id, m.Name, m.Index, m.Person, m.Mask, m.Fatigue };
+    static Man Unpack(object?[] r) => new() { Id = (string)r[0]!, Name = (string)r[1]!, Index = (int)r[2]!, Person = r[3] as TypedValue, Mask = r[4] as TypedValue, Fatigue = r.Length > 5 ? r[5] as string ?? "" : "" };
     static void Keep()
     {
         try { AppDomain.CurrentDomain.SetData(Slot0, new object?[] { _tactic, Xi.Select(Pack).ToArray(), Bench.Select(Pack).ToArray(), Others.Select(Pack).ToArray() }); } catch { }
@@ -60,6 +62,8 @@ static class GameLineup
             if (AppDomain.CurrentDomain.GetData(Slot0) is not object?[] k || k[0] is not TypedValue t) return;
             _tactic = t;
             Xi = ((object?[][])k[1]!).Select(Unpack).ToList(); Bench = ((object?[][])k[2]!).Select(Unpack).ToList(); Others = ((object?[][])k[3]!).Select(Unpack).ToList();
+            // Une copie trouée (lecture d'une version précédente, coupée par l'écran Tactiques) ne vaut rien.
+            if (Xi.Count(m => m.Id.Length > 0) < 9 || Bench.Count == 0) { Xi = new(); Bench = new(); Others = new(); _tactic = null; return; }
             State = Step.Ready;
         }
         catch { }
@@ -69,7 +73,8 @@ static class GameLineup
     static float _next, _readAt;
 
     /// <summary>La page Tactiques est affichée : plus aucune lecture, la sélection sera relue en la quittant.</summary>
-    internal static void OnPage() { _stale = true; }
+    static volatile bool _on;
+    internal static void OnPage(bool gameView) { _on = true; if (gameView) _stale = true; }
 
     /// <summary>Hors de l'écran Tactiques : relit la sélection du jeu de temps en temps (lecture seule, en arrière-plan).
     /// Le jeu ne répond pas sur sa tactique tant que son écran Tactiques est ouvert, et les lectures faites à ce moment-là
@@ -77,15 +82,26 @@ static class GameLineup
     internal static void Away()
     {
         var now = (Environment.TickCount64 / 1000f);
-        if (now < _next || _busy || Plugin.InMatch) return;
+        _on = false;
+        if (Plugin.InMatch) { _stale = true; return; }   // la compo a pu changer pendant le match
+        if (now < _next || _busy) return;
+        // Jamais pendant la grande lecture du plugin : les deux se ralentissent et la compo revient trouée.
+        if (Plugin.Reading) { _next = now + 2f; return; }
         _next = now + (State == Step.Ready ? 3f : 1f);
-        if (!(_stale || State == Step.Idle || State == Step.Failed || now - _readAt > 120f)) return;
+        // Essai local : « compo.demande » dans le dossier de test relance une lecture (pour la chronométrer).
+        try
+        {
+            var f = System.IO.Path.Combine(BepInEx.Paths.ConfigPath, "fmimmersion-ecrans", "compo.demande");
+            if (System.IO.File.Exists(f)) { System.IO.File.Delete(f); _stale = true; }
+        }
+        catch { }
+        if (!(_stale || State == Step.Idle || State == Step.Failed || now - _readAt > 300f)) return;
         _busy = true;
         System.Threading.Tasks.Task.Run(() =>
         {
             try
             {
-                if (TacticsScreen.IsOpen() != false || Plugin.InMatch) return;
+                if (TacticsScreen.IsOpen() != false || Plugin.InMatch || Plugin.Reading) return;
                 Read();
                 _stale = false; _readAt = now;
                 Set(Step.Ready, "");
@@ -119,43 +135,62 @@ static class GameLineup
             r.SetValue(t);
             return r;
         });
-        // Toutes les demandes d'une étape partent ensemble (une lecture à la file prenait plus de dix secondes).
-        TypedValue? Mask(int n) => Get(tactic, 2000, "PositionFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)), ("InPossession", () => TypedValue.Create(true)));
-        Man Slot(int n)
-        {
-            // Valeurs de contexte créées sur le thread du jeu, au moment de la demande (sinon recyclées).
-            var person = Get(tactic, 2000, "PlayerFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)));
-            // Poste vide du onze : on garde son masque, pour pouvoir y mettre quelqu'un.
-            if (person == null) return new Man { Index = n, Mask = n < 11 ? Mask(n) : null };
-            var parts = All(new Func<TypedValue?>[] { () => Get(person, 2000, "UniqueId"), () => Get(person, 2000, "Name"), () => n < 11 ? Mask(n) : null });
-            return new Man { Index = n, Person = person, Id = Num(parts[0]), Name = Str(parts[1]), Mask = parts[2] };
-        }
-        Man[]? slots = null; List<Man>? rest = null;
+        // Les demandes partent par paquets de 16 (à la file, une lecture prenait plus de dix secondes ; toutes ensemble,
+        // le jeu répondait en retard et la sélection revenait trouée).
+        TypedValue? Mask(int n) => Get(tactic, 1200, "PositionFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)), ("InPossession", () => TypedValue.Create(true)));
+        // Valeurs de contexte créées sur le thread du jeu, au moment de la demande (sinon recyclées).
+        TypedValue? Person(int n) => Get(tactic, 1200, "PlayerFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)));
+        // Étape 1 : le onze et le banc, publiés tout de suite. Une demande restée sans réponse est refaite une fois
+        // (le jeu répond parfois en retard), sauf en bout de banc où le vide est normal.
+        // Deux demandes de la même propriété sur la même tactique s'écrasent (seule la dernière reçoit sa réponse) :
+        // les joueurs de la sélection sont donc demandés un par un, les masques de même, sur deux files en parallèle.
+        var persons = new TypedValue?[23];
+        var masks = new TypedValue?[11];
         All(new Func<int>[]
         {
-            () => { slots = All(Enumerable.Range(0, 24).Select(n => (Func<Man>)(() => Slot(n))).ToArray()); return 0; },
             () =>
             {
-                var squad = Get(Get(team, 3000, "Club"), 3000, "Squad");
-                if (squad == null) return 0;
-                var people = Main(() => List(squad).Select(x => TypedValue.CreateCopyFrom(x)).ToList());
-                rest = All(people.Select(p => (Func<Man>)(() =>
+                for (var n = 0; n < 23; n++)
                 {
-                    var parts = All(new Func<TypedValue?>[] { () => Get(p, 2500, "UniqueId"), () => Get(p, 2500, "Name") });
-                    return new Man { Id = Num(parts[0]), Person = p, Name = Str(parts[1]) };
-                })).ToArray()).ToList();
+                    persons[n] = Person(n) ?? (n < 18 ? Person(n) : null);
+                    if (n >= 12 && persons[n] == null && persons[n - 1] == null) break;   // fin du banc
+                }
                 return 0;
             },
+            () => { for (var n = 0; n < 11; n++) masks[n] = Mask(n) ?? Mask(n); return 0; },
         });
-        var xi = slots!.Take(11).ToList();
-        var bench = slots!.Skip(11).Where(m => m.Id.Length > 0).ToList();
-        var taken = new HashSet<string>(xi.Concat(bench).Select(m => m.Id));
-        var others = (rest ?? new List<Man>()).Where(m => m.Id.Length > 0 && taken.Add(m.Id)).ToList();
-        // Liste de l'effectif restée sans réponse : on garde les joueurs hors du groupe de la lecture d'avant.
-        if (others.Count == 0) others = Others.Where(m => taken.Add(m.Id)).ToList();
+        // Pour chacun : identifiant, nom, fatigue, et le masque du poste pour le onze (même vide, pour y mettre quelqu'un).
+        var jobs = new List<Func<TypedValue?>>();
+        for (var n = 0; n < 23; n++)
+        {
+            var p = persons[n];
+            jobs.Add(() => p == null ? null : Get(p, 3000, "UniqueId"));
+            jobs.Add(() => p == null ? null : Get(p, 3000, "Name"));
+            jobs.Add(() => p == null ? null : Get(p, 3000, "Fatigue"));
+        }
+        var got = Batch(jobs.ToArray());
+        var slots = Enumerable.Range(0, 23).Select(n => new Man { Index = n, Person = persons[n], Id = Num(got[n * 3]), Name = Str(got[n * 3 + 1]), Fatigue = Raw(got[n * 3 + 2]), Mask = n < 11 ? masks[n] : null }).ToArray();
+        var xi = slots.Take(11).ToList();
+        var bench = slots.Skip(11).Where(m => m.Id.Length > 0).ToList();
         if (xi.Count(m => m.Id.Length > 0) == 0) throw new InvalidOperationException("le jeu ne donne pas la sélection");
-        _tactic = tactic; Xi = xi; Bench = bench; Others = others;
-        Plugin.Log.LogInfo($"Compo : sélection du jeu lue ({xi.Count(m => m.Id.Length > 0)} titulaires, {bench.Count} sur le banc, {others.Count} hors du groupe, {sw.ElapsedMilliseconds} ms).");
+        // Écran Tactiques ouvert pendant la lecture : le jeu a cessé de répondre en route, le résultat est troué. On jette.
+        if (_on) throw new InvalidOperationException("écran Tactiques ouvert pendant la lecture");
+        var taken = new HashSet<string>(xi.Concat(bench).Select(m => m.Id));
+        _tactic = tactic; Xi = xi; Bench = bench; Others = Others.Where(m => !taken.Contains(m.Id)).ToList();
+        Set(Step.Ready, "");
+        Plugin.Log.LogInfo("Compo : fatigue du jeu (essai) : " + string.Join(" ; ", xi.Concat(bench).Take(14).Select(m => (m.Name.Length > 24 ? m.Name[^24..] : m.Name) + "=" + (m.Fatigue.Length > 0 ? m.Fatigue : "?"))));
+        Plugin.Log.LogInfo($"Compo : sélection du jeu lue ({xi.Count(m => m.Id.Length > 0)} titulaires, {bench.Count} sur le banc, {sw.ElapsedMilliseconds} ms).");
+
+        // Étape 2 : le reste de l'effectif (hors du groupe), moins pressé.
+        var squad = Get(Get(team, 3000, "Club"), 3000, "Squad");
+        if (squad == null) return;
+        var people = Main(() => List(squad).Select(x => TypedValue.CreateCopyFrom(x)).ToList());
+        var more = Batch(people.SelectMany(p => new Func<TypedValue?>[] { () => Get(p, 3000, "UniqueId"), () => Get(p, 3000, "Name"), () => Get(p, 3000, "Fatigue") }).ToArray());
+        var rest = people.Select((p, k) => new Man { Id = Num(more[k * 3]), Person = p, Name = Str(more[k * 3 + 1]), Fatigue = Raw(more[k * 3 + 2]) }).ToList();
+        var now = new HashSet<string>(Xi.Concat(Bench).Select(m => m.Id));
+        var others = rest.Where(m => m.Id.Length > 0 && now.Add(m.Id)).ToList();
+        if (others.Count > 0 && !_on) { Others = others; Set(Step.Ready, Note); }
+        Plugin.Log.LogInfo($"Compo : reste de l'effectif lu ({others.Count} hors du groupe, {sw.ElapsedMilliseconds} ms).");
     }
 
     /// <summary>Met `incoming` à la place de `target` : la commande de glisser-déposer du jeu, puis relecture.</summary>
@@ -195,8 +230,8 @@ static class GameLineup
     static void Apply(Man incoming, Man target)
     {
         var xi = Xi.ToList(); var bench = Bench.ToList(); var others = Others.ToList();
-        var a = new Man { Id = incoming.Id, Name = incoming.Name, Person = incoming.Person, Index = target.Index, Mask = target.Mask };
-        var b = new Man { Id = target.Id, Name = target.Name, Person = target.Person, Index = incoming.Index, Mask = incoming.Index is >= 0 and < 11 ? incoming.Mask : null };
+        var a = new Man { Id = incoming.Id, Name = incoming.Name, Fatigue = incoming.Fatigue, Person = incoming.Person, Index = target.Index, Mask = target.Mask };
+        var b = new Man { Id = target.Id, Name = target.Name, Fatigue = target.Fatigue, Person = target.Person, Index = incoming.Index, Mask = incoming.Index is >= 0 and < 11 ? incoming.Mask : null };
         void Put(Man old, Man neu)
         {
             int k;
@@ -255,6 +290,17 @@ static class GameLineup
         return res;
     }
 
+    static T[] Batch<T>(Func<T>[] jobs, int size = 16)
+    {
+        var res = new T[jobs.Length];
+        for (var o = 0; o < jobs.Length; o += size)
+        {
+            var part = All(jobs.Skip(o).Take(size).ToArray());
+            Array.Copy(part, 0, res, o, part.Length);
+        }
+        return res;
+    }
+
     static TypedValue? Root() { var r = TypedValue.GetReferenceTypedValue(); r.SetValue(FM.UI.GameReference.GetInstance() ?? new FM.UI.GameReference()); return r; }
     static T Main<T>(Func<T> f) => MainThread.Run(f).GetAwaiter().GetResult();
     static TypedValue? Get(TypedValue? src, int ms, string prop, params (string, Func<TypedValue?>)[] ctx) =>
@@ -270,7 +316,36 @@ static class GameLineup
     static string Str(TypedValue? v)
     {
         if (v == null) return "";
-        try { return Main(() => v.IsNull ? "" : (v.ToString() ?? "")).Trim(); } catch { return ""; }
+        try
+        {
+            return Main(() =>
+            {
+                if (v.IsNull) return "";
+                string? t = null;
+                try { t = Obj(v) is { } o ? o.ToString() : v.AsString(); } catch { }
+                if (t == null) return "";
+                // Texte enrichi du jeu (lien vers la fiche) : le nom est entre les marques 2 et 1.
+                var a = t.IndexOf('\u0002');
+                if (a >= 0) { var b = t.IndexOf('\u0001', a); t = b > a ? t.Substring(a + 1, b - a - 1) : t[(a + 1)..]; }
+                return t;
+            }).Trim();
+        }
+        catch { return ""; }
+    }
+    // Valeur telle que le jeu la donne (nombre ou texte), pour une donnée dont on ne connaît pas encore l'échelle.
+    static string Raw(TypedValue? v)
+    {
+        if (v == null) return "";
+        try
+        {
+            return Main(() =>
+            {
+                if (v.IsNull) return "";
+                var n = v.TryCast<NumericTypedValue>();
+                return n != null ? n.Value.GetDouble().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : (v.ToString() ?? "");
+            }).Trim();
+        }
+        catch { return ""; }
     }
     static string Num(TypedValue? v)
     {

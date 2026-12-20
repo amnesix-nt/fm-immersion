@@ -101,7 +101,7 @@ public sealed class Tactique
         var match = GameUi.Child(root, "MenuBodyMatch");
         var here = screen != null && (screen.name ?? "").StartsWith("Tactic", StringComparison.Ordinal) && (match == null || match.childCount == 0);
         if (!here) { GameLineup.Away(); Detach(); DropPill(); _gameView = false; return; }
-        GameLineup.OnPage();
+        GameLineup.OnPage(_gameView);
         if (_gameView) { Detach(); Pill(root, body!, d); return; }
         DropPill();
         var bb = body!.worldBound;
