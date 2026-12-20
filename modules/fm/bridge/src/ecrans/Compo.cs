@@ -225,6 +225,13 @@ static class GameLineup
     }
 
     /// <summary>Nom du joueur dans le jeu, vide si inconnu.</summary>
+    /// <summary>Fatigue lue dans le jeu pour ce joueur (valeur brute : négative = reposé, positive = fatigué), ou null.</summary>
+    internal static int? FatigueOf(string id)
+    {
+        var raw = (Xi.Find(m => m.Id == id) ?? Bench.Find(m => m.Id == id) ?? Others.Find(m => m.Id == id))?.Fatigue ?? "";
+        return double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? (int)Math.Round(v) : null;
+    }
+
     internal static string NameOf(string id) => (Xi.Find(m => m.Id == id) ?? Bench.Find(m => m.Id == id) ?? Others.Find(m => m.Id == id))?.Name ?? "";
 
     static void Apply(Man incoming, Man target)

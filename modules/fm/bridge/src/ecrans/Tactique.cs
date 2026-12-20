@@ -453,9 +453,13 @@ public sealed class Tactique
                 var parts = new List<string>();
                 if (selMan.Cond is int cv) parts.Add(d.Ui.Cond + " " + cv + " %");
                 if (selMan.Sharp is int sv) parts.Add(d.Ui.Sharp + " " + sv + " %");
+                // Fatigue du jeu, en mots : l'échelle exacte n'est pas connue (relevés du 20/12/2026 : -490 pour un joueur
+                // reposé, +76 pour un titulaire qui enchaîne), les seuils sont donc provisoires.
+                var tired = GameLineup.FatigueOf(selId);
+                if (tired is int tv) parts.Add(tv >= 250 ? d.Ui.TiredHigh : tv >= 0 ? d.Ui.TiredMid : d.Ui.TiredLow);
                 if (selMan.Risk.Length > 0) parts.Add(d.Ui.Risk);
                 if (selMan.Out.Length > 0) parts.Add(selMan.Out);
-                var bad = selMan.Out.Length > 0 || selMan.Risk == "bad" || (selMan.Cond is int c1 && c1 < 80) || (selMan.Sharp is int s1 && s1 < 70);
+                var bad = selMan.Out.Length > 0 || selMan.Risk == "bad" || tired is >= 250 || (selMan.Cond is int c1 && c1 < 80) || (selMan.Sharp is int s1 && s1 < 70);
                 var mid = selMan.Risk == "warn" || (selMan.Cond is int c2 && c2 < 90) || (selMan.Sharp is int s2 && s2 < 85);
                 if (parts.Count > 0) L.Add(T(string.Join(" · ", parts), SX + 14, dy + DetH - 20, SW - 24, 17, 11f, bad ? Red : mid ? Amber : Green, true));
             }
@@ -796,6 +800,9 @@ sealed class TacticUi
     public string Cond { get; init; } = "Forme";
     public string Sharp { get; init; } = "Rythme";
     public string Risk { get; init; } = "Risque de blessure";
+    public string TiredLow { get; init; } = "Reposé";
+    public string TiredMid { get; init; } = "Fatigue qui monte";
+    public string TiredHigh { get; init; } = "Très fatigué";
     public string Title { get; init; } = "";
     public string Todo { get; init; } = "";
     public string TodoNone { get; init; } = "";

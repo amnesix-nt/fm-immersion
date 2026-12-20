@@ -8034,7 +8034,10 @@
         "later": "The game's line-up has not been read yet: open another screen (Squad, Portal) then come back.",
         "cond": "Fitness",
         "sharp": "Sharpness",
-        "risk": "Injury risk"
+        "risk": "Injury risk",
+        "tiredLow": "Rested",
+        "tiredMid": "Fatigue building",
+        "tiredHigh": "Very tired"
       }
     }
   },

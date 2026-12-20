@@ -8034,7 +8034,10 @@
         "later": "Compo du jeu pas encore lue : passe par un autre écran (Effectif, Portail) puis reviens ici.",
         "cond": "Forme",
         "sharp": "Rythme",
-        "risk": "Risque de blessure"
+        "risk": "Risque de blessure",
+        "tiredLow": "Reposé",
+        "tiredMid": "Fatigue qui monte",
+        "tiredHigh": "Très fatigué"
       }
     }
   },
