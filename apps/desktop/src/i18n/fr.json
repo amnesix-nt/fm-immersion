@@ -7939,6 +7939,12 @@
         "leadGood": "À renforcer d'abord : {{pos}} ({{name}}, {{fit}}). Ta meilleure piste : {{target}}, {{gain}} sur lui.",
         "leadWeak": "À renforcer d'abord : {{pos}} ({{name}}, {{fit}}). Dans ta liste, {{target}} ne fait pas mieux ({{gain}}) : cherche ailleurs.",
         "leadEmpty": "À renforcer d'abord : {{pos}} ({{name}}, {{fit}}). Tu ne suis personne à ce poste."
+      },
+      "choice": {
+        "watch": "Observer",
+        "unwatch": "Ne plus observer",
+        "watched": "À observer",
+        "reject": "Rejeter"
       }
     },
     "effectif": {
@@ -7967,6 +7973,72 @@
         "interc90": "Interc.",
         "headerPct": "Têtes",
         "possLost90": "Pertes"
+      }
+    },
+    "tactic": {
+      "title": "Ta tactique",
+      "more_one": "et {{count}} autre dans FM Immersion",
+      "more_other": "et {{count}} autres dans FM Immersion",
+      "proofs": "Ce que disent tes matchs",
+      "gauges": "Efficacité lue dans le jeu",
+      "xi": "Ton onze, poste par poste",
+      "gaps": "Postes à surveiller",
+      "gapsNone": "Tous les postes sont tenus, doublures comprises.",
+      "back": "Retour à la tactique jugée",
+      "verdict": {
+        "doubt": "À remettre en cause",
+        "keep": "Garde-la, rien à changer",
+        "keepFix_one": "Garde-la, {{count}} réglage à faire",
+        "keepFix_other": "Garde-la, {{count}} réglages à faire",
+        "fix_one": "{{count}} réglage à faire",
+        "fix_other": "{{count}} réglages à faire",
+        "open": "Ni bonne ni mauvaise : à suivre",
+        "early": "Trop tôt pour la juger"
+      },
+      "kpi": {
+        "record_one": "{{count}} match",
+        "record_other": "{{count}} matchs",
+        "points": "Points par match",
+        "goals": "Buts pour – contre",
+        "xg": "xG pour – contre",
+        "possession": "Possession"
+      },
+      "gap": {
+        "hole": "personne à ce poste",
+        "weak": "{{name}} est en dessous du onze ({{fit}}) ; doublure : {{sub}}",
+        "thin": "derrière {{name}}, {{sub}} est trop juste ({{fit}})",
+        "noSub": "aucune doublure derrière {{name}}",
+        "subAhead": "{{sub}} ({{fit}}) est mieux noté que {{name}} ({{starterFit}}) : à essayer"
+      },
+      "opp": {
+        "title": "Contre {{name}}",
+        "mentality": "Mentalité",
+        "orders": "Écran Adversaire du jeu"
+      },
+      "matches": "Tes derniers matchs",
+      "level": "niveau du onze {{bar}}",
+      "cols": {
+        "opp": "Adversaire",
+        "shots": "Tirs"
+      },
+      "line": {
+        "bench": "Le banc",
+        "replace": "Mettre à sa place",
+        "tagBench": "Banc",
+        "tagOut": "Hors",
+        "reading": "Lecture de ta compo dans le jeu…",
+        "sent": "Changement fait dans le jeu.",
+        "same": "Le jeu n'a pas pris ce changement.",
+        "failed": "Compo du jeu illisible pour l'instant.",
+        "unknown": "Ce poste n'est pas retrouvé dans la compo du jeu : passe par « Écran du jeu ».",
+        "later": "Compo du jeu pas encore lue : passe par un autre écran (Effectif, Portail) puis reviens ici.",
+        "cond": "Forme",
+        "sharp": "Rythme",
+        "risk": "Risque de blessure",
+        "tiredLow": "Reposé",
+        "tiredMid": "Fatigue qui monte",
+        "drag": "Glisse un joueur sur un autre pour les échanger",
+        "tiredHigh": "Très fatigué"
       }
     }
   },

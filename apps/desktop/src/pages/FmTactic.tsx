@@ -873,7 +873,7 @@ const fmtVals = (vals: Record<string, number | string>, nf: Intl.NumberFormat) =
   Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, typeof v === 'number' ? nf.format(v) : v]));
 
 /** Détail d'un contrôle d'équilibre, avec ses valeurs. */
-function checkText(t: (k: string, o?: Record<string, unknown>) => string, c: BalanceCheck, fmt: (x: number) => string): string {
+export function checkText(t: (k: string, o?: Record<string, unknown>) => string, c: BalanceCheck, fmt: (x: number) => string): string {
   const p = c.params;
   const v = (x: unknown) => (typeof x === 'number' ? fmt(x) : '–');
   switch (c.id) {

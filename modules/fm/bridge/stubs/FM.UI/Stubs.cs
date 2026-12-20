@@ -23,6 +23,13 @@ namespace FM.UI
         public static GameReference GetInstance() => throw null;
     }
 
+    public class ActionReference : InteropReference
+    {
+        public ActionReference(IntPtr pointer) : base(pointer) { }
+        public ActionReference() : base(IntPtr.Zero) => throw null;
+        public static ActionReference GetInstance() => throw null;
+    }
+
     public class TacticReference : InteropReference
     {
         public TacticReference(IntPtr pointer) : base(pointer) { }

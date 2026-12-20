@@ -8,7 +8,6 @@ import {
   STAT_METRICS,
   personalityTone,
   projectCompat,
-  rankTargets,
   valueModel,
   type FmPlayer,
   type IdentityRule,
@@ -106,58 +105,101 @@ export interface RecruitNeed {
   lead: { id: string; name: string; gain: string; tone: 'good' | 'warn' | 'bad' } | null;
 }
 
+type Slot0 = Project['slots'][number];
+interface Seat {
+  sl: Slot0;
+  /** Le meilleur joueur disponible qu'on peut mettre à ce poste, et sa note dans le rôle. */
+  player: FmPlayer | null;
+  fit: number | null;
+  /** Le suivant au poste. */
+  bk: { player: FmPlayer; fit: number } | null;
+}
+const SEAT_MARGIN = 0.25;
+
+/**
+ * Le onze réel du recrutement : à chaque poste du projet, le meilleur joueur disponible (le titulaire du projet, ou
+ * un autre joueur non blessé s'il y fait mieux ; chacun ne tient qu'un poste, le plus gros écart d'abord), puis sa
+ * doublure. Toute l'analyse d'une cible se fait contre ce joueur-là : un seul point de comparaison sur tout l'écran.
+ */
+function seatsOf(engine: TacticEngine, project: Project, squad: FmPlayer[]): { seats: Seat[]; avg: number | null; fitAt: (pl: FmPlayer, sl: Slot0) => number | null } {
+  const fitAt = (pl: FmPlayer, sl: Slot0) => {
+    const x = engine.roleFit(pl, sl.ip, 'ip', sl.pos);
+    const y = engine.roleFit(pl, sl.oop, 'oop', sl.pos);
+    return x == null || y == null ? null : (x + y) / 2;
+  };
+  const starters = new Set(project.slots.flatMap((sl) => (sl.player ? [sl.player.id] : [])));
+  const others = project.slots.map((sl) =>
+    squad
+      .filter((pl) => !starters.has(pl.id) && !pl.injury && pl.positions.includes(sl.pos))
+      .flatMap((pl) => ((f) => (f == null ? [] : [{ player: pl, fit: f }]))(fitAt(pl, sl)))
+      .sort((x, y) => y.fit - x.fit),
+  );
+  const used = new Set<unknown>();
+  const held = new Map<number, { player: FmPlayer | null; fit: number | null }>();
+  const lead = (i: number) => (others[i]![0]?.fit ?? -99) - (project.slots[i]!.fit ?? -99);
+  for (const i of project.slots.map((_, k) => k).sort((x, y) => lead(y) - lead(x))) {
+    const sl = project.slots[i]!;
+    const top = others[i]!.find((o) => !used.has(o.player.id));
+    if (top && (sl.fit == null || !sl.player || top.fit > sl.fit)) {
+      used.add(top.player.id);
+      held.set(i, { player: top.player, fit: top.fit });
+    } else held.set(i, { player: sl.player ?? null, fit: sl.fit ?? null });
+  }
+  const seats = project.slots.map((sl, i): Seat => {
+    const h = held.get(i)!;
+    const rest = [
+      ...others[i]!.filter((o) => !used.has(o.player.id)),
+      ...(sl.player && sl.fit != null && h.player?.id !== sl.player.id ? [{ player: sl.player, fit: sl.fit }] : []),
+    ].sort((x, y) => y.fit - x.fit);
+    return { sl, player: h.player, fit: h.fit, bk: rest[0] ?? null };
+  });
+  const levels = seats.flatMap((x) => (x.fit == null ? [] : [x.fit]));
+  return { seats, avg: levels.length ? levels.reduce((x, y) => x + y, 0) / levels.length : null, fitAt };
+}
+
+/** Chaque cible jugée contre ce onze réel : titulaire, doublure ou rien, au poste où elle apporte le plus. */
+function judgeTargets<T extends FmPlayer>(targets: T[], seats: Seat[], fitAt: (pl: FmPlayer, sl: Slot0) => number | null) {
+  const RANK = { starter: 2, backup: 1, none: 0 } as const;
+  return targets
+    .map((target) => {
+      let best: { seat: Seat; slot: Slot0; fit: number; gain: number; verdict: 'starter' | 'backup' | 'none'; over: FmPlayer | null } | null = null;
+      for (const seat of seats) {
+        if (!target.positions.includes(seat.sl.pos)) continue;
+        const fit = fitAt(target, seat.sl);
+        if (fit == null) continue;
+        const gain = fit - (seat.fit ?? 0);
+        const cand =
+          !seat.player || gain >= SEAT_MARGIN
+            ? { seat, slot: seat.sl, fit, gain, verdict: 'starter' as const, over: seat.player }
+            : !seat.bk || fit - seat.bk.fit >= SEAT_MARGIN
+              ? { seat, slot: seat.sl, fit, gain, verdict: 'backup' as const, over: seat.bk?.player ?? null }
+              : { seat, slot: seat.sl, fit, gain, verdict: 'none' as const, over: seat.player };
+        if (!best || RANK[cand.verdict] > RANK[best.verdict] || (cand.verdict === best.verdict && cand.gain > best.gain)) best = cand;
+      }
+      return { target, best };
+    })
+    .sort((a, b) => (b.best ? RANK[b.best.verdict] : -1) - (a.best ? RANK[a.best.verdict] : -1) || (b.best?.gain ?? -99) - (a.best?.gain ?? -99));
+}
+
 /** Les besoins du onze, du gardien à l'attaque, et la phrase qui dit par où commencer. */
 export function recruitNeeds(t: TFunction, input: RecruitInput): { lead: string; items: RecruitNeed[] } {
   const { engine, project, squad, lang } = input;
   const n1 = new Intl.NumberFormat(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const signed = (v: number) => `${v >= 0 ? '+' : '−'}${n1.format(Math.abs(v))}`;
   const last = (name: string) => name.trim().split(/\s+/).slice(-1)[0] ?? name;
-  const fitAt = (pl: FmPlayer, sl: Project['slots'][number]) => {
-    const x = engine.roleFit(pl, sl.ip, 'ip', sl.pos);
-    const y = engine.roleFit(pl, sl.oop, 'oop', sl.pos);
-    return x == null || y == null ? null : (x + y) / 2;
-  };
-  const xiFits = project.slots.flatMap((sl) => (sl.fit == null ? [] : [sl.fit]));
-  const xiAvg = xiFits.length ? xiFits.reduce((x, y) => x + y, 0) / xiFits.length : null;
-  const starters = new Set(project.slots.flatMap((sl) => (sl.player ? [sl.player.id] : [])));
+  const { seats, avg, fitAt } = seatsOf(engine, project, squad);
   const judged = input.targets.filter((p) => !p.dismissed && Object.keys(p.attributes).length);
-  const ranked = rankTargets(engine, judged, project, squad);
-  // Le niveau d'un poste est celui du meilleur joueur qu'on peut y mettre : le titulaire du projet, ou un autre joueur
-  // de l'effectif s'il y fait mieux (chacun ne compte que pour un poste, le plus gros écart d'abord).
-  const others = project.slots.map((sl) =>
-    squad
-      .filter((pl) => !starters.has(pl.id) && !pl.injury && pl.positions.includes(sl.pos))
-      .flatMap((pl) => ((f) => (f == null ? [] : [{ id: pl.id, name: pl.name, fit: f }]))(fitAt(pl, sl)))
-      .sort((x, y) => y.fit - x.fit),
-  );
-  const used = new Set<unknown>();
-  const holder = new Map<number, { name: string; fit: number | null }>();
-  for (const i of project.slots.map((_, k) => k).sort((x, y) => (others[y]![0]?.fit ?? -99) - (project.slots[y]!.fit ?? -99) - ((others[x]![0]?.fit ?? -99) - (project.slots[x]!.fit ?? -99)))) {
-    const sl = project.slots[i]!;
-    const top = others[i]!.find((o) => !used.has(o.id));
-    if (top && (sl.fit == null || !sl.player || top.fit > sl.fit)) {
-      used.add(top.id);
-      holder.set(i, { name: top.name, fit: top.fit });
-    } else holder.set(i, { name: sl.player?.name ?? '', fit: sl.fit ?? null });
-  }
-  const levels = project.slots.flatMap((_, i) => ((f) => (f == null ? [] : [f]))(holder.get(i)!.fit));
-  const avg = levels.length ? levels.reduce((x, y) => x + y, 0) / levels.length : xiAvg;
-  const shown = ranked.slice(0, MAX_RECRUITS);
-  const raw = project.slots.map((sl, i) => {
-    const h = holder.get(i)!;
-    // La doublure : le meilleur des autres, le titulaire du projet compris s'il a été devancé.
-    const rest = [
-      ...others[i]!.filter((o) => !used.has(o.id)).map((o) => ({ name: o.name, fit: o.fit })),
-      ...(sl.player && sl.fit != null && h.name !== sl.player.name ? [{ name: sl.player.name, fit: sl.fit }] : []),
-    ].sort((x, y) => y.fit - x.fit);
-    const bk = rest[0] ?? null;
+  const shown = judgeTargets(judged, seats, fitAt).slice(0, MAX_RECRUITS);
+  const raw = seats.map((seat) => {
+    const h = { name: seat.player?.name ?? '', fit: seat.fit };
+    const bk = seat.bk ? { name: seat.bk.player.name, fit: seat.bk.fit } : null;
     let best: { id: string; name: string; fit: number } | null = null;
-    for (const r of shown) if (r.best && r.best.slot === sl && (!best || r.best.fit > best.fit)) best = { id: String(r.target.id), name: r.target.name, fit: r.best.fit };
+    for (const r of shown) if (r.best && r.best.seat === seat && (!best || r.best.fit > best.fit)) best = { id: String(r.target.id), name: r.target.name, fit: r.best.fit };
     const gap = h.fit != null && avg != null ? h.fit - avg : null;
     const thin = !bk || (h.fit != null && bk.fit < h.fit - 2);
     const tone: RecruitNeed['tone'] = !h.name || (gap != null && gap <= -0.75) ? 'bad' : (gap != null && gap <= -0.25) || thin ? 'warn' : 'good';
     const gain = best && h.fit != null ? best.fit - h.fit : best ? best.fit : null;
-    return { sl, h, bk, best, gap, thin, tone, gain };
+    return { sl: seat.sl, h, bk, best, gap, thin, tone, gain };
   });
   // L'urgence : poste vacant, puis les plus loin sous la moyenne du onze ; à écart égal, celui qui n'a pas de doublure.
   const urgent = raw
@@ -198,7 +240,8 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
   const live = input.targets.filter((p) => !p.dismissed);
   const judged = live.filter((p) => Object.keys(p.attributes).length);
   const unknown = live.filter((p) => !Object.keys(p.attributes).length);
-  const rows = [...rankTargets(engine, judged, project, squad), ...unknown.map((target) => ({ target, best: null }))].slice(0, MAX_RECRUITS);
+  const { seats, avg: seatAvg, fitAt: seatFit } = seatsOf(engine, project, squad);
+  const rows = [...judgeTargets(judged, seats, seatFit), ...unknown.map((target) => ({ target, best: null }))].slice(0, MAX_RECRUITS);
   // Le niveau d'un joueur dans le projet : sa note de rôle (sur 20) au poste du onze. Sert à dire ce que vaut une cible
   // face au groupe, et si son prix est juste : valeur ~ note et âge, ajustée sur l'effectif et les cibles chiffrés.
   const fitAt = (pl: FmPlayer, sl: Project['slots'][number]) => {
@@ -215,8 +258,7 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
     }
     return m;
   };
-  const xiFits = project.slots.flatMap((sl) => (sl.fit == null ? [] : [sl.fit]));
-  const xiAvg = xiFits.length ? xiFits.reduce((x, y) => x + y, 0) / xiFits.length : null;
+  const xiAvg = seatAvg;
   const priced = [
     ...squad.map((pl) => ({ ca: bestFit(pl), age: pl.age, valueRaw: pl.value })),
     ...rows.map(({ target, best }) => ({ ca: best?.fit ?? null, age: target.age, valueRaw: (target as StoredTarget).value })),
@@ -253,7 +295,7 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
     }
     const g = compat && !compat.noPosition ? compat.grade : null;
     // Le duel : contre le titulaire du poste (à défaut la doublure qu'il devancerait), sur les qualités qui pèsent le plus dans le rôle.
-    const rival = best ? (best.slot.player ?? best.over) : null;
+    const rival = best ? (best.seat.player ?? best.over) : null;
     let duel: RecruitLine['duel'] = null;
     const keyAttrs = new Set<string>();
     if (best && rival && rival.id !== p.id) {
@@ -271,14 +313,14 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
           return a == null || b == null ? [] : [{ key: k, label: t(`fm.attr.${k}`, { defaultValue: k }), a: Math.round(a), b: Math.round(b) }];
         })
         .slice(0, MAX_DUEL);
-      if (rowsD.length >= 4) {
+      if (rowsD.length >= 3) {
         const won = rowsD.filter((r) => r.a > r.b).length;
         const lost = rowsD.filter((r) => r.a < r.b).length;
         const gap = [...rowsD].sort((x, y) => Math.abs(y.a - y.b) - Math.abs(x.a - x.b))[0]!;
         duel = {
           over: rival.name,
           overId: String(rival.id),
-          overSub: best.slot.player ? t('ingameToday.recruit.duel.starter') : t('ingameToday.recruit.duel.backup'),
+          overSub: best.seat.player ? t('ingameToday.recruit.duel.starter') : t('ingameToday.recruit.duel.backup'),
           rows: rowsD.map(({ label, a, b }) => ({ label, a, b })),
           won,
           lost,
@@ -468,8 +510,9 @@ export function recruitLines(t: TFunction, input: RecruitInput): RecruitLine[] {
       duel,
       pitch,
       attrs,
-      trust,
-      worth,
+      // Une ligne que le jeu n'a pas donnée n'apprend rien : elle compte dans le verdict, pas à l'écran.
+      trust: { ...trust, rows: trust.rows.filter((r) => r.value !== t('ingameToday.recruit.trust.unknown')) },
+      worth: { ...worth, rows: worth.rows.filter((r) => r.value !== t('ingameToday.recruit.trust.unknown')) },
       call,
       data,
       money: {

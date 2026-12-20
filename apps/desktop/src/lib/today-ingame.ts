@@ -1,5 +1,5 @@
 import { breakingNews, gazetteIssues, nextMatchOf, timelineOf, watchAlerts, type BreakingNews, type GazetteIssue, type NextMatch, type TargetRecord, type WatchSignal } from '@fm-immersion/module-fm';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invoke } from '@tauri-apps/api/core';
 import type { TFunction } from 'i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,6 +13,7 @@ import { storyText } from './gazette-text';
 import { inGameTime, type InGameTime } from './time-ingame';
 import type { RecruitLine, RecruitNeed } from './recruit-ingame';
 import { SQUAD_COLS, type SquadRow } from './squad-ingame';
+import type { TacticBoard } from './tactic-ingame';
 
 /**
  * Accueil FM Immersion dans FM27 (skin « Jour de match », plugin 0.10.0) : FM Immersion dépose dans le dossier du plugin
@@ -68,7 +69,9 @@ export interface InGameToday {
   /** « Rentre-t-il chez nous ? » (plugin 0.14.0) : les joueurs suivis jugés pour le projet et l'identité du club, voir `recruit-ingame.ts`. */
   /** L'écran Effectif de FM27 : tout l'effectif en table, la donnée d'abord (plugin 0.16.0). */
   effectif?: { title: string; lead: string; cols: string[]; rows: (SquadRow & { face: string })[]; ui: { player: string; grade: string; strong: string; weak: string; game: string; back: string; starter: string; adjoint: string; legend: string } } | null;
-  recruit?: { title: string; lead: string; /** Couleur du club la plus vive (#RRGGBB), pour le halo derrière le joueur ; vide si elle n'est pas lue. */ tint: string; cultureTitle: string; culture: string[]; /** Les besoins du onze (plugin 0.21.0). */ needs?: { title: string; lead: string; none: string; items: RecruitNeed[] }; players: (RecruitLine & { face: string; overFace: string })[]; ui: { fits: string; identity: string; price: string; game: string; back: string; empty: string; duel: string; target: string; pitch: string; money: string; next: string; list: string; yes: string; no: string; adjoint: string; grade: string; trust: string; worth: string; kLevel: string; kWorth: string; kTrust: string; kIdentity: string; kProject: string; data: string; dataNone: string } } | null;
+  /** « Ta tactique, jugée sur ce qu'elle produit » (plugin 0.22.0) : l'écran Tactiques de FM27, voir `tactic-ingame.ts`. */
+  tactic?: (Omit<TacticBoard, 'slots'> & { slots: (TacticBoard['slots'][number] & { face: string })[]; ui: { title: string; todo: string; todoNone: string; more: string; proofs: string; gauges: string; xi: string; gaps: string; gapsNone: string; opp: string; oppNone: string; orders: string; game: string; back: string; adjoint: string; matches: string; tactics: string; balance: string; areas: string; reads: string; withBall: string; without: string; sub: string; noSub: string; missing: string; level: string; cols: { opp: string; xg: string; shots: string; poss: string; ppm: string }; bench: string; replace: string; tagBench: string; tagOut: string; lineReading: string; lineSent: string; lineSame: string; lineFailed: string; lineUnknown: string; drag: string; lineLater: string; cond: string; sharp: string; risk: string; tiredLow: string; tiredMid: string; tiredHigh: string } }) | null;
+  recruit?: { title: string; lead: string; /** Couleur du club la plus vive (#RRGGBB), pour le halo derrière le joueur ; vide si elle n'est pas lue. */ tint: string; cultureTitle: string; culture: string[]; /** Les besoins du onze (plugin 0.21.0). */ needs?: { title: string; lead: string; none: string; items: RecruitNeed[] }; players: (RecruitLine & { face: string; overFace: string })[]; ui: { fits: string; identity: string; price: string; game: string; back: string; empty: string; duel: string; target: string; pitch: string; money: string; next: string; list: string; yes: string; no: string; adjoint: string; grade: string; watch?: string; unwatch?: string; watched?: string; reject?: string; trust: string; worth: string; kLevel: string; kWorth: string; kTrust: string; kIdentity: string; kProject: string; data: string; dataNone: string } } | null;
   ui: {
     close: string;
     hint: string;
@@ -174,7 +177,7 @@ function posterBlock(t: TFunction, m: NextMatch | null, ourFace: string): InGame
 /** Le panneau tel que le plugin l'affiche, dans la langue du joueur. */
 export function inGameToday(
   t: TFunction,
-  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null; ourFace?: string; xi?: XiLine[]; faces?: Record<string, string>; scout?: Omit<InGameScout, 'face'>[]; time?: InGameTime | null; recruit?: { culture: string[]; items: RecruitLine[]; needs?: { lead: string; items: RecruitNeed[] } }; squadTable?: SquadRow[]; tint?: string },
+  input: { saveId: string; gameDate: string; club: string; brief: BriefLine[]; issue: GazetteIssue | null; breaking?: BreakingNews[]; match?: NextMatch | null; ourFace?: string; xi?: XiLine[]; faces?: Record<string, string>; scout?: Omit<InGameScout, 'face'>[]; time?: InGameTime | null; recruit?: { culture: string[]; items: RecruitLine[]; needs?: { lead: string; items: RecruitNeed[] } }; squadTable?: SquadRow[]; tactic?: TacticBoard | null; tint?: string },
   lang?: string,
 ): InGameToday {
   const { issue } = input;
@@ -245,6 +248,58 @@ export function inGameToday(
           },
         }
       : null,
+    tactic: input.tactic
+      ? {
+          ...input.tactic,
+          slots: input.tactic.slots.map((x) => ({ ...x, face: input.faces?.[x.id] ?? '' })),
+          ui: {
+            title: t('ingameToday.tactic.title'),
+            todo: t('fm.tac.todo.title'),
+            todoNone: t('fm.tac.todo.none'),
+            more: t('ingameToday.tactic.more', { count: input.tactic.todoMore }),
+            proofs: t('ingameToday.tactic.proofs'),
+            gauges: t('ingameToday.tactic.gauges'),
+            xi: t('ingameToday.tactic.xi'),
+            gaps: t('ingameToday.tactic.gaps'),
+            gapsNone: t('ingameToday.tactic.gapsNone'),
+            opp: t('ingameToday.tactic.opp.title', { name: input.tactic.opp?.name ?? '' }),
+            oppNone: t('fm.tac.adjust.none'),
+            orders: t('ingameToday.tactic.opp.orders'),
+            game: t('ingameToday.recruit.game'),
+            back: t('ingameToday.tactic.back'),
+            adjoint: t('ingameToday.recruit.adjoint'),
+            matches: t('ingameToday.tactic.matches'),
+            tactics: t('fm.tac.review.byTactic'),
+            balance: t('fm.tac.balance'),
+            areas: t('fm.eff.areas'),
+            reads: t('fm.opp.adviceTitle'),
+            withBall: t('fm.tac.phase.ip'),
+            without: t('fm.tac.phase.oop'),
+            sub: t('fm.gap.sub'),
+            noSub: t('fm.depth.noSub'),
+            missing: t('fm.gap.missing'),
+            level: t('ingameToday.tactic.level'),
+            bench: t('ingameToday.tactic.line.bench'),
+            replace: t('ingameToday.tactic.line.replace'),
+            tagBench: t('ingameToday.tactic.line.tagBench'),
+            tagOut: t('ingameToday.tactic.line.tagOut'),
+            lineReading: t('ingameToday.tactic.line.reading'),
+            lineSent: t('ingameToday.tactic.line.sent'),
+            lineSame: t('ingameToday.tactic.line.same'),
+            lineFailed: t('ingameToday.tactic.line.failed'),
+            lineUnknown: t('ingameToday.tactic.line.unknown'),
+            drag: t('ingameToday.tactic.line.drag'),
+            lineLater: t('ingameToday.tactic.line.later'),
+            cond: t('ingameToday.tactic.line.cond'),
+            sharp: t('ingameToday.tactic.line.sharp'),
+            risk: t('ingameToday.tactic.line.risk'),
+            tiredLow: t('ingameToday.tactic.line.tiredLow'),
+            tiredMid: t('ingameToday.tactic.line.tiredMid'),
+            tiredHigh: t('ingameToday.tactic.line.tiredHigh'),
+            cols: { opp: t('ingameToday.tactic.cols.opp'), xg: 'xG', shots: t('ingameToday.tactic.cols.shots'), poss: t('ingameToday.tactic.kpi.possession'), ppm: t('fm.tac.review.col.ppm') },
+          },
+        }
+      : null,
     scout: input.scout?.length ? { title: t('ingameToday.scout.title'), players: input.scout.map((p) => ({ ...p, face: input.faces?.[p.id] ?? '' })) } : null,
     recruit: input.recruit?.items.length
       ? {
@@ -271,6 +326,10 @@ export function inGameToday(
             yes: t('ingameToday.recruit.stamp.yes'),
             no: t('ingameToday.recruit.stamp.no'),
             adjoint: t('ingameToday.recruit.adjoint'),
+            watch: t('ingameToday.recruit.choice.watch'),
+            unwatch: t('ingameToday.recruit.choice.unwatch'),
+            watched: t('ingameToday.recruit.choice.watched'),
+            reject: t('ingameToday.recruit.choice.reject'),
             trust: t('ingameToday.recruit.trust.title'),
             worth: t('ingameToday.recruit.worth.title'),
             kLevel: t('ingameToday.recruit.key.level'),
@@ -356,6 +415,18 @@ const NO_XI: XiLine[] = [];
 const NO_FACES: Record<string, string> = {};
 const NO_SCOUT: Omit<InGameScout, 'face'>[] = [];
 
+/** Identifiants des joueurs rejetés dans FM27, tels que la base les garde (sans le « t » des cibles). */
+export function rejectedIds(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const o = JSON.parse(raw) as { format?: unknown; rejected?: unknown };
+    if (o.format !== 'fmi-recrutement-choix/1' || !Array.isArray(o.rejected)) return [];
+    return [...new Set(o.rejected.flatMap((x) => (typeof x === 'string' && /^t?\d{1,12}$/.test(x) ? [x.replace(/^t/, '')] : [])))].slice(0, 200);
+  } catch {
+    return [];
+  }
+}
+
 export function useTodayInGame() {
   const { t, i18n } = useTranslation();
   const lang = i18n.resolvedLanguage;
@@ -391,13 +462,42 @@ export function useTodayInGame() {
   const { data: targetRows } = useQuery({ queryKey: ['fm', saveId, 'targets', scoutDate], queryFn: () => fmData.targets(saveId!), enabled: !!saveId && !!scoutDate });
   const scout = useMemo(() => (targetRows && scoutDate ? scoutPlayers(t, targetRows, scoutDate) : NO_SCOUT), [t, targetRows, scoutDate]);
   // « Le Temps » : la ligne de jours, le onze prévu en tête.
+  // Les joueurs rejetés dans FM27 (bouton « Rejeter » de l'écran Recrutement, plugin 0.22.0) sont écartés ici aussi.
+  const qc = useQueryClient();
+  const rowsRef = useRef(targetRows);
+  rowsRef.current = targetRows;
+  useEffect(() => {
+    if (!folder || !saveId) return;
+    let stop = false;
+    const tick = async () => {
+      try {
+        const raw = await invoke<string | null>('fm_read_recruit_choices', { folder });
+        const ids = rejectedIds(raw);
+        const live = new Set((rowsRef.current ?? []).filter((r) => !r.dismissed).map((r) => r.playerId));
+        const todo = ids.filter((id) => live.has(id));
+        if (stop || !todo.length) return;
+        for (const id of todo) await fmData.dismissTarget(saveId, id, true);
+        await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'fm' && q.queryKey.includes('targets') });
+      } catch (e) {
+        console.warn('Choix de recrutement de FM27 :', e);
+      }
+    };
+    void tick();
+    const h = setInterval(tick, 5000);
+    return () => {
+      stop = true;
+      clearInterval(h);
+    };
+  }, [folder, saveId, qc]);
   const recruitState = useCareerStore((s) => s.recruit);
   const recruit = saveId && recruitState.at.split('|')[0] === saveId ? recruitState : undefined;
   const squadState = useCareerStore((s) => s.squadTable);
   const squadTable = saveId && squadState.at.split('|')[0] === saveId ? squadState.rows : undefined;
+  const tacticState = useCareerStore((s) => s.tactic);
+  const tactic = saveId && tacticState.at.split('|')[0] === saveId ? tacticState.board : null;
   const starters = useMemo(() => xi.map((x) => x.id), [xi]);
   const timeline = useMemo(() => timelineOf(history, { starters }), [history, starters]);
-  const xiIds = [...new Set([...xi.map((x) => x.id), ...(squadTable?.map((r) => r.id) ?? []), ...scout.map((p) => p.id), ...(recruit?.items.flatMap((p) => (p.duel ? [p.id, p.duel.overId] : [p.id])) ?? []), ...(timeline?.players.map((p) => p.id) ?? [])])].join(',');
+  const xiIds = [...new Set([...xi.map((x) => x.id), ...(squadTable?.map((r) => r.id) ?? []), ...(tactic?.slots.flatMap((x) => (x.id ? [x.id] : [])) ?? []), ...scout.map((p) => p.id), ...(recruit?.items.flatMap((p) => (p.duel ? [p.id, p.duel.overId] : [p.id])) ?? []), ...(timeline?.players.map((p) => p.id) ?? [])])].join(',');
   const [faces, setFaces] = useState<{ ids: string; paths: Record<string, string> }>({ ids: '', paths: {} });
   useEffect(() => {
     if (!folder || !xiIds) return;
@@ -429,9 +529,9 @@ export function useTodayInGame() {
   const json = useMemo(
     () =>
       ready
-        ? JSON.stringify(inGameToday(t, { saveId, gameDate, club: last?.data.club ?? issue?.club ?? '', brief: items, issue, breaking, match, ourFace, xi, faces: xiFaces, scout, time, recruit, squadTable, tint: clubTint((last?.data as { custom?: { club?: unknown } } | undefined)?.custom?.club) }, lang), null, 1)
+        ? JSON.stringify(inGameToday(t, { saveId, gameDate, club: last?.data.club ?? issue?.club ?? '', brief: items, issue, breaking, match, ourFace, xi, faces: xiFaces, scout, time, recruit, squadTable, tactic, tint: clubTint((last?.data as { custom?: { club?: unknown } } | undefined)?.custom?.club) }, lang), null, 1)
         : undefined,
-    [ready, t, saveId, gameDate, last, issue, items, breaking, match, ourFace, xi, xiFaces, scout, time, recruit, squadTable, lang],
+    [ready, t, saveId, gameDate, last, issue, items, breaking, match, ourFace, xi, xiFaces, scout, time, recruit, squadTable, tactic, lang],
   );
   const written = useRef<string | undefined>(undefined);
   useEffect(() => {

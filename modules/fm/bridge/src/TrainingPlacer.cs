@@ -383,7 +383,7 @@ static class TrainingPlacer
                 {
                     if (v == null || v.IsNull || tcs.Task.IsCompleted) return;   // attendre une vraie valeur
                     var key = k;
-                    MainThread.Enqueue(() => { try { b.Unbind(ref key, cb!); } catch { } });
+                    MainThread.Enqueue(() => { try { b.Unbind(ref key, cb!); if (Plugin.CleanRequests && b.Exists(ref key)) b.Remove(ref key); } catch { } });
                     try { tcs.TrySetResult(Clone(v, 0)); } catch (Exception e) { tcs.TrySetException(e); }
                 });
                 var rb = BindingUtils.BuildRequest(b, src);
@@ -404,7 +404,7 @@ static class TrainingPlacer
         {
             if (!bound || !tcs.TrySetResult(null)) return;
             var key = pending;
-            try { GameSubsystems.Get<BindingSubsystem>().Unbind(ref key, cb!); } catch { }
+            try { var bs = GameSubsystems.Get<BindingSubsystem>(); bs.Unbind(ref key, cb!); if (Plugin.CleanRequests && bs.Exists(ref key)) bs.Remove(ref key); } catch { }
         });
         return null;
     }

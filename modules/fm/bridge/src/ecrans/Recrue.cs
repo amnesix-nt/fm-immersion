@@ -39,7 +39,7 @@ public sealed class Recrue
     
     VisualElement? _layer, _pill;
     RecruitData? _shown;
-    int _facesRev;
+    int _facesRev, _scoutRev;
     float _w, _h, _scanAt;
     bool _gameView, _stopped, _logged;
     int _errors;
@@ -68,7 +68,7 @@ public sealed class Recrue
         DropPill();
         var bb = body!.worldBound;
         var rb = root.worldBound;
-        var redraw = _layer == null || _layer.panel == null || !ReferenceEquals(_shown, d) || Math.Abs(bb.width - _w) > 1f || Math.Abs(bb.height - _h) > 1f || _facesRev != Faces.Revision;
+        var redraw = _layer == null || _layer.panel == null || !ReferenceEquals(_shown, d) || Math.Abs(bb.width - _w) > 1f || Math.Abs(bb.height - _h) > 1f || _facesRev != Faces.Revision || _scoutRev != GameScout.Rev;
         if (!redraw) return;
         if (Affiche.FontSource == null || Affiche.FontSource.panel == null)
         {
@@ -78,7 +78,7 @@ public sealed class Recrue
             if (sample != null) Affiche.FontSource = sample;
         }
         Detach();
-        _w = bb.width; _h = bb.height; _shown = d; _facesRev = Faces.Revision;
+        _w = bb.width; _h = bb.height; _shown = d; _facesRev = Faces.Revision; _scoutRev = GameScout.Rev;
         var layer = new VisualElement { name = "FMImmersionRecrue", pickingMode = PickingMode.Position };
         layer.style.position = Position.Absolute;
         layer.style.left = bb.x - rb.x; layer.style.top = bb.y - rb.y; layer.style.width = bb.width; layer.style.height = bb.height;
@@ -184,10 +184,17 @@ public sealed class Recrue
         return e;
     }
 
-    VisualElement Face(string path, float x, float y, float size, Color back)
+    VisualElement Face(string path, float x, float y, float size, Color back, string name = "")
     {
         var f = B(x, y, size, size, back);
         var tex = Faces.Get(path);
+        // Sans photo dans le pack : ses initiales, pour ne pas laisser un carré vide.
+        if (tex == null && name.Length > 0)
+        {
+            var w = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var ini = (w.Length > 1 ? w[0][..1] + w[^1][..1] : name[..Math.Min(2, name.Length)]).ToUpperInvariant();
+            f.Add(T(ini, 0, 0, size, size, size * 0.34f, Dim, true, TextAnchor.MiddleCenter));
+        }
         if (tex != null)
         {
             f.style.backgroundImage = new StyleBackground(tex);
@@ -273,7 +280,7 @@ public sealed class Recrue
             L.Add(B(0, cy + CardH - 1, RailW, 1, new Color(1f, 1f, 1f, 0.05f)));
             if (on) L.Add(B(0, cy, 3, CardH, Amber));
             var qt = ToneCol(q.Tone);
-            L.Add(Face(q.Face, 14, cy + 5, fs, Head));
+            L.Add(Face(q.Face, 14, cy + 5, fs, Head, q.Name));
             var tx0 = 14f + fs + 10f;
             var l1 = (CardH - 44f) / 2f;
             L.Add(T(q.Name, tx0, cy + l1, 232f - tx0, 16, 12.5f, White, true));
@@ -286,7 +293,9 @@ public sealed class Recrue
             var vl = T(l3.ToUpperInvariant(), tx0, cy + l1 + 30, 150, 13, 9.5f, mark, true);
             vl.style.letterSpacing = 1.1f * S;
             L.Add(vl);
-            if (l3 != q.Verdict) L.Add(T("· " + q.Verdict, tx0 + l3.Length * 6.6f + 12f, cy + l1 + 30, 120, 13, 9.5f, Soft));
+            var seen = RecruitChoices.Watched(q.Id);
+            if (seen) { L.Add(T("· " + d.Ui.Watched.ToUpperInvariant(), tx0 + l3.Length * 6.6f + 12f, cy + l1 + 30, 130, 13, 9.5f, Sky, true)); L.Add(B(3, cy, 3, CardH, Sky)); }
+            else if (l3 != q.Verdict) L.Add(T("· " + q.Verdict, tx0 + l3.Length * 6.6f + 12f, cy + l1 + 30, 120, 13, 9.5f, Soft));
             var big = q.Worth != null && q.Worth.Fit.Length > 0 ? q.Worth.Fit : q.Grade;
             if (big.Length > 0) L.Add(T(big, 300, cy + (CardH - 40f) / 2f, 60, 40, big.Length > 2 ? 19 : 26, mark, true, TextAnchor.MiddleCenter));
             // Le liseré de droite dit la fiabilité.
@@ -298,7 +307,7 @@ public sealed class Recrue
         // le poste à renforcer d'abord et la meilleure piste de la liste. Un clic sur un poste ouvre cette piste.
         if (d.Needs != null && d.Needs.Items.Count > 0)
         {
-            const float NX = 400f, NR = 2240f, NY = 34f, NH = 74f;
+            const float NX = 400f, NR = 2240f, NY = 34f, NH = 60f;
             var nt = C(d.Needs.Title, NX, 8, 280, Amber);
             L.Add(nt);
             L.Add(T(d.Needs.Lead, NX + 290, 6, NR - NX - 290, 22, 13, White, true));
@@ -308,7 +317,8 @@ public sealed class Recrue
             {
                 var nd = d.Needs.Items[i];
                 var nx = NX + i * (tw + 6f);
-                var nc = ToneCol(nd.Tone);
+                var calm = nd.Tone == "good";
+                var nc = calm ? Mute : ToneCol(nd.Tone);
                 var here = nd.Pos == p.Pos;
                 var tile = B(nx, NY, tw, NH, here ? new Color(1f, 0.71f, 0.278f, 0.13f) : new Color(0.027f, 0.043f, 0.063f, 0.82f));
                 var target = nd.Lead != null ? d.Players.FindIndex(z => z.Id == nd.Lead.Id) : d.Players.FindIndex(z => z.Pos == nd.Pos);
@@ -328,14 +338,15 @@ public sealed class Recrue
                     var pr = T("N° " + nd.Prio, nx + tw - 46, NY + 7, 40, 14, 9.5f, Bg, true, TextAnchor.MiddleCenter, nc);
                     L.Add(pr);
                 }
-                L.Add(T(nd.Name.Length > 0 ? nd.Name : "—", nx + 8, NY + 21, tw - 62, 20, 13, White, true));
-                if (nd.Fit.Length > 0) L.Add(T(nd.Fit, nx + tw - 58, NY + 20, 52, 22, 17, nc, true, TextAnchor.MiddleRight));
-                if (nd.Lead != null) L.Add(T(nd.Lead.Gain + " " + nd.Lead.Name, nx + 8, NY + 41, tw - 14, 14, 10.5f, ToneCol(nd.Lead.Tone), true));
-                else L.Add(T(d.Needs.None, nx + 8, NY + 41, tw - 14, 14, 10.5f, Mute));
-                L.Add(T(nd.Backup, nx + 8, NY + 56, tw - 14, 13, 9.5f, nd.BackupTone == "bad" ? Red : Soft));
+                L.Add(T(nd.Name.Length > 0 ? nd.Name : "—", nx + 8, NY + 21, tw - 62, 20, 13, calm ? Ink : White, !calm));
+                if (nd.Fit.Length > 0) L.Add(T(nd.Fit, nx + tw - 58, NY + 20, 52, 22, 17, calm ? Soft : nc, true, TextAnchor.MiddleRight));
+                // Une seule ligne sous le nom : la piste qui ferait mieux, sinon l'alerte de doublure, sinon rien.
+                if (nd.Lead != null && nd.Lead.Tone != "bad") L.Add(T(nd.Lead.Gain + " " + nd.Lead.Name, nx + 8, NY + 42, tw - 14, 14, 10.5f, ToneCol(nd.Lead.Tone), true));
+                else if (nd.BackupTone == "bad") L.Add(T(nd.Backup, nx + 8, NY + 42, tw - 14, 14, 10.5f, Red));
+                else if (!calm) L.Add(T(d.Needs.None, nx + 8, NY + 42, tw - 14, 14, 10.5f, Mute));
             }
             // Tout ce qui suit (la fiche) descend sous la bande.
-            const float Y0 = 116f;
+            const float Y0 = 104f;
             var sheet = B(0, Y0, 2258, H - Y0, new Color(0f, 0f, 0f, 0f));
             L.Add(sheet);
             L = sheet;
@@ -348,7 +359,7 @@ public sealed class Recrue
         var panel = new Color(0.027f, 0.043f, 0.063f, 0.82f);
 
         // --- Le bandeau ---
-        L.Add(Face(p.Face, 400, 12, 100, new Color(1f, 1f, 1f, 0.03f)));
+        L.Add(Face(p.Face, 400, 12, 100, new Color(1f, 1f, 1f, 0.03f), p.Name));
         var cut = p.Name.LastIndexOf(' ');
         var first = cut > 0 ? p.Name[..cut] : "";
         var last = cut > 0 ? p.Name[(cut + 1)..] : p.Name;
@@ -406,7 +417,7 @@ public sealed class Recrue
         if (p.Identity.Count > 0)
         {
             var ok = p.Identity.Count(r => r.Ok == true); var no = p.Identity.Count(r => r.Ok == false);
-            keys.Add((d.Ui.KIdentity, ok + " / " + p.Identity.Count, "", no * 2 >= p.Identity.Count ? Red : no > 0 ? Amber : ok > 0 ? Green : Mute));
+            if (ok + no > 0) keys.Add((d.Ui.KIdentity, ok + " / " + (ok + no), "", no > ok ? Red : no > 0 ? Amber : Green));
         }
         const float KX = 1150f, KR = 2240f;
         if (keys.Count > 0)
@@ -518,14 +529,14 @@ public sealed class Recrue
         {
             var overLast = duel.Over.LastIndexOf(' ') > 0 ? duel.Over[(duel.Over.LastIndexOf(' ') + 1)..] : duel.Over;
             L.Add(C(d.Ui.Duel, DX, Top + 4, 260, Amber));
-            L.Add(Face(p.Face, DX + 270, Top - 2, 40, Head));
+            L.Add(Face(p.Face, DX + 270, Top - 2, 40, Head, p.Name));
             L.Add(T(last.ToUpperInvariant(), DX + 318, Top - 2, 130, 40, 14, White, true));
             L.Add(T(duel.Won.ToString(), DX + 440, Top - 6, 50, 48, 34, Amber, true, TextAnchor.MiddleRight));
             L.Add(T("–", DX + 492, Top - 6, 26, 48, 22, Mute, true, TextAnchor.MiddleCenter));
             L.Add(T(duel.Lost.ToString(), DX + 520, Top - 6, 50, 48, 34, Sky, true, TextAnchor.MiddleLeft));
             L.Add(T(overLast.ToUpperInvariant(), DX + 572, Top - 2, 180, 24, 14, White, true, TextAnchor.MiddleRight));
             L.Add(T(duel.OverSub, DX + 572, Top + 20, 180, 16, 10.5f, Soft, false, TextAnchor.MiddleRight));
-            L.Add(Face(p.OverFace, DX + DW - 40, Top - 2, 40, Head));
+            L.Add(Face(p.OverFace, DX + DW - 40, Top - 2, 40, Head, duel.Over));
             L.Add(B(DX, Top + 46, 3, 30, tone));
             var sum = T(duel.Summary, DX + 12, Top + 46, DW - 12, 30, 12.5f, soft, false, TextAnchor.MiddleLeft, panel);
             sum.style.paddingLeft = 10 * S;
@@ -576,7 +587,7 @@ public sealed class Recrue
             ry2 += 30f;
             for (var i = 0; i < p.Identity.Count && i < 5; i++)
             {
-                if (ry2 + 40f > by - 120f) break;
+                if (ry2 + 40f > by - 166f) break;
                 var r = p.Identity[i];
                 var sc = r.Ok == true ? Green : r.Ok == false ? Red : Mute;
                 var st = T(r.Ok == true ? d.Ui.Yes : r.Ok == false ? d.Ui.No : "?", RX, ry2 + 7, 50, 24, 11, sc, true, TextAnchor.MiddleCenter);
@@ -590,7 +601,7 @@ public sealed class Recrue
             }
             ry2 += 16f;
         }
-        if (ry2 < by - 90f && (p.Price.Length > 0 || p.Money.Wage.Length > 0))
+        if (ry2 < by - 136f && (p.Price.Length > 0 || p.Money.Wage.Length > 0))
         {
             L.Add(C(d.Ui.Money, RX, ry2 + 4, RW, Amber));
             L.Add(B(RX, ry2 + 26, RW, 1, new Color(1f, 0.71f, 0.278f, 0.35f)));
@@ -608,6 +619,59 @@ public sealed class Recrue
                 }
             }
             if (p.Money.Wage.Length > 0) L.Add(T(p.Money.Wage, RX, ry2, RW, 22, 12.5f, Ink));
+        }
+        // Les deux choix du joueur (0.22.0), au-dessus des boutons de navigation : observer (il reste en tête de son
+        // poste, marqué) ou rejeter (il sort de la liste tout de suite, et l'appli l'écarte de ses cibles).
+        {
+            var watched = RecruitChoices.Watched(p.Id);
+            var wl = watched ? d.Ui.Unwatch : d.Ui.Watch;
+            var ww = 36f + wl.Length * 8.6f;
+            var wb = T(wl.ToUpperInvariant(), RX, by - 46, ww, 36, 12, watched ? Sky : Bg, true, TextAnchor.MiddleCenter, watched ? panel : Sky);
+            wb.style.letterSpacing = 1.2f * S;
+            wb.pickingMode = PickingMode.Position;
+            if (watched) Border(wb, Sky);
+            var pid = p.Id;
+            wb.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ =>
+            {
+                RecruitChoices.ToggleWatch(pid);
+                if (RecruitChoices.Watched(pid)) GameScout.Ask(pid, d.Ui); else GameScout.Clear();
+                d.Trim(); Select(Math.Max(0, d.Players.FindIndex(z => z.Id == pid)));
+            }));
+            // Réponse des recruteurs du jeu : la question du jeu (avec son coût éventuel) puis oui ou non, ou le résultat.
+            if (GameScout.For == pid && GameScout.State != GameScout.Step.Idle)
+            {
+                var st = GameScout.State;
+                var col = st == GameScout.Step.Failed ? Red : st == GameScout.Step.Done ? Green : Sky;
+                var confirm = st == GameScout.Step.Confirm;
+                var sh = confirm ? 96f : 40f;
+                var sy = by - 54f - sh;
+                L.Add(B(RX, sy, RW, sh, panel));
+                L.Add(B(RX, sy, 3, sh, col));
+                var msg = T(GameScout.Text, RX + 12, sy + 4, RW - 20, confirm ? 56 : sh - 8, 10.5f, Ink, false, TextAnchor.UpperLeft);
+                msg.style.whiteSpace = WhiteSpace.Normal;
+                L.Add(msg);
+                if (confirm)
+                {
+                    var yw = 30f + GameScout.Yes.Length * 8.6f;
+                    var yb = T(GameScout.Yes.ToUpperInvariant(), RX + 12, sy + sh - 32, yw, 26, 11, Bg, true, TextAnchor.MiddleCenter, Sky);
+                    yb.pickingMode = PickingMode.Position;
+                    yb.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => GameScout.Confirm(d.Ui)));
+                    L.Add(yb);
+                    var nb = T(GameScout.No.ToUpperInvariant(), RX + 22 + yw, sy + sh - 32, 30f + GameScout.No.Length * 8.6f, 26, 11, Soft, true, TextAnchor.MiddleCenter, panel);
+                    nb.pickingMode = PickingMode.Position;
+                    Border(nb, Soft);
+                    nb.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => GameScout.Clear()));
+                    L.Add(nb);
+                }
+            }
+            L.Add(wb);
+            var rw = Math.Min(KR - RX - ww - 10f, 36f + d.Ui.Reject.Length * 8.6f);
+            var rb = T(d.Ui.Reject.ToUpperInvariant(), RX + ww + 10f, by - 46, rw, 36, 12, Red, true, TextAnchor.MiddleCenter, panel);
+            rb.style.letterSpacing = 1.2f * S;
+            rb.pickingMode = PickingMode.Position;
+            Border(rb, Red);
+            rb.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { var at = _sel; RecruitChoices.Reject(pid); d.Players.RemoveAll(z => z.Id == pid); Select(Math.Min(at, Math.Max(0, d.Players.Count - 1))); }));
+            L.Add(rb);
         }
         // Les deux boutons, en bas de la dernière colonne.
         var bx = RX;
@@ -714,6 +778,67 @@ public sealed class Recrue
     }
 }
 
+/// <summary>
+/// Les choix du joueur sur l'écran Recrutement (0.22.0) : joueurs rejetés et joueurs à observer, gardés dans
+/// « fmimmersion-recrutement-choix.json » du dossier du plugin. L'appli relit ce fichier et écarte les rejetés de ses
+/// cibles ; rien n'est envoyé au jeu, sa propre sélection ne change pas.
+/// </summary>
+static class RecruitChoices
+{
+    const string FileName = "fmimmersion-recrutement-choix.json";
+    static HashSet<string>? _rejected;
+    static HashSet<string> _watch = new();
+
+    sealed class Doc
+    {
+        public string Format { get; init; } = "";
+        public List<string> Rejected { get; init; } = new();
+        public List<string> Watch { get; init; } = new();
+    }
+
+    static void Load()
+    {
+        if (_rejected != null) return;
+        _rejected = new HashSet<string>();
+        try
+        {
+            var path = System.IO.Path.Combine(Plugin.DataDir, FileName);
+            if (!System.IO.File.Exists(path)) return;
+            var doc = System.Text.Json.JsonSerializer.Deserialize<Doc>(System.IO.File.ReadAllText(path), new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (doc == null || doc.Format != "fmi-recrutement-choix/1") return;
+            _rejected = new HashSet<string>(doc.Rejected.Take(200));
+            _watch = new HashSet<string>(doc.Watch.Take(200));
+        }
+        catch (Exception e) { Plugin.Log.LogWarning($"Recrutement : choix illisibles ({e.GetType().Name} {e.Message})."); }
+    }
+
+    static void Save()
+    {
+        try
+        {
+            var path = System.IO.Path.Combine(Plugin.DataDir, FileName);
+            var json = System.Text.Json.JsonSerializer.Serialize(new { format = "fmi-recrutement-choix/1", rejected = _rejected!.OrderBy(x => x).ToList(), watch = _watch.OrderBy(x => x).ToList() });
+            var tmp = path + ".tmp";
+            System.IO.File.WriteAllText(tmp, json, new System.Text.UTF8Encoding(false));
+            System.IO.File.Move(tmp, path, true);
+        }
+        catch (Exception e) { Plugin.Log.LogWarning($"Recrutement : choix non enregistrés ({e.GetType().Name} {e.Message})."); }
+    }
+
+    internal static bool Rejected(string id) { Load(); return _rejected!.Contains(id); }
+    internal static bool Watched(string id) { Load(); return _watch.Contains(id); }
+    internal static void Reject(string id) { Load(); if (id.Length == 0) return; _rejected!.Add(id); _watch.Remove(id); Save(); }
+    internal static void ToggleWatch(string id) { Load(); if (id.Length == 0) return; if (!_watch.Remove(id)) _watch.Add(id); Save(); }
+
+    /// <summary>Oublie les choix devenus inutiles : un rejeté que l'appli n'envoie plus est écarté chez elle aussi.</summary>
+    internal static void Sync(HashSet<string> present)
+    {
+        Load();
+        var n = _rejected!.RemoveWhere(x => !present.Contains(x)) + _watch.RemoveWhere(x => !present.Contains(x));
+        if (n > 0) Save();
+    }
+}
+
 sealed class RecruitData
 {
     public string Title { get; init; } = "";
@@ -730,6 +855,8 @@ sealed class RecruitData
     internal void Trim()
     {
         if (Culture.Count > 8) Culture.RemoveRange(8, Culture.Count - 8);
+        RecruitChoices.Sync(new HashSet<string>(Players.Select(p => p.Id)));
+        Players.RemoveAll(p => RecruitChoices.Rejected(p.Id));
         if (Players.Count > 20) Players.RemoveRange(20, Players.Count - 20);
         if (Needs != null && Needs.Items.Count > 11) Needs.Items.RemoveRange(11, Needs.Items.Count - 11);
         // La liste se lit par poste, du gardien à l'avant-centre ; dans un poste, l'ordre de l'appli (le plus utile d'abord).
@@ -737,7 +864,7 @@ sealed class RecruitData
         foreach (var p in Players)
             if (!order.ContainsKey(p.Pos))
                 order[p.Pos] = p.Pitch != null && p.Pitch.At >= 0 && p.Pitch.At < p.Pitch.Slots.Count ? -p.Pitch.Slots[p.Pitch.At].Y * 1000f + p.Pitch.Slots[p.Pitch.At].X : 1e9f;
-        var sorted = Players.OrderBy(p => order[p.Pos]).ThenBy(p => p.Pos, StringComparer.Ordinal).ToList();
+        var sorted = Players.OrderBy(p => order[p.Pos]).ThenBy(p => p.Pos, StringComparer.Ordinal).ThenBy(p => RecruitChoices.Watched(p.Id) ? 0 : 1).ToList();
         Players.Clear();
         Players.AddRange(sorted);
         foreach (var p in Players)
@@ -938,4 +1065,14 @@ sealed class RecruitUi
     public string Data { get; init; } = "Ses stats de match";
     public string Adjoint { get; init; } = "";
     public string Grade { get; init; } = "";
+    public string Watch { get; init; } = "Observer";
+    public string Unwatch { get; init; } = "Ne plus observer";
+    public string Watched { get; init; } = "À observer";
+    public string Reject { get; init; } = "Rejeter";
+    public string ScoutReading { get; init; } = "Je demande aux recruteurs du jeu…";
+    public string ScoutSent { get; init; } = "Demande envoyée : les recruteurs du jeu l'observent.";
+    public string ScoutAlready { get; init; } = "Les recruteurs du jeu l'observent déjà.";
+    public string ScoutNotListed { get; init; } = "Pas dans ta sélection du jeu : ajoute-le à ta sélection pour le faire observer.";
+    public string ScoutUnavailable { get; init; } = "Le jeu ne propose pas de l'observer pour l'instant.";
+    public string ScoutFailed { get; init; } = "La demande n'a pas pu partir. Rien n'a changé dans ta partie.";
 }

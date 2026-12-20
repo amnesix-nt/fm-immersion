@@ -7939,6 +7939,12 @@
         "leadGood": "Strengthen first: {{pos}} ({{name}}, {{fit}}). Your best lead: {{target}}, {{gain}} on him.",
         "leadWeak": "Strengthen first: {{pos}} ({{name}}, {{fit}}). On your list, {{target}} is no better ({{gain}}): look elsewhere.",
         "leadEmpty": "Strengthen first: {{pos}} ({{name}}, {{fit}}). You follow nobody at this position."
+      },
+      "choice": {
+        "watch": "Watch",
+        "unwatch": "Stop watching",
+        "watched": "To watch",
+        "reject": "Reject"
       }
     },
     "effectif": {
@@ -7967,6 +7973,72 @@
         "interc90": "Interc.",
         "headerPct": "Headers",
         "possLost90": "Losses"
+      }
+    },
+    "tactic": {
+      "title": "Your tactic",
+      "more_one": "and {{count}} more in FM Immersion",
+      "more_other": "and {{count}} more in FM Immersion",
+      "proofs": "What your matches say",
+      "gauges": "Effectiveness read from the game",
+      "xi": "Your eleven, position by position",
+      "gaps": "Positions to watch",
+      "gapsNone": "Every position is covered, backups included.",
+      "back": "Back to the judged tactic",
+      "verdict": {
+        "doubt": "Time to question it",
+        "keep": "Keep it, nothing to change",
+        "keepFix_one": "Keep it, {{count}} tweak to make",
+        "keepFix_other": "Keep it, {{count}} tweaks to make",
+        "fix_one": "{{count}} tweak to make",
+        "fix_other": "{{count}} tweaks to make",
+        "open": "Neither good nor bad: keep watching",
+        "early": "Too early to judge it"
+      },
+      "kpi": {
+        "record_one": "{{count}} match",
+        "record_other": "{{count}} matches",
+        "points": "Points per match",
+        "goals": "Goals for – against",
+        "xg": "xG for – against",
+        "possession": "Possession"
+      },
+      "gap": {
+        "hole": "nobody in this position",
+        "weak": "{{name}} is below the eleven ({{fit}}); backup: {{sub}}",
+        "thin": "behind {{name}}, {{sub}} is too weak ({{fit}})",
+        "noSub": "no backup behind {{name}}",
+        "subAhead": "{{sub}} ({{fit}}) rates higher than {{name}} ({{starterFit}}): worth a try"
+      },
+      "opp": {
+        "title": "Against {{name}}",
+        "mentality": "Mentality",
+        "orders": "The game's Opposition screen"
+      },
+      "matches": "Your latest matches",
+      "level": "eleven's level {{bar}}",
+      "cols": {
+        "opp": "Opponent",
+        "shots": "Shots"
+      },
+      "line": {
+        "bench": "The bench",
+        "replace": "Put in his place",
+        "tagBench": "Bench",
+        "tagOut": "Out",
+        "reading": "Reading your line-up from the game…",
+        "sent": "Change made in the game.",
+        "same": "The game did not take this change.",
+        "failed": "The game's line-up can't be read right now.",
+        "unknown": "This position isn't found in the game's line-up: use “Game screen”.",
+        "later": "The game's line-up has not been read yet: open another screen (Squad, Portal) then come back.",
+        "cond": "Fitness",
+        "sharp": "Sharpness",
+        "risk": "Injury risk",
+        "tiredLow": "Rested",
+        "tiredMid": "Fatigue building",
+        "drag": "Drag a player onto another to swap them",
+        "tiredHigh": "Very tired"
       }
     }
   },

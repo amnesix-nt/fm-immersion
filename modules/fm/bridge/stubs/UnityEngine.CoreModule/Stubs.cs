@@ -77,6 +77,8 @@ namespace UnityEngine
         public float height { get => throw null; set => throw null; }
     }
 
+    public struct Vector3 { public float x, y, z; }
+
     public struct Color
     {
         public float r, g, b, a;

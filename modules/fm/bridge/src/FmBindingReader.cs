@@ -1287,7 +1287,7 @@ public class FmBindingReader : IGameReader
                         // Toujours se désinscrire, même pour une réponse arrivée après le délai :
                         // une liaison oubliée reste active dans le jeu et s'ajoute à chaque instantané.
                         var key = k;
-                        MainThread.Enqueue(() => { try { b.Unbind(ref key, cb!); } catch { } });
+                        MainThread.Enqueue(() => { try { b.Unbind(ref key, cb!); if (Plugin.CleanRequests && b.Exists(ref key)) b.Remove(ref key); } catch { } });
                         // Réponse d'un envoi précédent (relance en cours, ou niveau suivant) : ignorée.
                         if (!ReferenceEquals(st.Token, token)) return;
                         if (Interlocked.Exchange(ref st.Signalled, 1) != 0) return;
@@ -1346,7 +1346,7 @@ public class FmBindingReader : IGameReader
                     foreach (var (k, cb) in expired)
                     {
                         var key = k;
-                        try { b.Unbind(ref key, cb); } catch { }
+                        try { b.Unbind(ref key, cb); if (Plugin.CleanRequests && b.Exists(ref key)) b.Remove(ref key); } catch { }
                     }
                 });
             return late;
