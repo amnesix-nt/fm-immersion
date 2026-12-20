@@ -375,7 +375,7 @@ public sealed class Tactique
             GameLineup.Step.Idle => d.Ui.LineLater,
             GameLineup.Step.Loading => d.Ui.LineLater,
             GameLineup.Step.Sending => d.Ui.LineReading,
-            GameLineup.Step.Failed => d.Ui.LineFailed,
+            GameLineup.Step.Failed => d.Ui.LineLater,
             _ => GameLineup.Note switch { "sent" => d.Ui.LineSent, "same" => d.Ui.LineSame, "failed" => d.Ui.LineFailed, _ => "" },
         };
         var benchTop = top + 24f;
@@ -466,7 +466,7 @@ public sealed class Tactique
             L.Add(C(d.Ui.Replace, lx, ly0, 190, Amber));
             if (status.Length > 0 && ready) L.Add(T(status, lx + 150, ly0, lw - 150, 18, 10.5f, GameLineup.Note == "sent" ? Green : GameLineup.Note == "failed" || GameLineup.Note == "same" ? Red : Soft, true, TextAnchor.MiddleRight));
             if (!ready || target == null || target.Index < 0)
-                W(L, GameLineup.State == GameLineup.Step.Failed ? d.Ui.LineFailed : ready ? d.Ui.LineUnknown : d.Ui.LineLater, lx, ly0 + 24, lw, 12f, Soft, false, 4);
+                W(L, ready ? d.Ui.LineUnknown : d.Ui.LineLater, lx, ly0 + 24, lw, 12f, Soft, false, 4);
             else
             {
                 var pool = new List<GameLineup.Man>();
