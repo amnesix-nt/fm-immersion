@@ -29,6 +29,11 @@ public class Plugin : BasePlugin
     // 0.6.3 : match en cours (tenu par LiveLoop) et lecture complète en cours. Une lecture complète lancée juste avant le
     // coup d'envoi continuait pendant le match (13/11/2026 : 63 s de lecture, images jusqu'à 108 ms, « le match 3D rame »).
     internal static volatile bool InMatch, Reading;
+    /// <summary>Retirer aussi le nœud de chaque demande une fois sa réponse reçue. Essai en jeu du 20/12/2026 : une demande
+    /// construite (avec contexte, ou celles de TrainingPlacer.Ask) reste dans l'arbre de liaisons du jeu après Unbind ;
+    /// Remove l'enlève. Sans cela la grande lecture s'alourdissait à chaque passage (1 s de thread du jeu au lancement,
+    /// 50 s après 140 lectures, plusieurs minutes ensuite). Les vues de test peuvent le couper (« nettoie 0 »).</summary>
+    internal static volatile bool CleanRequests = true;
     const string Prefix = "http://localhost:8727/";
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 

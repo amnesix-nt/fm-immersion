@@ -89,6 +89,7 @@ public static class Vues
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Vues : ouverture d'essai impossible ({(e.InnerException ?? e).GetType().Name} {(e.InnerException ?? e).Message})."); }
         }
+        if (_tick % 30 == 15) Fuite.Poll();
         _recrue.Frame();
         _accueil.Frame();
         _effectif.Frame();

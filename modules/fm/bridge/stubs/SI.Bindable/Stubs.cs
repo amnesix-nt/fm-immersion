@@ -8,6 +8,9 @@ namespace SI.Bindable
     {
         public Bindings(IntPtr pointer) : base(pointer) { }
         public void Unbind(ref Key key, ValueChangedCallback callback) => throw null;
+        public bool Exists(ref Key key) => throw null;
+        public void Remove(ref Key key) => throw null;
+        public string GetPathDebug(ref Key key) => throw null;
 
         public struct Key
         {
