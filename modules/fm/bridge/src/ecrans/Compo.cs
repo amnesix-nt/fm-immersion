@@ -42,17 +42,37 @@ static class GameLineup
 
     static void Set(Step s, string note) { State = s; Note = note; Rev++; }
 
-    /// <summary>Lit la sélection du jeu (lecture seule), en arrière-plan.</summary>
-    internal static void Load(string note = "")
+    static bool _stale = true;
+    static float _next, _readAt;
+
+    /// <summary>La page Tactiques est affichée : plus aucune lecture, la sélection sera relue en la quittant.</summary>
+    internal static void OnPage() { _stale = true; }
+
+    /// <summary>Hors de l'écran Tactiques : relit la sélection du jeu de temps en temps (lecture seule, en arrière-plan).
+    /// Le jeu ne répond pas sur sa tactique tant que son écran Tactiques est ouvert, et les lectures faites à ce moment-là
+    /// ont coïncidé avec des arrêts du jeu (voir TacticsScreen) : on lit avant, on garde, on relit après.</summary>
+    internal static void Away()
     {
-        // Jamais pendant un match : la compo du match passe par l'écran du jeu.
-        if (_busy || Plugin.InMatch) return;
+        var now = (Environment.TickCount64 / 1000f);
+        if (now < _next || _busy || Plugin.InMatch) return;
+        _next = now + 5f;
+        if (!(_stale || State == Step.Idle || State == Step.Failed || now - _readAt > 120f)) return;
         _busy = true;
-        if (State != Step.Ready) Set(Step.Loading, note);
         System.Threading.Tasks.Task.Run(() =>
         {
-            try { Read(); Set(Step.Ready, note); }
-            catch (Exception e) { Plugin.Log.LogWarning("Compo : lecture impossible (" + (e.InnerException ?? e).Message.Split('\n')[0] + ")."); Set(Step.Failed, "failed"); }
+            try
+            {
+                if (TacticsScreen.IsOpen() != false || Plugin.InMatch) return;
+                Read();
+                _stale = false; _readAt = now;
+                Set(Step.Ready, "");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Compo : lecture impossible (" + (e.InnerException ?? e).Message.Split('\n')[0] + ").");
+                if (State != Step.Ready) Set(Step.Failed, "failed");
+                _next = (Environment.TickCount64 / 1000f) + 20f;
+            }
             finally { _busy = false; }
         });
     }
@@ -61,7 +81,9 @@ static class GameLineup
     {
         var root = Main(Root);
         var team = Get(root, 4000, "GameCurrentManagerClubTeam") ?? throw new InvalidOperationException("équipe du club illisible");
-        var tactic = Main(() =>
+        // La tactique du joueur est celle que l'équipe renvoie (Tactic{Boolean=true}, comme la lecture des instantanés) :
+        // la référence construite à la main tombe sur une tactique par défaut, sans sélection. Elle ne sert que de secours.
+        var tactic = Get(team, 4000, "Tactic", ("Boolean", () => TypedValue.Create(true))) ?? Main(() =>
         {
             var dr = Obj(team)?.TryCast<FM.UI.DatabaseRecordReference>() ?? throw new InvalidOperationException("équipe du club inattendue");
             var t = new FM.UI.TeamTacticReference();
@@ -98,6 +120,7 @@ static class GameLineup
                 var id = Num(Get(p, 3000, "UniqueId"));
                 if (id.Length > 0 && taken.Add(id)) others.Add(new Man { Id = id, Person = p });
             }
+        if (xi.Count(m => m.Id.Length > 0) == 0) throw new InvalidOperationException("le jeu ne donne pas la sélection");
         _tactic = tactic; Xi = xi; Bench = bench; Others = others;
         Plugin.Log.LogInfo($"Compo : sélection du jeu lue ({xi.Count(m => m.Id.Length > 0)} titulaires, {bench.Count} sur le banc, {others.Count} hors du groupe).");
     }
@@ -108,7 +131,6 @@ static class GameLineup
         if (_busy || Plugin.InMatch || State != Step.Ready || _tactic == null || incoming.Person == null) return;
         if (target.Index < 0 || (target.Index < 11 ? target.Mask == null : target.Person == null)) return;
         var tactic = _tactic;
-        var before = string.Join(",", Xi.Concat(Bench).Select(m => m.Id));
         _busy = true;
         Set(Step.Sending, "");
         System.Threading.Tasks.Task.Run(() =>
@@ -124,14 +146,31 @@ static class GameLineup
                     return 0;
                 });
                 Plugin.Log.LogInfo($"Compo : commande du jeu envoyée (joueur {incoming.Id}, index {incoming.Index}, à la place de l'index {target.Index}).");
-                System.Threading.Thread.Sleep(700);
-                Read();
-                var after = string.Join(",", Xi.Concat(Bench).Select(m => m.Id));
-                Set(Step.Ready, after == before ? "same" : "sent");
+                // Pas de relecture ici (écran Tactiques du jeu ouvert) : on applique l'échange à notre copie, la vraie
+                // sélection est relue dès que le joueur quitte l'écran.
+                Apply(incoming, target);
+                Set(Step.Ready, "sent");
             }
             catch (Exception e) { Plugin.Log.LogWarning("Compo : changement impossible (" + (e.InnerException ?? e).Message.Split('\n')[0] + ")."); Set(Step.Ready, "failed"); }
             finally { _busy = false; }
         });
+    }
+
+    static void Apply(Man incoming, Man target)
+    {
+        var xi = Xi.ToList(); var bench = Bench.ToList(); var others = Others.ToList();
+        var a = new Man { Id = incoming.Id, Person = incoming.Person, Index = target.Index, Mask = target.Mask };
+        var b = new Man { Id = target.Id, Person = target.Person, Index = incoming.Index, Mask = incoming.Index is >= 0 and < 11 ? incoming.Mask : null };
+        void Put(Man old, Man neu)
+        {
+            int k;
+            if ((k = xi.IndexOf(old)) >= 0) xi.RemoveAt(k); else if ((k = bench.IndexOf(old)) >= 0) bench.RemoveAt(k); else others.Remove(old);
+            if (neu.Person == null && neu.Index >= 11) return;
+            if (neu.Index < 0) others.Insert(0, neu); else if (neu.Index < 11) xi.Add(neu); else bench.Add(neu);
+        }
+        Put(incoming, b); Put(target, a);
+        Xi = xi.OrderBy(m => m.Index).ToList(); Bench = bench.OrderBy(m => m.Index).ToList(); Others = others;
+        _stale = true;
     }
 
     // Un côté du glisser-déposer : un poste du onze (masque du poste, index) ou un joueur (référence, index ou -1).

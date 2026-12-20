@@ -61,14 +61,13 @@ public sealed class Tactique
         var screen = body != null && body.childCount > 0 ? body[0] : null;
         var match = GameUi.Child(root, "MenuBodyMatch");
         var here = screen != null && (screen.name ?? "").StartsWith("Tactic", StringComparison.Ordinal) && (match == null || match.childCount == 0);
-        if (!here) { Detach(); DropPill(); _gameView = false; return; }
+        if (!here) { GameLineup.Away(); Detach(); DropPill(); _gameView = false; return; }
+        GameLineup.OnPage();
         if (_gameView) { Detach(); Pill(root, body!, d); return; }
         DropPill();
         var bb = body!.worldBound;
         var rb = root.worldBound;
-        // La sélection du jeu (onze, banc), lue une fois à l'ouverture de la page : pour choisir qui joue d'ici.
-        if (GameLineup.State == GameLineup.Step.Idle) GameLineup.Load();
-        var redraw = _layer == null || _layer.panel == null || !ReferenceEquals(_shown, d) || Math.Abs(bb.width - _w) > 1f || Math.Abs(bb.height - _h) > 1f || _facesRev != Faces.Revision || _lineRev != GameLineup.Rev;
+                var redraw = _layer == null || _layer.panel == null || !ReferenceEquals(_shown, d) || Math.Abs(bb.width - _w) > 1f || Math.Abs(bb.height - _h) > 1f || _facesRev != Faces.Revision || _lineRev != GameLineup.Rev;
         if (!redraw) return;
         Detach();
         _w = bb.width; _h = bb.height; _shown = d; _facesRev = Faces.Revision; _lineRev = GameLineup.Rev;
@@ -306,7 +305,8 @@ public sealed class Tactique
         L.Add(C(d.Ui.Bench, BX, by0, 200, Amber));
         var status = GameLineup.State switch
         {
-            GameLineup.Step.Loading => d.Ui.LineReading,
+            GameLineup.Step.Idle => d.Ui.LineLater,
+            GameLineup.Step.Loading => d.Ui.LineLater,
             GameLineup.Step.Sending => d.Ui.LineReading,
             GameLineup.Step.Failed => d.Ui.LineFailed,
             _ => GameLineup.Note switch { "sent" => d.Ui.LineSent, "same" => d.Ui.LineSame, "failed" => d.Ui.LineFailed, _ => "" },
@@ -378,7 +378,7 @@ public sealed class Tactique
             L.Add(B(lx - 8, dy + 8, 1, DetH - 16, Rule));
             L.Add(C(d.Ui.Replace, lx, dy + 10, lw, Amber));
             if (!ready || target == null || target.Index < 0)
-                W(L, GameLineup.State == GameLineup.Step.Failed ? d.Ui.LineFailed : ready ? d.Ui.LineUnknown : d.Ui.LineReading, lx, dy + 36, lw, 12f, Soft, false, 4);
+                W(L, GameLineup.State == GameLineup.Step.Failed ? d.Ui.LineFailed : ready ? d.Ui.LineUnknown : d.Ui.LineLater, lx, dy + 36, lw, 12f, Soft, false, 4);
             else
             {
                 var pool = new List<GameLineup.Man>();
@@ -723,6 +723,7 @@ sealed class TacticUi
     public string LineReading { get; init; } = "Lecture de ta compo dans le jeu…";
     public string LineSent { get; init; } = "Changement fait dans le jeu.";
     public string LineSame { get; init; } = "Le jeu n'a pas pris ce changement.";
+    public string LineLater { get; init; } = "Compo du jeu pas encore lue : passe par un autre écran (Effectif, Portail) puis reviens ici.";
     public string LineFailed { get; init; } = "Compo du jeu illisible pour l'instant.";
     public string LineUnknown { get; init; } = "Ce poste n'est pas retrouvé dans la compo du jeu : passe par « Écran du jeu ».";
 }
