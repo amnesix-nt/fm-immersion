@@ -40,6 +40,8 @@ export interface TacticSlotView {
   missing: string[];
   /** Niveau moyen du onze sur ces attributs, pour comparer. */
   bar: string;
+  /** Ceux qui peuvent le remplacer, le meilleur d'abord (classement de l'appli pour ce poste). */
+  subs: { id: string; name: string }[];
 }
 
 export interface TacticBoard {
@@ -182,6 +184,7 @@ export function tacticBoard(
       sub: g?.sub ? `${g.sub.name} · ${pct(g.subFit)}` : '',
       missing: (g?.missing ?? []).slice(0, 4).map((m) => `${t(`fm.attr.${m.key}`, { defaultValue: m.key })} ${Math.round(m.value)}`),
       bar: g?.missing.length ? nf1.format(g.missing[0]!.bar) : '',
+      subs: (plan.subs[i] ?? []).slice(0, 8).map((p) => ({ id: String(p.id), name: p.name })),
     };
   });
 

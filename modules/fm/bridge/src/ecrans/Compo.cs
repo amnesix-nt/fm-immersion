@@ -1,0 +1,188 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using SI.Bindable;
+using SI.Bindable.Reference.Core;
+using SI.Core;
+using SI.Interop;
+
+namespace Archivix;
+
+// Le onze et le banc du jeu, choisis depuis la page Tactiques (0.22.0). Le plugin lit la sélection de la tactique du
+// club (PlayerFromTeamSelectionIndex, index 0 à 10 : le onze, 11 et plus : le banc) et, sur clic du joueur, envoie la
+// commande que le jeu envoie lui-même quand on glisse un joueur sur un autre dans son planificateur
+// (EventFmxSwapPlayers vers la référence de tactique, relevé dans archivix-actions.jsonl : 158 envois du 14 au
+// 19/12/2026). Rien d'autre n'est écrit ; le joueur sauvegarde lui-même.
+static class GameLineup
+{
+    internal enum Step { Idle, Loading, Ready, Sending, Failed }
+    const uint SwapEvent = 21;                                   // EventFmxSwapPlayers
+    const uint KDrag = 929121399u, KDrop = 944851554u, KExtra1 = 1769491558u, KExtra2 = 857762170u, KExtra3 = 877999731u;
+
+    internal sealed class Man
+    {
+        public string Id = "";
+        /// <summary>Index dans la sélection du jeu : 0 à 10 le onze, 11 et plus le banc, -1 hors du groupe.</summary>
+        public int Index = -1;
+        public TypedValue? Person;
+        /// <summary>Poste du onze (masque du jeu), pour un titulaire.</summary>
+        public TypedValue? Mask;
+    }
+
+    internal static volatile int Rev;
+    internal static Step State { get; private set; }
+    /// <summary>Dernier message à montrer : « sent », « failed », « same » (rien n'a bougé), sinon vide.</summary>
+    internal static string Note { get; private set; } = "";
+    internal static List<Man> Xi { get; private set; } = new();
+    internal static List<Man> Bench { get; private set; } = new();
+    internal static List<Man> Others { get; private set; } = new();
+    static TypedValue? _tactic;
+    static volatile bool _busy;
+
+    static void Set(Step s, string note) { State = s; Note = note; Rev++; }
+
+    /// <summary>Lit la sélection du jeu (lecture seule), en arrière-plan.</summary>
+    internal static void Load(string note = "")
+    {
+        // Jamais pendant un match : la compo du match passe par l'écran du jeu.
+        if (_busy || Plugin.InMatch) return;
+        _busy = true;
+        if (State != Step.Ready) Set(Step.Loading, note);
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            try { Read(); Set(Step.Ready, note); }
+            catch (Exception e) { Plugin.Log.LogWarning("Compo : lecture impossible (" + (e.InnerException ?? e).Message.Split('\n')[0] + ")."); Set(Step.Failed, "failed"); }
+            finally { _busy = false; }
+        });
+    }
+
+    static void Read()
+    {
+        var root = Main(Root);
+        var team = Get(root, 4000, "GameCurrentManagerClubTeam") ?? throw new InvalidOperationException("équipe du club illisible");
+        var tactic = Main(() =>
+        {
+            var dr = Obj(team)?.TryCast<FM.UI.DatabaseRecordReference>() ?? throw new InvalidOperationException("équipe du club inattendue");
+            var t = new FM.UI.TeamTacticReference();
+            t.m_type = dr.Type;
+            t.m_index = dr.m_index;
+            t.m_is_full_tactic = true;
+            t.SetCombinedIndexAndType(dr.CombinedIndexAndType);
+            var r = TypedValue.GetReferenceTypedValue();
+            r.SetValue(t);
+            return r;
+        });
+        var xi = new List<Man>();
+        var bench = new List<Man>();
+        for (var i = 0; i < 24; i++)
+        {
+            var idx = TypedValue.Create(i);
+            var person = Get(tactic, i < 11 ? 4000 : 1200, "PlayerFromTeamSelectionIndex", ("TeamSelectionIndex", idx));
+            if (person == null) { if (i < 11) { xi.Add(new Man { Index = i }); continue; } break; }
+            var m = new Man { Index = i, Person = person, Id = Num(Get(person, 3000, "UniqueId")) };
+            if (i < 11)
+            {
+                m.Mask = Get(tactic, 3000, "PositionFromTeamSelectionIndex", ("TeamSelectionIndex", TypedValue.Create(i)), ("InPossession", TypedValue.Create(true)));
+                xi.Add(m);
+            }
+            else bench.Add(m);
+        }
+        var taken = new HashSet<string>(xi.Concat(bench).Select(m => m.Id));
+        var others = new List<Man>();
+        var club = Get(team, 4000, "Club");
+        var squad = Get(club, 4000, "Squad");
+        if (squad != null)
+            foreach (var p in Main(() => List(squad).Select(x => TypedValue.CreateCopyFrom(x)).ToList()))
+            {
+                var id = Num(Get(p, 3000, "UniqueId"));
+                if (id.Length > 0 && taken.Add(id)) others.Add(new Man { Id = id, Person = p });
+            }
+        _tactic = tactic; Xi = xi; Bench = bench; Others = others;
+        Plugin.Log.LogInfo($"Compo : sélection du jeu lue ({xi.Count(m => m.Id.Length > 0)} titulaires, {bench.Count} sur le banc, {others.Count} hors du groupe).");
+    }
+
+    /// <summary>Met `incoming` à la place de `target` : la commande de glisser-déposer du jeu, puis relecture.</summary>
+    internal static void Swap(Man incoming, Man target)
+    {
+        if (_busy || Plugin.InMatch || State != Step.Ready || _tactic == null || incoming.Person == null) return;
+        if (target.Index < 0 || (target.Index < 11 ? target.Mask == null : target.Person == null)) return;
+        var tactic = _tactic;
+        var before = string.Join(",", Xi.Concat(Bench).Select(m => m.Id));
+        _busy = true;
+        Set(Step.Sending, "");
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            try
+            {
+                Main(() =>
+                {
+                    var data = NewRecord();
+                    data[KDrag] = Side(KDrag, incoming, false);
+                    data[KDrop] = Side(KDrop, target, target.Index < 11);
+                    Send(tactic, SwapEvent, Wrap(data));
+                    return 0;
+                });
+                Plugin.Log.LogInfo($"Compo : commande du jeu envoyée (joueur {incoming.Id}, index {incoming.Index}, à la place de l'index {target.Index}).");
+                System.Threading.Thread.Sleep(700);
+                Read();
+                var after = string.Join(",", Xi.Concat(Bench).Select(m => m.Id));
+                Set(Step.Ready, after == before ? "same" : "sent");
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Compo : changement impossible (" + (e.InnerException ?? e).Message.Split('\n')[0] + ")."); Set(Step.Ready, "failed"); }
+            finally { _busy = false; }
+        });
+    }
+
+    // Un côté du glisser-déposer : un poste du onze (masque du poste, index) ou un joueur (référence, index ou -1).
+    static TypedValue Side(uint key, Man m, bool slot)
+    {
+        var r = NewRecord();
+        r[key] = slot ? m.Mask! : m.Person!;
+        r[KExtra1] = TypedValue.Create(true);
+        r[KExtra3] = slot ? TypedValue.Create(1) : TypedValue.Create(true);
+        r[KExtra2] = TypedValue.Create(m.Index);
+        return Wrap(r);
+    }
+
+    static readonly MethodInfo CreateOf = typeof(TypedValue).GetMethods(BindingFlags.Public | BindingFlags.Static)
+        .First(m => m.Name == "Create" && m.IsGenericMethodDefinition && m.GetParameters().Length == 1);
+    static TypedValue Wrap(Record value) => (TypedValue)CreateOf.MakeGenericMethod(typeof(Record)).Invoke(null, new object?[] { value })!;
+
+    static Record NewRecord()
+    {
+        var type = TrainingPlacer.FindType("DynamicReference", "SI.") ?? typeof(Record);
+        var o = Activator.CreateInstance(type)!;
+        return ((Il2CppInterop.Runtime.InteropTypes.Il2CppObjectBase)o).TryCast<Record>() ?? throw new InvalidOperationException("paquet du jeu impossible à créer");
+    }
+
+    static void Send(TypedValue target, uint id, TypedValue data)
+    {
+        var to = Obj(target)?.TryCast<InteropReference>() ?? throw new InvalidOperationException("cible illisible");
+        var giType = TrainingPlacer.FindType("GameInteropSubsystem", "FM.GamePlugin") ?? throw new InvalidOperationException("sous-système d'événements introuvable");
+        var gi = typeof(GameSubsystems).GetMethod("Get")!.MakeGenericMethod(giType).Invoke(null, null) ?? throw new InvalidOperationException("sous-système d'événements indisponible");
+        var send = giType.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .FirstOrDefault(m => m.Name == "SendEvent" && m.GetParameters() is { Length: 3 } p && p[0].ParameterType == typeof(uint))
+            ?? throw new InvalidOperationException("SendEvent introuvable");
+        send.Invoke(gi, new object[] { id, to, data });
+    }
+
+    static TypedValue? Root() { var r = TypedValue.GetReferenceTypedValue(); r.SetValue(FM.UI.GameReference.GetInstance() ?? new FM.UI.GameReference()); return r; }
+    static T Main<T>(Func<T> f) => MainThread.Run(f).GetAwaiter().GetResult();
+    static TypedValue? Get(TypedValue? src, int ms, string prop, params (string, TypedValue?)[] ctx) =>
+        src == null ? null : TrainingPlacer.Ask(() => src, prop, ctx.Select(c => (c.Item1, (Func<TypedValue?>)(() => c.Item2))).ToArray(), ms);
+    static Il2CppSystem.Object? Obj(TypedValue v) => v.IsNull ? null : v.TryCast<ReferenceTypedValue>()?.Value;
+    static List<TypedValue> List(TypedValue v)
+    {
+        var res = new List<TypedValue>();
+        var l = Obj(v)?.TryCast<Il2CppSystem.Collections.Generic.List<TypedValue>>();
+        if (l != null) foreach (var x in l) if (x != null) res.Add(x);
+        return res;
+    }
+    static string Num(TypedValue? v)
+    {
+        if (v == null) return "";
+        try { var n = v.TryCast<NumericTypedValue>(); if (n != null) return ((long)n.Value.GetDouble()).ToString(System.Globalization.CultureInfo.InvariantCulture); } catch { }
+        return "";
+    }
+}

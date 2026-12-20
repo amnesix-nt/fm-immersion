@@ -36,7 +36,9 @@ public sealed class Tactique
 
     VisualElement? _layer, _pill;
     TacticData? _shown;
-    int _facesRev, _errors, _sel = -1;
+    int _facesRev, _errors, _sel = -1, _benchSel = -1, _lineRev = -1;
+    int[]? _map;
+    TacticData? _mapFor;
     float _w, _h, _scanAt, S = 1f;
     bool _gameView, _stopped, _logged;
 
@@ -64,10 +66,12 @@ public sealed class Tactique
         DropPill();
         var bb = body!.worldBound;
         var rb = root.worldBound;
-        var redraw = _layer == null || _layer.panel == null || !ReferenceEquals(_shown, d) || Math.Abs(bb.width - _w) > 1f || Math.Abs(bb.height - _h) > 1f || _facesRev != Faces.Revision;
+        // La sélection du jeu (onze, banc), lue une fois à l'ouverture de la page : pour choisir qui joue d'ici.
+        if (GameLineup.State == GameLineup.Step.Idle) GameLineup.Load();
+        var redraw = _layer == null || _layer.panel == null || !ReferenceEquals(_shown, d) || Math.Abs(bb.width - _w) > 1f || Math.Abs(bb.height - _h) > 1f || _facesRev != Faces.Revision || _lineRev != GameLineup.Rev;
         if (!redraw) return;
         Detach();
-        _w = bb.width; _h = bb.height; _shown = d; _facesRev = Faces.Revision;
+        _w = bb.width; _h = bb.height; _shown = d; _facesRev = Faces.Revision; _lineRev = GameLineup.Rev;
         var layer = new VisualElement { name = "FMImmersionTactique", pickingMode = PickingMode.Position };
         layer.style.position = Position.Absolute;
         layer.style.left = bb.x - rb.x; layer.style.top = bb.y - rb.y; layer.style.width = bb.width; layer.style.height = bb.height;
@@ -122,6 +126,19 @@ public sealed class Tactique
             f.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
         }
         return f;
+    }
+
+    // Vignette d'un joueur : sa photo, sinon ses initiales.
+    VisualElement Thumb(string path, string name, float x, float y, float size)
+    {
+        var face = Face(path, x, y, size);
+        if ((path.Length == 0 || Faces.Get(path) == null) && name.Length > 0)
+        {
+            var wds = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var ini = wds.Length > 1 ? wds[0][..1] + wds[^1][..1] : name[..Math.Min(2, name.Length)];
+            face.Add(Recrue.Txt(ini.ToUpperInvariant(), 0, 0, size * S, size * S, Math.Max(8, (int)Math.Round(15 * S)), Soft, true, TextAnchor.MiddleCenter));
+        }
+        return face;
     }
 
     static Color Tone(string tone) => tone switch { "good" => Green, "bad" => Red, "warn" => Amber, _ => new Color(0.31f, 0.70f, 0.96f, 1f) };
@@ -218,22 +235,36 @@ public sealed class Tactique
             }
         }
 
-        // ---------- colonne 2 : le onze sur le terrain, puis le poste choisi ----------
+        // ---------- colonne 2 : le onze sur le terrain, le banc, puis le poste choisi et qui mettre à sa place ----------
         L.Add(B(BX - 20, top - 6, 1, H - top, Rule));
         L.Add(C(d.Ui.Xi, BX, top, BW, Amber));
-        const float DetH = 176f;
+        var ready = GameLineup.State == GameLineup.Step.Ready || GameLineup.State == GameLineup.Step.Sending;
+        // Chaque poste de la page retrouve son index dans la sélection du jeu par le joueur qui l'occupe.
+        if (ready && (!ReferenceEquals(_mapFor, d) || _map == null))
+        {
+            _map = d.Slots.Select(x => GameLineup.Xi.FindIndex(m => m.Id.Length > 0 && m.Id == x.Id)).ToArray();
+            _mapFor = d;
+        }
+        GameLineup.Man? At(int k) => ready && _map != null && k < _map.Length && _map[k] >= 0 && _map[k] < GameLineup.Xi.Count ? GameLineup.Xi[_map[k]] : null;
+        (string Name, string Pos, string Grade, string Face) Who(string id)
+        {
+            var sl = d.Slots.Find(x => x.Id == id);
+            if (sl != null) return (sl.Name, sl.Pos, sl.Fit, sl.Face);
+            var row = Vues.Data?.Effectif?.Rows.Find(x => x.Id == id);
+            return row != null ? (row.Name, row.Pos, row.Grade, row.Face) : ("#" + id, "", "", "");
+        }
+        static string Last(string name) { var c = name.LastIndexOf(' '); return c > 0 ? name[(c + 1)..] : name; }
+        const float DetH = 250f, BenchH = 74f;
         var py = top + 26f;
-        var ph = H - py - DetH - 22f;
+        var ph = H - py - DetH - BenchH - 22f;
         L.Add(B(BX, py, BW, ph, Grass));
         Recrue.Border(L[L.childCount - 1], Chalk);
         L.Add(B(BX, py + ph / 2f, BW, 1, Chalk));
-        L.Add(B(BX + BW / 2f - 50, py + ph / 2f - 50, 100, 100, Clear));
+        L.Add(B(BX + BW / 2f - 130, py, 260, 46, Clear));
         Recrue.Border(L[L.childCount - 1], Chalk);
-        L.Add(B(BX + BW / 2f - 130, py, 260, 60, Clear));
+        L.Add(B(BX + BW / 2f - 130, py + ph - 46, 260, 46, Clear));
         Recrue.Border(L[L.childCount - 1], Chalk);
-        L.Add(B(BX + BW / 2f - 130, py + ph - 60, 260, 60, Clear));
-        Recrue.Border(L[L.childCount - 1], Chalk);
-        const float Cw = 124f, Fs = 48f;
+        const float Cw = 124f, Fs = 44f;
         if (_sel < 0 || _sel >= d.Slots.Count)
         {
             _sel = d.Slots.FindIndex(x => x.Tone == "bad");
@@ -246,56 +277,140 @@ public sealed class Tactique
         for (var k = 0; k < d.Slots.Count; k++)
         {
             var s = d.Slots[k];
+            var g = At(k);
+            // Le jeu fait foi : si le titulaire a changé depuis le calcul de l'appli, on montre celui du jeu.
+            var moved = g != null && g.Id.Length > 0 && g.Id != s.Id;
+            var who = moved ? Who(g!.Id) : (s.Name, s.Pos, s.Fit, s.Face);
             var cx = BX + 70f + (BW - 140f) * Math.Clamp(s.X, 0, 100) / 100f;
-            var cy = py + 40f + (ph - 104f) * (s.Y - yMin) / span;
-            var c = Tone(s.Tone);
-            var on = k == _sel;
-            if (on) L.Add(B(cx - Cw / 2f, cy - Fs / 2f - 8, Cw, Fs + 52, new Color(1f, 0.71f, 0.278f, 0.16f)));
-            var hit = B(cx - Cw / 2f, cy - Fs / 2f - 8, Cw, Fs + 52, Clear);
+            var cy = py + 34f + (ph - 96f) * (s.Y - yMin) / span;
+            var c = moved ? Tone("info") : Tone(s.Tone);
+            var on = k == _sel && _benchSel < 0;
+            if (on) L.Add(B(cx - Cw / 2f, cy - Fs / 2f - 8, Cw, Fs + 50, new Color(1f, 0.71f, 0.278f, 0.16f)));
+            var hit = B(cx - Cw / 2f, cy - Fs / 2f - 8, Cw, Fs + 50, Clear);
             hit.pickingMode = PickingMode.Position;
             var at = k;
-            hit.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { _sel = at; _shown = null; _scanAt = 0f; }));
+            hit.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { _sel = at; _benchSel = -1; _shown = null; _scanAt = 0f; }));
             L.Add(B(cx - Fs / 2f - 2, cy - Fs / 2f - 2, Fs + 4, Fs + 4, on ? Amber : c));
-            var face = Face(s.Face, cx - Fs / 2f, cy - Fs / 2f, Fs);
-            if (s.Face.Length == 0 || Faces.Get(s.Face) == null)
-            {
-                // Sans photo dans le pack : ses initiales.
-                var wds = s.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                var ini = wds.Length > 1 ? wds[0][..1] + wds[^1][..1] : s.Name[..Math.Min(2, s.Name.Length)];
-                face.Add(Recrue.Txt(ini.ToUpperInvariant(), 0, 0, Fs * S, Fs * S, Math.Max(8, (int)Math.Round(16 * S)), Soft, true, TextAnchor.MiddleCenter));
-            }
-            L.Add(face);
-            if (s.Fit.Length > 0) L.Add(T(s.Fit, cx + Fs / 2f - 6, cy - Fs / 2f - 8, 30, 19, 12f, Bg, true, TextAnchor.MiddleCenter, c));
-            var cut = s.Name.LastIndexOf(' ');
-            L.Add(T((cut > 0 ? s.Name[(cut + 1)..] : s.Name).ToUpperInvariant(), cx - Cw / 2f, cy + Fs / 2f + 3, Cw, 18, 12f, White, true, TextAnchor.MiddleCenter));
+            L.Add(Thumb(who.Item4, who.Item1, cx - Fs / 2f, cy - Fs / 2f, Fs));
+            if (who.Item3.Length > 0) L.Add(T(who.Item3, cx + Fs / 2f - 6, cy - Fs / 2f - 8, 30, 19, 12f, Bg, true, TextAnchor.MiddleCenter, c));
+            L.Add(T(Last(who.Item1).ToUpperInvariant(), cx - Cw / 2f, cy + Fs / 2f + 3, Cw, 18, 12f, White, true, TextAnchor.MiddleCenter));
             var role = s.RoleIp.Length > 0 ? s.RoleIp : s.Role;
             if (role.Length > 22) role = role[..21] + "…";
-            L.Add(T(s.Note.Length > 0 ? s.Note : role, cx - Cw / 2f, cy + Fs / 2f + 20, Cw, 16, 10f, s.Note.Length > 0 ? c : Soft, s.Note.Length > 0, TextAnchor.MiddleCenter));
+            var note = moved ? "" : s.Note;
+            L.Add(T(note.Length > 0 ? note : role, cx - Cw / 2f, cy + Fs / 2f + 20, Cw, 16, 10f, note.Length > 0 ? c : Soft, note.Length > 0, TextAnchor.MiddleCenter));
             L.Add(hit);
         }
-        // Le poste choisi : ses deux rôles, sa note, sa doublure, ce qui lui manque pour le rôle.
+
+        // Le banc du jeu : un clic choisit un remplaçant, pour mettre quelqu'un d'autre à sa place.
+        var by0 = py + ph + 8f;
+        L.Add(C(d.Ui.Bench, BX, by0, 200, Amber));
+        var status = GameLineup.State switch
+        {
+            GameLineup.Step.Loading => d.Ui.LineReading,
+            GameLineup.Step.Sending => d.Ui.LineReading,
+            GameLineup.Step.Failed => d.Ui.LineFailed,
+            _ => GameLineup.Note switch { "sent" => d.Ui.LineSent, "same" => d.Ui.LineSame, "failed" => d.Ui.LineFailed, _ => "" },
+        };
+        if (status.Length > 0) L.Add(T(status, BX + 150, by0, BW - 150, 18, 11.5f, GameLineup.Note == "sent" ? Green : GameLineup.State == GameLineup.Step.Failed || GameLineup.Note == "failed" || GameLineup.Note == "same" ? Red : Soft, true, TextAnchor.MiddleRight));
+        if (ready)
+        {
+            var bn = Math.Min(10, GameLineup.Bench.Count);
+            var bw = BW / 5f;
+            if (_benchSel >= bn) _benchSel = -1;
+            for (var k = 0; k < bn; k++)
+            {
+                var m = GameLineup.Bench[k];
+                var who = Who(m.Id);
+                var x = BX + (k % 5) * bw; var yy = by0 + 22f + (k / 5) * 25f;
+                var on = k == _benchSel;
+                var chip = T(Last(who.Name), x, yy, bw - 6, 22, 11.5f, on ? Bg : Ink, on, TextAnchor.MiddleCenter, on ? Amber : Panel);
+                chip.pickingMode = PickingMode.Position;
+                var at = k;
+                chip.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { _benchSel = _benchSel == at ? -1 : at; _shown = null; _scanAt = 0f; }));
+                L.Add(chip);
+            }
+        }
+
+        // Le poste (ou le remplaçant) choisi, et la liste de ceux qu'on peut mettre à sa place.
         {
             var s = d.Slots[_sel];
-            var c = Tone(s.Tone);
-            var dy = py + ph + 10f;
+            var dy = by0 + BenchH;
+            const float LW = 276f;
             L.Add(B(BX, dy, BW, DetH, Panel));
-            L.Add(B(BX, dy, 4, DetH, c));
-            L.Add(T(s.Pos, BX + 16, dy + 10, 70, 22, 12f, Bg, true, TextAnchor.MiddleCenter, c));
-            L.Add(T(s.Name.ToUpperInvariant(), BX + 96, dy + 8, BW - 190, 26, 18, White, true));
-            if (s.Fit.Length > 0) L.Add(T(s.Fit, BX + BW - 84, dy + 4, 70, 36, 30, c, true, TextAnchor.MiddleRight));
-            var ry = dy + 44f;
-            void Row(string label, string value, Color col)
+            GameLineup.Man? target;
+            if (_benchSel >= 0 && ready)
             {
-                if (value.Length == 0) return;
-                L.Add(C(label.TrimEnd(':', ' '), BX + 16, ry + 2, 150, Mute));
-                L.Add(T(value, BX + 170, ry, BW - 186, 22, 12.5f, col, true));
-                ry += 24f;
+                target = GameLineup.Bench[_benchSel];
+                var who = Who(target.Id);
+                L.Add(B(BX, dy, 4, DetH, Amber));
+                L.Add(T(d.Ui.TagBench.ToUpperInvariant(), BX + 16, dy + 10, 70, 22, 11.5f, Bg, true, TextAnchor.MiddleCenter, Amber));
+                L.Add(T(who.Name.ToUpperInvariant(), BX + 16, dy + 38, LW - 24, 26, 17, White, true));
+                L.Add(T(who.Pos, BX + 16, dy + 66, LW - 24, 20, 12f, Soft));
             }
-            Row(d.Ui.WithBall, s.RoleIp, Ink);
-            Row(d.Ui.Without, s.RoleOop, Ink);
-            Row(d.Ui.Sub, s.Sub.Length > 0 ? s.Sub : d.Ui.NoSub, s.Sub.Length > 0 ? Ink : Red);
-            if (s.Missing.Count > 0) Row(d.Ui.Missing, string.Join("  ·  ", s.Missing) + (s.Bar.Length > 0 ? "   (" + d.Ui.Level.Replace("{{bar}}", s.Bar) + ")" : ""), Red);
-            if (s.Note.Length > 0) L.Add(T(s.Note.ToUpperInvariant(), BX + 16, dy + DetH - 28, BW - 32, 20, 11.5f, c, true));
+            else
+            {
+                target = At(_sel);
+                var moved = target != null && target.Id.Length > 0 && target.Id != s.Id;
+                var who = moved ? Who(target!.Id) : (s.Name, s.Pos, s.Fit, s.Face);
+                var c = moved ? Tone("info") : Tone(s.Tone);
+                L.Add(B(BX, dy, 4, DetH, c));
+                L.Add(T(s.Pos, BX + 16, dy + 10, 70, 22, 12f, Bg, true, TextAnchor.MiddleCenter, c));
+                if (who.Item3.Length > 0) L.Add(T(who.Item3, BX + LW - 80, dy + 4, 70, 34, 28, c, true, TextAnchor.MiddleRight));
+                L.Add(T(who.Item1.ToUpperInvariant(), BX + 16, dy + 38, LW - 24, 26, 17, White, true));
+                var ry = dy + 70f;
+                void Row(string label, string value, Color col, int lines = 1)
+                {
+                    if (value.Length == 0 || ry > dy + DetH - 34f) return;
+                    L.Add(C(label.TrimEnd(':', ' '), BX + 16, ry, LW - 24, Mute));
+                    ry += 16f;
+                    ry += W(L, value, BX + 16, ry, LW - 24, 12f, col, true, lines) + 4f;
+                }
+                Row(d.Ui.WithBall, s.RoleIp, Ink);
+                Row(d.Ui.Without, s.RoleOop, Ink);
+                if (!moved)
+                {
+                    Row(d.Ui.Sub, s.Sub.Length > 0 ? s.Sub : d.Ui.NoSub, s.Sub.Length > 0 ? Ink : Red);
+                    if (s.Missing.Count > 0) Row(d.Ui.Missing, string.Join(" · ", s.Missing) + (s.Bar.Length > 0 ? " (" + d.Ui.Level.Replace("{{bar}}", s.Bar) + ")" : ""), Red, 2);
+                }
+            }
+            // À droite : qui mettre à sa place. Pour un poste du onze, les doublures classées par l'appli d'abord.
+            var lx = BX + LW + 8f; var lw = BW - LW - 20f;
+            L.Add(B(lx - 8, dy + 8, 1, DetH - 16, Rule));
+            L.Add(C(d.Ui.Replace, lx, dy + 10, lw, Amber));
+            if (!ready || target == null || target.Index < 0)
+                W(L, GameLineup.State == GameLineup.Step.Failed ? d.Ui.LineFailed : ready ? d.Ui.LineUnknown : d.Ui.LineReading, lx, dy + 36, lw, 12f, Soft, false, 4);
+            else
+            {
+                var pool = new List<GameLineup.Man>();
+                if (_benchSel < 0)
+                {
+                    foreach (var id in s.Subs.Select(x => x.Id))
+                    {
+                        var m = GameLineup.Bench.Find(x => x.Id == id) ?? GameLineup.Others.Find(x => x.Id == id);
+                        if (m != null && !pool.Contains(m)) pool.Add(m);
+                    }
+                    foreach (var m in GameLineup.Bench) if (!pool.Contains(m)) pool.Add(m);
+                }
+                foreach (var m in GameLineup.Others) if (!pool.Contains(m)) pool.Add(m);
+                var ly = dy + 34f;
+                var busy = GameLineup.State == GameLineup.Step.Sending;
+                foreach (var m in pool.Take(8))
+                {
+                    var who = Who(m.Id);
+                    var bench = m.Index >= 11;
+                    var row = B(lx, ly, lw, 24, Clear);
+                    row.pickingMode = PickingMode.Position;
+                    var inc = m; var tgt = target;
+                    if (!busy) row.RegisterCallback<PointerDownEvent>((EventCallback<PointerDownEvent>)(_ => { GameLineup.Swap(inc, tgt); _scanAt = 0f; }));
+                    L.Add(row);
+                    L.Add(T((bench ? d.Ui.TagBench : d.Ui.TagOut).ToUpperInvariant(), lx, ly + 3, 46, 18, 9.5f, bench ? Bg : Soft, true, TextAnchor.MiddleCenter, bench ? Amber : Track));
+                    L.Add(T(who.Name, lx + 54, ly, lw - 150, 24, 12.5f, busy ? Mute : White, true));
+                    L.Add(T(who.Pos, lx + lw - 96, ly, 62, 24, 10.5f, Mute, false, TextAnchor.MiddleRight));
+                    if (who.Grade.Length > 0) L.Add(T(who.Grade, lx + lw - 30, ly, 30, 24, 12f, Soft, true, TextAnchor.MiddleRight));
+                    L.Add(B(lx, ly + 24, lw, 1, new Color(1f, 1f, 1f, 0.04f)));
+                    ly += 26f;
+                }
+            }
         }
 
         // ---------- colonne 3 : les preuves en chiffres ----------
@@ -539,6 +654,14 @@ sealed class TacticSlot
     public string Sub { get; init; } = "";
     public List<string> Missing { get; init; } = new();
     public string Bar { get; init; } = "";
+    public string Id { get; init; } = "";
+    public List<TacticSub> Subs { get; init; } = new();
+}
+
+sealed class TacticSub
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
 }
 
 sealed class TacticGapLine
@@ -593,6 +716,15 @@ sealed class TacticUi
     public string Missing { get; init; } = "";
     public string Level { get; init; } = "";
     public TacticCols Cols { get; init; } = new();
+    public string Bench { get; init; } = "Le banc";
+    public string Replace { get; init; } = "Mettre à sa place";
+    public string TagBench { get; init; } = "Banc";
+    public string TagOut { get; init; } = "Hors";
+    public string LineReading { get; init; } = "Lecture de ta compo dans le jeu…";
+    public string LineSent { get; init; } = "Changement fait dans le jeu.";
+    public string LineSame { get; init; } = "Le jeu n'a pas pris ce changement.";
+    public string LineFailed { get; init; } = "Compo du jeu illisible pour l'instant.";
+    public string LineUnknown { get; init; } = "Ce poste n'est pas retrouvé dans la compo du jeu : passe par « Écran du jeu ».";
 }
 
 sealed class TacticCols

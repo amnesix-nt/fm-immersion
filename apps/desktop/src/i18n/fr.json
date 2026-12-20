@@ -8020,6 +8020,17 @@
       "cols": {
         "opp": "Adversaire",
         "shots": "Tirs"
+      },
+      "line": {
+        "bench": "Le banc",
+        "replace": "Mettre à sa place",
+        "tagBench": "Banc",
+        "tagOut": "Hors",
+        "reading": "Lecture de ta compo dans le jeu…",
+        "sent": "Changement fait dans le jeu.",
+        "same": "Le jeu n'a pas pris ce changement.",
+        "failed": "Compo du jeu illisible pour l'instant.",
+        "unknown": "Ce poste n'est pas retrouvé dans la compo du jeu : passe par « Écran du jeu »."
       }
     }
   },
