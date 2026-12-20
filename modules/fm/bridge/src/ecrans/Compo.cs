@@ -77,13 +77,13 @@ static class GameLineup
         var bench = new List<Man>();
         for (var i = 0; i < 24; i++)
         {
-            var idx = TypedValue.Create(i);
-            var person = Get(tactic, i < 11 ? 4000 : 1200, "PlayerFromTeamSelectionIndex", ("TeamSelectionIndex", idx));
+            var n = i;   // valeurs de contexte créées sur le thread du jeu, au moment de la demande (sinon recyclées)
+            var person = Get(tactic, i < 11 ? 4000 : 1200, "PlayerFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)));
             if (person == null) { if (i < 11) { xi.Add(new Man { Index = i }); continue; } break; }
             var m = new Man { Index = i, Person = person, Id = Num(Get(person, 3000, "UniqueId")) };
             if (i < 11)
             {
-                m.Mask = Get(tactic, 3000, "PositionFromTeamSelectionIndex", ("TeamSelectionIndex", TypedValue.Create(i)), ("InPossession", TypedValue.Create(true)));
+                m.Mask = Get(tactic, 3000, "PositionFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)), ("InPossession", () => TypedValue.Create(true)));
                 xi.Add(m);
             }
             else bench.Add(m);
@@ -169,8 +169,8 @@ static class GameLineup
 
     static TypedValue? Root() { var r = TypedValue.GetReferenceTypedValue(); r.SetValue(FM.UI.GameReference.GetInstance() ?? new FM.UI.GameReference()); return r; }
     static T Main<T>(Func<T> f) => MainThread.Run(f).GetAwaiter().GetResult();
-    static TypedValue? Get(TypedValue? src, int ms, string prop, params (string, TypedValue?)[] ctx) =>
-        src == null ? null : TrainingPlacer.Ask(() => src, prop, ctx.Select(c => (c.Item1, (Func<TypedValue?>)(() => c.Item2))).ToArray(), ms);
+    static TypedValue? Get(TypedValue? src, int ms, string prop, params (string, Func<TypedValue?>)[] ctx) =>
+        src == null ? null : TrainingPlacer.Ask(() => src, prop, ctx, ms);
     static Il2CppSystem.Object? Obj(TypedValue v) => v.IsNull ? null : v.TryCast<ReferenceTypedValue>()?.Value;
     static List<TypedValue> List(TypedValue v)
     {
