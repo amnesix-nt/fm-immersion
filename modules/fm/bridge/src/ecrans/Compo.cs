@@ -110,7 +110,7 @@ static class GameLineup
             {
                 Plugin.Log.LogWarning("Compo : lecture impossible (" + (e.InnerException ?? e).Message.Split('\n')[0] + ").");
                 if (State != Step.Ready) Set(Step.Failed, "failed");
-                _next = (Environment.TickCount64 / 1000f) + 20f;
+                _next = (Environment.TickCount64 / 1000f) + 4f;
             }
             finally { _busy = false; }
         });
@@ -152,34 +152,48 @@ static class GameLineup
             {
                 for (var n = 0; n < 23; n++)
                 {
-                    persons[n] = Person(n) ?? (n < 18 ? Person(n) : null);
-                    if (n >= 12 && persons[n] == null && persons[n - 1] == null) break;   // fin du banc
+                    // Le onze : une place sans réponse est redemandée une fois. Le banc est rempli sans trou : la première
+                    // place vide en marque la fin (attendre deux places vides coûtait 2,4 s à chaque lecture).
+                    persons[n] = n < 11 ? Person(n) ?? Person(n) : Get(tactic, 500, "PlayerFromTeamSelectionIndex", ("TeamSelectionIndex", () => TypedValue.Create(n)));
+                    if (n >= 11 && persons[n] == null) break;
                 }
                 return 0;
             },
             () => { for (var n = 0; n < 11; n++) masks[n] = Mask(n) ?? Mask(n); return 0; },
         });
-        // Pour chacun : identifiant, nom, fatigue, et le masque du poste pour le onze (même vide, pour y mettre quelqu'un).
+        // D'abord les identifiants seuls : le onze et le banc sont publiés dès qu'ils sont connus (les noms viennent
+        // de l'appli). Les noms et la fatigue du jeu suivent, sans faire attendre la page.
+        var ids = Batch(persons.Select(p => (Func<TypedValue?>)(() => p == null ? null : Get(p, 1500, "UniqueId"))).ToArray());
+        Man[] Slots(TypedValue?[]? extra) => Enumerable.Range(0, 23).Select(n => new Man
+        {
+            Index = n, Person = persons[n], Id = Num(ids[n]), Mask = n < 11 ? masks[n] : null,
+            Name = extra == null ? "" : Str(extra[n * 2]), Fatigue = extra == null ? "" : Raw(extra[n * 2 + 1]),
+        }).ToArray();
+        void Publish(Man[] slots)
+        {
+            var xi = slots.Take(11).ToList();
+            var bench = slots.Skip(11).Where(m => m.Id.Length > 0).ToList();
+            var taken = new HashSet<string>(xi.Concat(bench).Select(m => m.Id));
+            _tactic = tactic; Xi = xi; Bench = bench; Others = Others.Where(m => !taken.Contains(m.Id)).ToList();
+            Set(Step.Ready, "");
+        }
+        var first = Slots(null);
+        if (first.Take(11).Count(m => m.Id.Length > 0) == 0) throw new InvalidOperationException("le jeu ne donne pas la sélection");
+        // Écran Tactiques ouvert pendant la lecture : le jeu a cessé de répondre en route, le résultat est troué. On jette.
+        if (_on) throw new InvalidOperationException("écran Tactiques ouvert pendant la lecture");
+        Publish(first);
+        Plugin.Log.LogInfo($"Compo : sélection du jeu lue ({Xi.Count(m => m.Id.Length > 0)} titulaires, {Bench.Count} sur le banc, {sw.ElapsedMilliseconds} ms).");
         var jobs = new List<Func<TypedValue?>>();
         for (var n = 0; n < 23; n++)
         {
             var p = persons[n];
-            jobs.Add(() => p == null ? null : Get(p, 3000, "UniqueId"));
-            jobs.Add(() => p == null ? null : Get(p, 3000, "Name"));
-            jobs.Add(() => p == null ? null : Get(p, 3000, "Fatigue"));
+            jobs.Add(() => p == null ? null : Get(p, 1500, "Name"));
+            jobs.Add(() => p == null ? null : Get(p, 1500, "Fatigue"));
         }
         var got = Batch(jobs.ToArray());
-        var slots = Enumerable.Range(0, 23).Select(n => new Man { Index = n, Person = persons[n], Id = Num(got[n * 3]), Name = Str(got[n * 3 + 1]), Fatigue = Raw(got[n * 3 + 2]), Mask = n < 11 ? masks[n] : null }).ToArray();
-        var xi = slots.Take(11).ToList();
-        var bench = slots.Skip(11).Where(m => m.Id.Length > 0).ToList();
-        if (xi.Count(m => m.Id.Length > 0) == 0) throw new InvalidOperationException("le jeu ne donne pas la sélection");
-        // Écran Tactiques ouvert pendant la lecture : le jeu a cessé de répondre en route, le résultat est troué. On jette.
-        if (_on) throw new InvalidOperationException("écran Tactiques ouvert pendant la lecture");
-        var taken = new HashSet<string>(xi.Concat(bench).Select(m => m.Id));
-        _tactic = tactic; Xi = xi; Bench = bench; Others = Others.Where(m => !taken.Contains(m.Id)).ToList();
-        Set(Step.Ready, "");
-        Plugin.Log.LogInfo("Compo : fatigue du jeu (essai) : " + string.Join(" ; ", xi.Concat(bench).Take(14).Select(m => (m.Name.Length > 24 ? m.Name[^24..] : m.Name) + "=" + (m.Fatigue.Length > 0 ? m.Fatigue : "?"))));
-        Plugin.Log.LogInfo($"Compo : sélection du jeu lue ({xi.Count(m => m.Id.Length > 0)} titulaires, {bench.Count} sur le banc, {sw.ElapsedMilliseconds} ms).");
+        if (_on) return;   // réponses peut-être trouées : la sélection publiée reste, sans noms ni fatigue du jeu
+        Publish(Slots(got));
+        Plugin.Log.LogInfo($"Compo : noms et fatigue lus ({sw.ElapsedMilliseconds} ms).");
 
         // Étape 2 : le reste de l'effectif (hors du groupe), moins pressé.
         var squad = Get(Get(team, 3000, "Club"), 3000, "Squad");
