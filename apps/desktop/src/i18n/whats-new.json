@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.1.279",
+    "date": "2026-12-22",
+    "fr": [
+      "Effectif et Mercato sont plus précis. Avec « Lire le CA/PA », l'Effectif montre le vrai CA/PA de chaque joueur et sa note à son meilleur poste, au lieu des seules étoiles du staff.",
+      "Dans Mercato, les joueurs que tu suis prennent leur vraie valeur et leur vrai salaire lus dans le jeu. Un « ~ » marque ce qui reste estimé (prix ou potentiel), et les recrues trop mal connues de tes recruteurs passent à part, « À superviser »."
+    ],
+    "en": [
+      "Squad and Transfers are more accurate. With “Read CA/PA”, Squad shows each player's real CA/PA and their rating at their best position, instead of just the staff's stars.",
+      "In Transfers, the players you follow now use their real value and wage read from the game. A “~” marks what is still estimated (price or potential), and recruits your scouts barely know are listed apart as “To scout”."
+    ]
+  },
+  {
     "version": "0.1.278",
     "date": "2026-12-19",
     "fr": [

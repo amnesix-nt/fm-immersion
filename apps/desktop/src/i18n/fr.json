@@ -98,7 +98,9 @@
       "reach": "Portée",
       "apps": "Matchs",
       "goals": "Buts",
-      "avgRating": "Note moy."
+      "avgRating": "Note moy.",
+      "caPa": "CA / PA",
+      "caPaHelp": "Capacité actuelle et potentielle réelles (sur 200), lues dans FM27 avec « Lire le CA/PA »."
     },
     "an": {
       "xi": "Niveau du onze",
@@ -2205,7 +2207,8 @@
           "plan": "Dans le plan",
           "bargain": "Bonne affaire",
           "dear": "Trop chère",
-          "unpriced": "Prix à chiffrer"
+          "unpriced": "Prix à chiffrer",
+          "scout": "À superviser"
         },
         "listTitle": "Tes cibles utiles, de la plus utile à la moins utile",
         "replaces": "remplace {{name}} ({{fit}})",
@@ -2238,7 +2241,10 @@
           "reachable_one": "Avec {{count}} recrue : {{value}} ✓",
           "reachable_other": "Avec {{count}} recrues : {{value}} ✓",
           "out": "Au mieux avec tes cibles : {{value}}"
-        }
+        },
+        "ceilEst": "Potentiel estimé d'après les étoiles du staff : active « Lire le CA/PA » pour le vrai potentiel.",
+        "ceilReal": "Potentiel tiré du vrai CA/PA lu dans le jeu.",
+        "priceEstHelp": "Prix estimé d'après la fourchette des recruteurs : active « Lire le CA/PA » pour lire la vraie valeur dans le jeu."
       },
       "levelHint": "Niveau actuel → potentiel atteignable, sur 20",
       "reg": {
@@ -4049,7 +4055,9 @@
       "sheet": "Fiche du joueur",
       "compare": "Comparer",
       "stat": {
-        "level": "Niveau / pot.",
+        "level": "Niveau / pot. (staff)",
+        "caPa": "CA / PA réels",
+        "roleNote": "Note au poste",
         "condition": "Condition",
         "sharpness": "Rythme",
         "morale": "Moral",

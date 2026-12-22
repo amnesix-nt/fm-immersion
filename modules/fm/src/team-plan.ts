@@ -208,5 +208,23 @@ export function roleCeiling(fit: number | null, p: Pick<FmPlayer, 'age' | 'ca' |
   return fit * (1 - w) + Math.max(fit, cap) * w;
 }
 
+/**
+ * Plafond estimé : le vrai CA/PA n'est pas lu (ou le PA du jeu n'est qu'une fourchette), il vient alors des étoiles de
+ * potentiel du staff, relatives à l'effectif et à la qualité des recruteurs.
+ */
+export const ceilingIsEst = (p: Pick<FmPlayer, 'ca' | 'pa'>) => !(p.ca != null && p.ca > 0 && p.pa != null && p.pa > 0);
+
+/**
+ * Cible assez connue pour entrer dans le plan : relue dans la base du jeu (vrais attributs), ou connue à 50 % au moins
+ * par les recruteurs. En dessous, ses notes viennent de fourchettes trop larges : à superviser avant d'y croire.
+ */
+export const KNOWN_ENOUGH = 50;
+export function wellKnown(t: Pick<Target, 'sources' | 'scout' | 'ca'>): boolean {
+  // Le CA réel n'arrive que d'une lecture dans la base du jeu, avec les vrais attributs.
+  if (t.ca != null || t.sources.includes('base')) return true;
+  const k = t.scout?.knowledge;
+  return k == null || k >= KNOWN_ENOUGH;
+}
+
 /** Score « moneyball » de FM Notebook : note + 0,4 × gain − 1,5 × log10(prix en M€ + 1). */
 export const valueScore = (fit: number, delta: number, price: number | null) => fit + 0.4 * Math.max(0, delta) - 1.5 * Math.log10((price ?? 0) / 1e6 + 1);

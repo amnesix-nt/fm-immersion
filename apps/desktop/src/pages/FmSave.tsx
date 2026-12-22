@@ -2,7 +2,7 @@ import { GameCompatBanner, GameCompatCard } from '../components/GameCompat';
 import { AiSettingsCard } from '../components/AiSettingsCard';
 import { aiFor } from '../lib/ai';
 import { PageTitle } from '../components/PageTitle';
-import { roleCeiling,
+import { roleCeiling, ceilingIsEst,
   buildProject,
   engineValue,
   isUnwanted,
@@ -881,7 +881,7 @@ function IncomingSignings({ snap }: { snap: FmSnapshot }) {
   );
 }
 
-type SortKey = 'name' | 'age' | 'level' | 'grade' | 'engine' | 'condition' | 'contractEnd' | 'wage' | 'apps' | 'goals' | 'avgRating';
+type SortKey = 'name' | 'age' | 'level' | 'ca' | 'grade' | 'engine' | 'condition' | 'contractEnd' | 'wage' | 'apps' | 'goals' | 'avgRating';
 
 function SquadTable({ players, folder, gameDate }: { players: FmPlayer[]; folder: string; gameDate: string }) {
   const { t, i18n } = useTranslation();
@@ -999,6 +999,7 @@ function SquadTable({ players, folder, gameDate }: { players: FmPlayer[]; folder
               <th className="px-3 py-2 text-left font-bold">{t('fm.col.positions')}</th>
               {head('age', t('fm.col.age'))}
               {head('level', t('fm.col.level'))}
+              {players.some((p) => p.ca != null) && head('ca', t('fm.col.caPa'), t('fm.col.caPaHelp'))}
               {head('grade', t('fm.col.compat'), t('fm.compat.help'))}
               {head('engine', t('fm.col.engine'), t('fm.engine.help'))}
               {head('condition', t('fm.col.condition'))}
@@ -1031,11 +1032,12 @@ function SquadTable({ players, folder, gameDate }: { players: FmPlayer[]; folder
                   <td className="whitespace-nowrap px-3 py-1.5 font-bold tabular-nums">
                     {p.level != null ? nf1.format(p.level) : '–'}
                     {p.level != null && (roleCeiling(p.level, p) ?? 0) - p.level >= 0.4 && (
-                      <span className="ml-2 text-xs font-normal text-eau-fonce" title={t('fm.col.starsHelp')}>
-                        → {nf1.format(roleCeiling(p.level, p)!)}
+                      <span className="ml-2 text-xs font-normal text-eau-fonce" title={t(ceilingIsEst(p) ? 'fm.col.starsHelp' : 'fm.merc.target.ceilReal')}>
+                        → {ceilingIsEst(p) ? '~' : ''}{nf1.format(roleCeiling(p.level, p)!)}
                       </span>
                     )}
                   </td>
+                  {players.some((x) => x.ca != null) && <td className="whitespace-nowrap px-3 py-1.5 tabular-nums">{p.ca != null ? `${p.ca} / ${p.pa ?? '?'}` : '–'}</td>}
                   <td className="px-3 py-1.5 text-center">
                     <CompatTag c={compat.get(p.id)} compact />
                   </td>
