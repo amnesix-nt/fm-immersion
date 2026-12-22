@@ -1,4 +1,4 @@
-import { CONTRACT_CALLS, MERCATO_ORDER, POS_LABEL, POS_ORDER, lineOf, type Line, type PosCode, askingPrice, buildProject, clubFinances, contractDecisions, engineValue, financeState, mercatoAdvice, recruitmentNeeds, type ContractCall, type FmPlayer, type Project, type Target, type TacticEngine, teamPlan, storedTargets, type TeamPlanLimits, marketModel, bestSlotFit, targetPrice, roleCeiling, valueScore, slotFit, registrationContext, registrationCheck, regStatus, signingBlock, type RegistrationContext, reliability, type PriceVerdict, type FmSnapshot, type MercatoAdvice, type MercatoReason, type MercatoReport, type MercatoVerdict, type RecruitNeed, type SquadAt, type ClubFinances } from '@fm-immersion/module-fm';
+import { CONTRACT_CALLS, MERCATO_ORDER, POS_LABEL, POS_ORDER, lineOf, type Line, type PosCode, askingPrice, buildProject, clubFinances, contractDecisions, engineValue, financeState, mercatoAdvice, recruitmentNeeds, type ContractCall, type FmPlayer, type Project, type Target, type TacticEngine, teamPlan, storedTargets, type TeamPlanLimits, marketModel, bestSlotFit, targetPrice, roleCeiling, ceilingIsEst, wellKnown, valueScore, slotFit, registrationContext, registrationCheck, regStatus, signingBlock, type RegistrationContext, reliability, type PriceVerdict, type FmSnapshot, type MercatoAdvice, type MercatoReason, type MercatoReport, type MercatoVerdict, type RecruitNeed, type SquadAt, type ClubFinances } from '@fm-immersion/module-fm';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -293,11 +293,13 @@ function TeamTarget({ pr: pr0, engine: engine0, pool, limits, blockOf, squad, sn
   const options = Array.from({ length: 17 }, (_, i) => 10 + i / 2);
   // Par défaut, le palier juste au-dessus de la moyenne actuelle : un objectif atteignable.
   const T = coach.teamTarget ?? options.find((o) => o > now + 0.01) ?? options.at(-1)!;
-  const plan = useMemo(() => teamPlan(engine, pr, pool, T, limits), [engine, pr, pool, T, limits]);
+  // Seules les cibles assez connues entrent dans le plan et les bonnes affaires ; les autres sont « à superviser ».
+  const known = useMemo(() => pool.filter(wellKnown), [pool]);
+  const plan = useMemo(() => teamPlan(engine, pr, known, T, limits), [engine, pr, known, T, limits]);
   // Moneyball : juste prix calibré sur tes cibles chiffrées ; « sous les radars » = bonne note pour bien moins cher.
   const scored = useMemo(
-    () => pool.map((p) => ({ p, best: bestSlotFit(engine, pr, p), ...targetPrice(p) })).filter((x) => x.best != null && Object.keys(x.p.attributes).length),
-    [engine, pr, pool],
+    () => known.map((p) => ({ p, best: bestSlotFit(engine, pr, p), ...targetPrice(p) })).filter((x) => x.best != null && Object.keys(x.p.attributes).length),
+    [engine, pr, known],
   );
   const market = useMemo(() => marketModel(scored.map((x) => ({ fit: x.best!.fit, price: x.price }))), [scored]);
   const radar = market
@@ -313,15 +315,15 @@ function TeamTarget({ pr: pr0, engine: engine0, pool, limits, blockOf, squad, sn
   const [sort, setSort] = useState<CandSort>('status');
   // Potentiel du onze : moyenne des plafonds des titulaires dans leur rôle.
   const xiCeil = pr.slots.reduce((s, sl) => s + (roleCeiling(sl.fit, sl.player ?? { age: null, ca: null, pa: null, stars: null }) ?? sl.fit ?? 0), 0) / (pr.slots.length || 11);
-  type Cand = { key: string; status: CandStatus; pos: PosCode; player: Target; starter: FmPlayer | null; starterFit: number; fit: number; delta: number; after: number | null; price: number | null; isEst: boolean; wage: number | null; knowledge: number | null; ceil: number; starterCeil: number };
+  type Cand = { key: string; status: CandStatus; pos: PosCode; player: Target; starter: FmPlayer | null; starterFit: number; fit: number; delta: number; after: number | null; price: number | null; isEst: boolean; wage: number | null; knowledge: number | null; ceil: number; ceilEst: boolean; starterCeil: number };
   const cands: Cand[] = [];
   const seen = new Set<string>();
-  const add = (c: Omit<Cand, 'ceil' | 'starterCeil'>) => {
+  const add = (c: Omit<Cand, 'ceil' | 'ceilEst' | 'starterCeil'>) => {
     if (seen.has(c.player.id)) return;
     seen.add(c.player.id);
     const ceil = roleCeiling(c.fit, c.player) ?? c.fit;
     const starterCeil = c.starter ? (roleCeiling(c.starterFit, c.starter) ?? c.starterFit) : c.starterFit;
-    cands.push({ ...c, ceil, starterCeil });
+    cands.push({ ...c, ceil, ceilEst: ceilingIsEst(c.player), starterCeil });
   };
   for (const u of rows) add({ key: `p-${u.player.id}`, status: 'plan', pos: u.slot.pos, player: u.player, starter: u.starter, starterFit: u.starterFit, fit: u.fit, delta: u.delta, after: u.after, price: u.price, isEst: u.priceIsEst, wage: u.wage, knowledge: u.knowledge });
   for (const x of radar) {
@@ -330,6 +332,14 @@ function TeamTarget({ pr: pr0, engine: engine0, pool, limits, blockOf, squad, sn
   }
   for (const u of plan.tooDear) add({ key: `d-${u.player.id}`, status: 'dear', pos: u.slot.pos, player: u.player, starter: u.starter, starterFit: u.starterFit, fit: u.fit, delta: u.delta, after: null, price: u.price, isEst: u.priceIsEst, wage: u.wage, knowledge: u.knowledge });
   for (const u of plan.unpriced) add({ key: `u-${u.player.id}`, status: 'unpriced', pos: u.slot.pos, player: u.player, starter: u.starter, starterFit: u.starterFit, fit: u.fit, delta: u.delta, after: null, price: null, isEst: false, wage: u.wage, knowledge: u.knowledge });
+  // Mal connues des recruteurs : montrées à part, seulement si elles semblent apporter quelque chose au onze.
+  for (const p of pool) {
+    if (wellKnown(p) || !Object.keys(p.attributes).length) continue;
+    const best = bestSlotFit(engine, pr, p);
+    if (!best || best.fit <= (best.slot.fit ?? 0)) continue;
+    const { price, isEst } = targetPrice(p);
+    add({ key: `s-${p.id}`, status: 'scout', pos: best.slot.pos, player: p, starter: best.slot.player, starterFit: best.slot.fit ?? 0, fit: best.fit, delta: best.fit - (best.slot.fit ?? 0), after: null, price, isEst, wage: p.wage ?? null, knowledge: p.scout?.knowledge ?? null });
+  }
   const verdict = done ? 'done' : plan.reached ? 'reachable' : 'out';
   const sorted =
     sort === 'status'
@@ -411,14 +421,18 @@ function TeamTarget({ pr: pr0, engine: engine0, pool, limits, blockOf, squad, sn
                   </td>
                   <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums">
                     <Note v={c.fit} aim={T} />
-                    {c.ceil - c.fit >= 0.4 && <span className="ml-1.5 font-bold text-eau-fonce">→ {n20(c.ceil)}</span>}
+                    {c.ceil - c.fit >= 0.4 && (
+                      <span className="ml-1.5 font-bold text-eau-fonce" title={c.ceilEst ? t('fm.merc.target.ceilEst') : t('fm.merc.target.ceilReal')}>
+                        → {c.ceilEst ? '~' : ''}{n20(c.ceil)}
+                      </span>
+                    )}
                   </td>
                   <td className="py-1.5 pr-3 tabular-nums">
                     {c.delta > 0 ? <span className="font-bold text-eau-fonce">+{n20(c.delta)}</span> : <span className="text-brun">{t('fm.merc.target.depth')}</span>}
                     {c.after != null && <span className="block text-xs text-brun">{t('fm.merc.target.afterShort', { value: n20(c.after) })}</span>}
                     {c.ceil - c.starterCeil > Math.max(0, c.delta) + 0.3 && <span className="block text-xs text-eau-fonce">{t('fm.merc.target.later', { gain: `${c.ceil - c.starterCeil > 0 ? '+' : ''}${n20(c.ceil - c.starterCeil)}` })}</span>}
                   </td>
-                  <td className="py-1.5 pr-3 text-right tabular-nums">
+                  <td className="py-1.5 pr-3 text-right tabular-nums" title={c.isEst ? t('fm.merc.target.priceEstHelp') : undefined}>
                     {c.price == null ? '–' : `${c.isEst ? '~' : ''}${f.money(c.price)}`}
                     {market && c.status !== 'bargain' && <PriceTag2 v={market.verdict(c.fit, c.price)?.verdict ?? null} />}
                     {c.status === 'bargain' && limits.budget != null && c.price != null && c.price > limits.budget && <span className="block text-xs text-corail">{t('fm.merc.target.overBudget')}</span>}
@@ -483,12 +497,13 @@ function Registration({ reg, c }: { reg: RegistrationContext; c: ReturnType<type
   );
 }
 
-type CandStatus = 'plan' | 'bargain' | 'dear' | 'unpriced';
+type CandStatus = 'plan' | 'bargain' | 'dear' | 'unpriced' | 'scout';
 const STATUS_CLS: Record<CandStatus, string> = {
   plan: 'bg-eau-fonce text-white',
   bargain: 'bg-eau/40 text-canard',
   dear: 'bg-corail/15 text-canard',
   unpriced: 'bg-canard/10 text-canard',
+  scout: 'bg-ambre/30 text-canard',
 };
 const CAND_MAX = 8;
 type CandSort = 'status' | 'now' | 'potential' | 'value';

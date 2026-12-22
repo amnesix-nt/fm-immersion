@@ -43,6 +43,9 @@ export const LOAN_MAX_AGE = 23;
  */
 export const DEFAULT_WAGE_RATE = (52 / 12) * 1.165;
 
+/** Montant affiché en € pour une valeur (ou une indemnité) en monnaie de base du jeu : le seul taux de change. */
+export const DEFAULT_MONEY_RATE = 1.165;
+
 /** Joueur de l'effectif lu dans la base (`fm_memory_abilities`). */
 export interface OwnAbility {
   id: number | string;

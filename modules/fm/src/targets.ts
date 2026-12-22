@@ -6,6 +6,7 @@ import { fmPlayerSchema, LOAN_SOURCE, loanShortlist, type FmSnapshot } from './s
 
 import { trackOf, trackPoint, withTrack } from './scouting';
 import { statsOfRow, type PlayerStats } from './stats';
+import { DEFAULT_MONEY_RATE, DEFAULT_WAGE_RATE } from './reach';
 
 /**
  * Cibles du mercato : joueurs d'autres clubs que le joueur suit dans FM27 (liste de suivi, cibles du recrutement),
@@ -110,8 +111,14 @@ export function targetOf(x: unknown): Target | null {
   const o = x as Raw;
   const scout = scoutOf(o.scout);
   const p = normalizePlayer(r.data);
+  // Joueur relu dans la base du jeu : sa vraie valeur et son vrai salaire (monnaie de base, convertis en € comme le
+  // jeu les affiche) passent avant l'estimation affichée par le jeu et la fourchette des recruteurs (prix « ~ »).
+  const valueRaw = toNumber(o.valueRaw);
+  const wageWeekly = toNumber(o.wageWeekly);
   return {
     ...p,
+    value: valueRaw != null && valueRaw > 0 ? Math.round(valueRaw * DEFAULT_MONEY_RATE) : p.value,
+    wage: wageWeekly != null && wageWeekly > 0 ? Math.round(wageWeekly * DEFAULT_WAGE_RATE) : p.wage,
     id: `t${r.data.id}`,
     club: str(o.club),
     projectedEffectiveness: range(o.projectedEffectiveness),

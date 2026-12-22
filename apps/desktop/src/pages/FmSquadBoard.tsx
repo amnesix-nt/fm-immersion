@@ -12,6 +12,23 @@ import { PlayerSheetContext } from './FmUi';
 
 const LINES: (Line | 'all')[] = ['all', 'GB', 'DEF', 'MIL', 'ATT'];
 
+/**
+ * Note du joueur sur 20 à son meilleur poste, telle que le jeu la calcule pour ses rôles (meilleur rôle avec ballon) ;
+ * à défaut, la moyenne des attributs utiles au poste.
+ */
+function roleNote(p: FmPlayer): string {
+  const nf = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  for (const pos of p.positions) {
+    const ip = p.gameStars?.[pos]?.ip;
+    const best = ip ? Math.max(...Object.values(ip).filter((v) => Number.isFinite(v))) : -Infinity;
+    if (best > 0) {
+      const role = Object.entries(ip!).find(([, v]) => v === best)?.[0];
+      return `${nf(best)} / 20${role ? ` · ${role}` : ''}`;
+    }
+  }
+  return p.level != null ? `${nf(p.level)} / 20` : '–';
+}
+
 /** Couleur d'une note de match : très bon, bon, moyen, faible. */
 const tone = (r: number) => (r >= 7.2 ? 'bg-eau-fonce' : r >= 6.8 ? 'bg-eau-soutenu' : r >= 6.4 ? 'bg-orange' : 'bg-corail');
 
@@ -59,7 +76,11 @@ export function SquadBoard({ players, snap, history, club, onTable, onCompare }:
   const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, { month: 'short', year: 'numeric' });
   // Fiche courte : niveau vu par le staff, état physique, moral, statut, contrat et argent ; « – » quand le jeu ne le donne pas.
   const details = (p: FmPlayer): [string, string, boolean][] => [
-    ['level', p.stars?.current != null ? `${nf1.format(p.stars.current)} / ${p.stars.potential != null ? nf1.format(p.stars.potential) : '–'} ★` : '–', false],
+    // Vrai CA/PA lu dans le jeu (échelle fixe sur 200) quand il est lu ; sinon les étoiles du staff, relatives à l'effectif.
+    p.ca != null
+      ? ['caPa', `${p.ca} / ${p.pa ?? '?'}`, false]
+      : ['level', p.stars?.current != null ? `${nf1.format(p.stars.current)} / ${p.stars.potential != null ? nf1.format(p.stars.potential) : '–'} ★` : '–', false],
+    ['roleNote', roleNote(p), false],
     ['condition', p.condition != null ? `${Math.round(p.condition)} %` : '–', p.condition != null && p.condition < 85],
     ['sharpness', p.sharpness != null ? `${Math.round(p.sharpness)} %` : '–', p.sharpness != null && p.sharpness < 70],
     ['morale', p.morale ?? '–', false],

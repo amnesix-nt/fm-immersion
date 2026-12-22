@@ -98,7 +98,9 @@
       "reach": "Reach",
       "apps": "Apps",
       "goals": "Goals",
-      "avgRating": "Avg rating"
+      "avgRating": "Avg rating",
+      "caPa": "CA / PA",
+      "caPaHelp": "Real current and potential ability (out of 200), read from FM27 with “Read CA/PA”."
     },
     "an": {
       "xi": "First XI level",
@@ -2205,7 +2207,8 @@
           "plan": "In the plan",
           "bargain": "Bargain",
           "dear": "Too dear",
-          "unpriced": "Needs a valuation"
+          "unpriced": "Needs a valuation",
+          "scout": "To scout"
         },
         "listTitle": "Your useful targets, most useful first",
         "replaces": "replaces {{name}} ({{fit}})",
@@ -2238,7 +2241,10 @@
           "reachable_one": "With {{count}} signing: {{value}} ✓",
           "reachable_other": "With {{count}} signings: {{value}} ✓",
           "out": "Best with your targets: {{value}}"
-        }
+        },
+        "ceilEst": "Potential estimated from staff stars: turn on “Read CA/PA” for the real potential.",
+        "ceilReal": "Potential taken from the real CA/PA read in the game.",
+        "priceEstHelp": "Price estimated from the scouts' range: turn on “Read CA/PA” to read the real value in the game."
       },
       "levelHint": "Current level → reachable potential, out of 20",
       "reg": {
@@ -4049,7 +4055,9 @@
       "sheet": "Player profile",
       "compare": "Compare",
       "stat": {
-        "level": "Level / pot.",
+        "level": "Level / pot. (staff)",
+        "caPa": "Real CA / PA",
+        "roleNote": "Position rating",
         "condition": "Condition",
         "sharpness": "Sharpness",
         "morale": "Morale",
