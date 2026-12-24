@@ -1,5 +1,5 @@
 import { monthsBetween } from './alerts';
-import type { DbPlayer } from './targets';
+import type { DbPlayer, Target } from './targets';
 
 /**
  * Recrues à la portée du club : un joueur trouvé dans la base du jeu viendrait-il, et le club peut-il le payer ?
@@ -124,6 +124,54 @@ export interface Reach {
   why: ReachWhy[];
   /** Indemnité à prévoir (monnaie de base) : 0 libre, en précontrat ou en prêt ; null si sa valeur est inconnue. */
   fee: number | null;
+}
+
+/**
+ * Repères du club sans lecture de la mémoire : plus gros salaire de l'effectif (affiché, ramené à la base) et budgets
+ * du plugin. Sans réputation, seuls le salaire, l'indemnité et la marge sont jugés.
+ */
+export function clubReachFromSquad(squad: readonly { wage: number | null }[], fin: { transferBudget: number | null; wageRoom: number | null } | null): ClubReach {
+  const wages = squad.map((p) => p.wage).filter(pos);
+  return {
+    topWage: wages.length ? Math.max(...wages) / DEFAULT_WAGE_RATE : null,
+    reputation: null,
+    divisionReputation: null,
+    transferBudget: fin?.transferBudget ?? null,
+    wageRoom: fin?.wageRoom == null ? null : fin.wageRoom / DEFAULT_WAGE_RATE,
+  };
+}
+
+/**
+ * Même jugement pour une cible suivie : vraies données de la base si elle a été relue, sinon salaire et valeur
+ * affichés (ou fourchette des recruteurs) ramenés à la monnaie de base.
+ */
+export function targetReach(t: Target, club: ClubReach, gameDate: string): Reach {
+  const r = t.reachData;
+  const value = r?.valueRaw ?? (t.value ?? t.scout?.value?.mid ?? t.scout?.value?.min ?? null);
+  const wage = r?.wageWeekly ?? (t.wage ?? t.scout?.wage?.mid ?? t.scout?.wage?.min ?? null);
+  const c: DbPlayer = {
+    id: 0,
+    name: t.name,
+    age: t.age,
+    birthDate: null,
+    club: t.club,
+    clubShort: null,
+    clubId: r?.clubId ?? (t.club ? -1 : null),
+    loanClub: null,
+    loanEnd: null,
+    divisionReputation: r?.divisionReputation ?? null,
+    ca: t.ca ?? 0,
+    pa: t.pa ?? 0,
+    positionsText: '',
+    positionRatings: {},
+    attributes: {},
+    wageWeekly: wage == null ? null : r?.wageWeekly != null ? wage : wage / DEFAULT_WAGE_RATE,
+    contractEnd: t.contractEnd,
+    valueRaw: value == null ? null : r?.valueRaw != null ? value : value / DEFAULT_MONEY_RATE,
+    reputation: r?.reputation ?? undefined,
+    transferListed: r?.transferListed ?? false,
+  };
+  return reachOf(c, club, gameDate);
 }
 
 /** Le joueur viendrait-il, et le club peut-il le payer ? */

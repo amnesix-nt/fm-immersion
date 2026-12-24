@@ -1,4 +1,5 @@
-import { CONTRACT_CALLS, MERCATO_ORDER, POS_LABEL, POS_ORDER, lineOf, type Line, type PosCode, askingPrice, buildProject, clubFinances, contractDecisions, engineValue, financeState, mercatoAdvice, recruitmentNeeds, type ContractCall, type FmPlayer, type Project, type Target, type TacticEngine, teamPlan, storedTargets, type TeamPlanLimits, marketModel, bestSlotFit, targetPrice, roleCeiling, ceilingIsEst, wellKnown, valueScore, slotFit, registrationContext, registrationCheck, regStatus, signingBlock, type RegistrationContext, reliability, type PriceVerdict, type FmSnapshot, type MercatoAdvice, type MercatoReason, type MercatoReport, type MercatoVerdict, type RecruitNeed, type SquadAt, type ClubFinances } from '@fm-immersion/module-fm';
+import { CONTRACT_CALLS, MERCATO_ORDER, POS_LABEL, POS_ORDER, lineOf, type Line, type PosCode, askingPrice, buildProject, clubFinances, contractDecisions, engineValue, financeState, mercatoAdvice, recruitmentNeeds, type ContractCall, type FmPlayer, type Project, type Target, type TacticEngine, teamPlan, storedTargets, type TeamPlanLimits, marketModel, bestSlotFit, targetPrice, roleCeiling, ceilingIsEst, wellKnown, valueScore, slotFit, registrationContext, registrationCheck, regStatus, signingBlock, type RegistrationContext, reliability, type PriceVerdict, type FmSnapshot, type MercatoAdvice, type MercatoReason, type MercatoReport, type MercatoVerdict, type RecruitNeed, type SquadAt, type ClubFinances, clubReach, clubReachFromSquad, targetReach, type ClubReach, type OwnAbility, type Reach, type ReachLevel } from '@fm-immersion/module-fm';
+import { invoke } from '@tauri-apps/api/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -8,6 +9,8 @@ import { clubPath } from '../lib/club-nav';
 import { useTacticEngine } from './FmTactic';
 import { DepartureChecklist, LeaveButton, useLeaving } from './FmLeaving';
 import { NeedsPanel } from './FmNeeds';
+import { useSeasonPlan } from './FmSeasons';
+import { PosBadge } from './FmFoot';
 import { DivisionLevelPanel, ReplacementFinder } from './FmReplacement';
 import { CompatTag, EngineTag, Empty, Kpi, Level, Panel, Pos, Tag, useCoach, useFormat, useNames, type Tone, More, PlayerLink, Chips, ReliabilityLine } from './FmUi';
 
@@ -69,7 +72,7 @@ function PlanRows({ rows }: { rows: PlanRow[] }) {
  * Le plan du mercato, hiérarchisé : 1) la priorité, en grand, avec l'argent disponible ; 2) les décisions regroupées
  * par type, dans l'ordre où les prendre (une ligne par groupe) ; 3) au clic, chaque joueur ou poste ; le reste est replié.
  */
-function MercatoPlan({ r, pr, engine, pool, needs, fin, gameDate, onMarked, reg, snapshots, departures }: { r: MercatoReport; pr: Project | null; engine: TacticEngine; pool: Target[]; needs: RecruitNeed[]; fin: ClubFinances | null; gameDate: string; onMarked: (id: string) => void; reg: RegistrationContext | null; snapshots: number; departures?: ReactNode }) {
+function MercatoPlan({ r, pr, engine, pool, reachOf, out, needs, fin, gameDate, onMarked, reg, snapshots, departures }: { r: MercatoReport; pr: Project | null; engine: TacticEngine; pool: Target[]; reachOf: (id: string) => ReachLevel | null; out: OutToggle; needs: RecruitNeed[]; fin: ClubFinances | null; gameDate: string; onMarked: (id: string) => void; reg: RegistrationContext | null; snapshots: number; departures?: ReactNode }) {
   // Liste d'inscription : effectif qui reste (les partants signalés n'y sont plus).
   const squad = useMemo(() => r.advice.map((a) => a.player), [r]);
   const regCheck = useMemo(() => (reg ? registrationCheck(squad, (p) => regStatus({ id: p.id, nationality: reg.nationality.get(p.id) }, reg.elig, reg.country), reg.rules) : null), [squad, reg]);
@@ -261,10 +264,13 @@ function MercatoPlan({ r, pr, engine, pool, needs, fin, gameDate, onMarked, reg,
       {/* Joueurs sur le départ, à cocher : juste après les décisions, avant les recrues. */}
       {departures}
 
-      {/* 3. Le niveau du onze face à la note visée, et l'argent réparti pour combler l'écart. */}
-      {pr && <TeamTarget pr={pr} engine={engine} pool={pool} limits={limits} squad={squad} snapshots={snapshots} blockOf={reg && regCheck ? (p) => signingBlock(regCheck, regStatus(p, reg.elig, reg.country), p.age) : undefined} />}
+      {/* 3. Les jeunes du centre à faire monter, avant d'acheter (24/12/2026). */}
+      <YouthFirst />
 
-      {/* 4. Vue d'ensemble : tout l'effectif par ligne, avec ce qui reste, part, se prolonge et manque. */}
+      {/* 4. Le niveau du onze face à la note visée, et l'argent réparti pour combler l'écart. */}
+      {pr && <TeamTarget pr={pr} engine={engine} pool={pool} reachOf={reachOf} out={out} limits={limits} squad={squad} snapshots={snapshots} blockOf={reg && regCheck ? (p) => signingBlock(regCheck, regStatus(p, reg.elig, reg.country), p.age) : undefined} />}
+
+      {/* 5. Vue d'ensemble : tout l'effectif par ligne, avec ce qui reste, part, se prolonge et manque. */}
       <SquadOverview r={r} needs={needs} />
     </div>
   );
@@ -275,7 +281,7 @@ function MercatoPlan({ r, pr, engine, pool, needs, fin, gameDate, onMarked, reg,
  * les recrues abordables (parmi tes cibles suivies) qui font monter la moyenne, de la plus utile à la moins utile,
  * jusqu'à passer la barre.
  */
-function TeamTarget({ pr: pr0, engine: engine0, pool, limits, blockOf, squad, snapshots }: { pr: Project; engine: TacticEngine; pool: Target[]; limits: TeamPlanLimits; blockOf?: (p: Target) => 'full' | 'nonEu' | null; squad: FmPlayer[]; snapshots: number }) {
+function TeamTarget({ pr: pr0, engine: engine0, pool, reachOf, out, limits, blockOf, squad, snapshots }: { pr: Project; engine: TacticEngine; pool: Target[]; reachOf: (id: string) => ReachLevel | null; out: OutToggle; limits: TeamPlanLimits; blockOf?: (p: Target) => 'full' | 'nonEu' | null; squad: FmPlayer[]; snapshots: number }) {
   const rel = useMemo(() => reliability(squad, { snapshots, targets: pool.map((p) => ({ knowledge: p.scout?.knowledge ?? null })) }), [squad, snapshots, pool]);
   // Notes absolues (attributs seuls, comme FM Notebook) : les étoiles du jeu sont relatives à l'effectif et ne disent
   // pas si une recrue d'un autre club apporte quelque chose.
@@ -315,6 +321,9 @@ function TeamTarget({ pr: pr0, engine: engine0, pool, limits, blockOf, squad, sn
   const [sort, setSort] = useState<CandSort>('status');
   // Potentiel du onze : moyenne des plafonds des titulaires dans leur rôle.
   const xiCeil = pr.slots.reduce((s, sl) => s + (roleCeiling(sl.fit, sl.player ?? { age: null, ca: null, pa: null, stars: null }) ?? sl.fit ?? 0), 0) / (pr.slots.length || 11);
+  // Poste qu'un jeune du centre tiendra bientôt : la recrue passe après, avec le nom du jeune.
+  const seasons = useSeasonPlan();
+  const youthAt = new Map((seasons?.slots ?? []).filter((x) => x.verdict === 'youth' && x.youth).map((x) => [x.pos, x]));
   type Cand = { key: string; status: CandStatus; pos: PosCode; player: Target; starter: FmPlayer | null; starterFit: number; fit: number; delta: number; after: number | null; price: number | null; isEst: boolean; wage: number | null; knowledge: number | null; ceil: number; ceilEst: boolean; starterCeil: number };
   const cands: Cand[] = [];
   const seen = new Set<string>();
@@ -343,7 +352,7 @@ function TeamTarget({ pr: pr0, engine: engine0, pool, limits, blockOf, squad, sn
   const verdict = done ? 'done' : plan.reached ? 'reachable' : 'out';
   const sorted =
     sort === 'status'
-      ? cands
+      ? [...cands].sort((a, b) => Number(youthAt.has(a.pos)) - Number(youthAt.has(b.pos)))
       : [...cands].sort((a, b) =>
           sort === 'now' ? b.fit - a.fit : sort === 'potential' ? b.ceil - a.ceil || b.fit - a.fit : valueScore(b.fit, b.delta, b.price) - valueScore(a.fit, a.delta, a.price),
         );
@@ -417,6 +426,7 @@ function TeamTarget({ pr: pr0, engine: engine0, pool, limits, blockOf, squad, sn
                   <td className="py-1.5 pr-3">
                     <PlayerLink player={c.player} />
                     {c.knowledge != null && c.knowledge < 50 && <span className="ml-1.5 rounded bg-ambre/30 px-1 text-[11px] font-bold" title={t('fm.merc.target.knownLow')}>{t('fm.merc.target.knownShort', { value: Math.round(c.knowledge) })}</span>}
+                    {youthAt.get(c.pos) && <span className="block text-xs font-bold text-orange-fonce">{t('fm.merc.youth.instead', { name: youthAt.get(c.pos)!.youth!.name, season: youthAt.get(c.pos)!.from ?? '' })}</span>}
                     {c.starter && <span className="block text-xs text-brun">{t(c.delta > 0 ? 'fm.merc.target.replaces' : 'fm.merc.target.backupOf', { name: c.starter.name, fit: c.starterCeil - c.starterFit >= 0.4 ? `${n20(c.starterFit)} → ${n20(c.starterCeil)}` : n20(c.starterFit) })}</span>}
                   </td>
                   <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums">
@@ -430,7 +440,6 @@ function TeamTarget({ pr: pr0, engine: engine0, pool, limits, blockOf, squad, sn
                   <td className="py-1.5 pr-3 tabular-nums">
                     {c.delta > 0 ? <span className="font-bold text-eau-fonce">+{n20(c.delta)}</span> : <span className="text-brun">{t('fm.merc.target.depth')}</span>}
                     {c.after != null && <span className="block text-xs text-brun">{t('fm.merc.target.afterShort', { value: n20(c.after) })}</span>}
-                    {c.ceil - c.starterCeil > Math.max(0, c.delta) + 0.3 && <span className="block text-xs text-eau-fonce">{t('fm.merc.target.later', { gain: `${c.ceil - c.starterCeil > 0 ? '+' : ''}${n20(c.ceil - c.starterCeil)}` })}</span>}
                   </td>
                   <td className="py-1.5 pr-3 text-right tabular-nums" title={c.isEst ? t('fm.merc.target.priceEstHelp') : undefined}>
                     {c.price == null ? '–' : `${c.isEst ? '~' : ''}${f.money(c.price)}`}
@@ -439,6 +448,7 @@ function TeamTarget({ pr: pr0, engine: engine0, pool, limits, blockOf, squad, sn
                   </td>
                   <td className="py-1.5">
                     <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-bold ${STATUS_CLS[c.status]}`}>{t(`fm.merc.target.status.${c.status}`)}</span>
+                    {reachOf(c.player.id) && <span className={`mt-1 block whitespace-nowrap text-[11px] font-bold ${REACH_CLS[reachOf(c.player.id)!]}`}>{t(`fm.reach.level.${reachOf(c.player.id)}`)}</span>}
                     {blockOf?.(c.player) && <span className="mt-1 block whitespace-nowrap text-[11px] font-bold text-corail">{t(`fm.merc.reg.block.${blockOf(c.player)}`)}</span>}
                   </td>
                 </tr>
@@ -450,6 +460,14 @@ function TeamTarget({ pr: pr0, engine: engine0, pool, limits, blockOf, squad, sn
             <button type="button" className="mt-1 text-sm font-bold text-orange-fonce hover:underline" onClick={() => setShowAll(!showAll)}>
               {showAll ? t('fm.merc.target.less') : t('fm.merc.target.more', { count: cands.length - CAND_MAX })}
             </button>
+          )}
+          {out.count > 0 && (
+            <p className="mt-2 text-sm text-brun" title={t('fm.reach.help')}>
+              {out.shown ? null : `${t('fm.reach.hidden', { count: out.count })} · `}
+              <button type="button" className="font-bold text-orange-fonce hover:underline" onClick={out.toggle}>
+                {out.shown ? t('fm.merc.target.hideOut') : t('fm.reach.wide')}
+              </button>
+            </p>
           )}
           <p className="mt-2 text-xs text-brun">{t('fm.merc.target.scaleHelp')}</p>
           <p className="mt-1 text-xs text-brun">{market ? t('fm.merc.target.marketHelp', { count: market.n }) : t('fm.merc.target.marketNone')}</p>
@@ -497,6 +515,51 @@ function Registration({ reg, c }: { reg: RegistrationContext; c: ReturnType<type
   );
 }
 
+/**
+ * Les espoirs du club qui tiendront un poste du onze dans les saisons regardées : à faire monter plutôt qu'acheter.
+ * Tiré de l'effectif saison par saison (Saisons), jeunes du centre compris.
+ */
+function YouthFirst() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const plan = useSeasonPlan();
+  const rows = (plan?.youth ?? []).filter((y) => y.pos && y.from && y.advice !== 'sell').sort((a, b) => (a.from ?? '').localeCompare(b.from ?? ''));
+  if (!plan) return null;
+  return (
+    <section className="card" aria-labelledby="merc-youth">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="merc-youth" className="font-display text-xl font-semibold">{t('fm.merc.youth.title')}</h2>
+        <button type="button" className="text-sm font-bold text-orange-fonce hover:underline" onClick={() => navigate(clubPath('academy'))}>
+          {t('fm.merc.youth.see')} →
+        </button>
+      </div>
+      {!rows.length ? (
+        <p className="mt-2 text-sm text-brun">{t('fm.merc.youth.none')}</p>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-brun">{t('fm.merc.youth.sub', { count: rows.length })}</p>
+          <ul className="mt-3 divide-y divide-canard/10">
+            {rows.slice(0, 6).map((y) => (
+              <li key={y.player.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                <PosBadge pos={y.pos!} />
+                <PlayerLink player={y.player} />
+                <span className="text-sm text-brun">
+                  {t('fm.contracts.age', { count: y.player.age ?? 0 })}
+                  {y.team ? ` · ${y.team}` : ''}
+                </span>
+                <span className="text-sm">{t('fm.merc.youth.from', { season: y.from })}</span>
+                <span className="ml-auto text-sm font-bold text-eau-fonce">{t(`fm.seasons.advice.${y.advice}`)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+const REACH_CLS: Record<ReachLevel, string> = { easy: 'text-eau-fonce', possible: 'text-canard', hard: 'text-orange-fonce', out: 'text-corail' };
+type OutToggle = { count: number; shown: boolean; toggle: () => void };
 type CandStatus = 'plan' | 'bargain' | 'dear' | 'unpriced' | 'scout';
 const STATUS_CLS: Record<CandStatus, string> = {
   plan: 'bg-eau-fonce text-white',
@@ -829,9 +892,24 @@ export function FmMercato({ saveId, snap, players, folder, gameDate, history }: 
   // Cibles suivies (liste du jeu et ajouts de l'appli) : le vivier du plan pour atteindre la note visée.
   const { data: targetRows } = useQuery({ queryKey: ['fm', saveId, 'targets', gameDate], queryFn: () => fmData.targets(saveId) });
   const reg = useMemo(() => (snap ? registrationContext(snap) : null), [snap]);
-  const pool = useMemo(() => storedTargets(targetRows ?? [], players).filter((x) => !x.dismissed), [targetRows, players]);
+  const followed = useMemo(() => storedTargets(targetRows ?? [], players).filter((x) => !x.dismissed), [targetRows, players]);
   // Finances serrées : le mercato commence par les départs ; les recrues se cherchent libres ou en prêt.
   const fin = useMemo(() => (snap ? clubFinances(snap, players) : null), [snap, players]);
+  // À portée (24/12/2026, « il me propose toujours des joueurs hors d'atteinte ») : chaque cible suivie passe par le
+  // même jugement que la recherche dans la base (salaire, réputation, championnat, indemnité). Repères du club lus dans
+  // la mémoire du jeu quand « Lire le CA/PA » est coché, sinon tirés de l'effectif et des budgets.
+  const { data: ownDb } = useQuery({
+    queryKey: ['fm', saveId, 'ownAbilities', gameDate],
+    queryFn: async () => ((await fmData.settings(saveId)).fmReadAbilities ? (await invoke<{ players: OwnAbility[] }>('fm_memory_abilities')).players : null),
+    retry: false,
+    staleTime: Infinity,
+  });
+  const club = useMemo<ClubReach>(() => (ownDb?.length ? clubReach(ownDb, players, fin) : clubReachFromSquad(players, fin)), [ownDb, players, fin]);
+  const reach = useMemo(() => new Map<string, Reach>(followed.map((x) => [x.id, targetReach(x, club, gameDate)])), [followed, club, gameDate]);
+  const [showOut, setShowOut] = useState(false);
+  const outCount = followed.filter((x) => reach.get(x.id)?.level === 'out').length;
+  const pool = useMemo(() => (showOut ? followed : followed.filter((x) => reach.get(x.id)?.level !== 'out')), [followed, reach, showOut]);
+  const reachOf = (id: string) => reach.get(id)?.level ?? null;
   const tight = useMemo(() => {
     if (!fin) return null;
     const st = financeState(fin);
@@ -848,7 +926,7 @@ export function FmMercato({ saveId, snap, players, folder, gameDate, history }: 
 
   return (
     <div className="space-y-4">
-      <MercatoPlan r={r} pr={pr} engine={engine} pool={pool} needs={needs?.needs ?? []} fin={fin} gameDate={gameDate} onMarked={setJustMarked} reg={reg} snapshots={history.length} departures={<DepartureChecklist players={players} gameDate={gameDate} interest={interest} />} />
+      <MercatoPlan r={r} pr={pr} engine={engine} pool={pool} reachOf={reachOf} out={{ count: outCount, shown: showOut, toggle: () => setShowOut(!showOut) }} needs={needs?.needs ?? []} fin={fin} gameDate={gameDate} onMarked={setJustMarked} reg={reg} snapshots={history.length} departures={<DepartureChecklist players={players} gameDate={gameDate} interest={interest} />} />
       {/* Le reste (jeunes, recherche de remplaçants, niveau de la division…) replié : l'écran tient sur une page. */}
       <details className="group">
         <summary className="cursor-pointer text-sm font-bold text-orange-fonce hover:underline">

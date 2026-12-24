@@ -19,3 +19,14 @@ describe('précision Effectif et Mercato', () => {
     expect(wellKnown({ ...t, scout: { ...t.scout!, knowledge: 80 } })).toBe(true);
   });
 });
+
+describe('cibles à portée', () => {
+  it('écarte une cible bien trop chère ou trop payée pour le club', async () => {
+    const { clubReachFromSquad, targetReach } = await import('../src');
+    const club = clubReachFromSquad([{ wage: 10_000 }, { wage: 20_000 }], { transferBudget: 1_000_000, wageRoom: 5_000 });
+    const star = targetOf({ ...base, club: 'Grand Club', contractEnd: '2031-06-30', valueRaw: 50_000_000, wageWeekly: 200_000 })!;
+    const cheap = targetOf({ ...base, club: 'Petit Club', contractEnd: '2031-06-30', valueRaw: 300_000, wageWeekly: 3_000 })!;
+    expect(targetReach(star, club, '2027-01-01').level).toBe('out');
+    expect(targetReach(cheap, club, '2027-01-01').level).not.toBe('out');
+  });
+});

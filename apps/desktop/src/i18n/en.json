@@ -2244,7 +2244,8 @@
         },
         "ceilEst": "Potential estimated from staff stars: turn on “Read CA/PA” for the real potential.",
         "ceilReal": "Potential taken from the real CA/PA read in the game.",
-        "priceEstHelp": "Price estimated from the scouts' range: turn on “Read CA/PA” to read the real value in the game."
+        "priceEstHelp": "Price estimated from the scouts' range: turn on “Read CA/PA” to read the real value in the game.",
+        "hideOut": "Hide out-of-reach players"
       },
       "levelHint": "Current level → reachable potential, out of 20",
       "reg": {
@@ -2279,6 +2280,15 @@
           "nonEu": "no non-EU place left"
         },
         "ok": "Registration list OK"
+      },
+      "youth": {
+        "title": "Your youngsters first",
+        "sub_one": "{{count}} club prospect will hold a place in your eleven: promote them before buying for that position.",
+        "sub_other": "{{count}} club prospects will hold a place in your eleven: promote them before buying for those positions.",
+        "none": "No club youngster will hold a place in your eleven over the next three seasons: the recruits below are useful.",
+        "from": "starter in {{season}}",
+        "see": "See the academy",
+        "instead": "Better to promote {{name}} (starter in {{season}})"
       }
     },
     "stats": {

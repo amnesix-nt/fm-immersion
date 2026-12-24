@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.1.280",
+    "date": "2026-12-24",
+    "fr": [
+      "Mercato ne te propose plus de joueurs hors de ta portée : chaque recrue suivie est jugée sur son salaire, sa réputation, son championnat et son prix face à ton club. Chaque ligne dit si elle est facile à faire venir, dans tes moyens ou difficile, et un clic montre quand même les joueurs écartés.",
+      "En tête des recrues, « Tes jeunes d'abord » montre les espoirs du club qui tiendront un poste de ton onze, et à ces postes les recrues passent après avec le nom du jeune à faire monter."
+    ],
+    "en": [
+      "Transfers no longer suggests players out of your reach: every followed recruit is judged on wage, reputation, league and price against your club. Each row says whether they are easy to sign, affordable or hard, and one click still shows the players left out.",
+      "Above the recruits, “Your youngsters first” shows the club prospects who will hold a place in your eleven, and recruits for those positions come after, with the name of the youngster to promote."
+    ]
+  },
+  {
     "version": "0.1.279",
     "date": "2026-12-22",
     "fr": [

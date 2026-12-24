@@ -2244,7 +2244,8 @@
         },
         "ceilEst": "Potentiel estimé d'après les étoiles du staff : active « Lire le CA/PA » pour le vrai potentiel.",
         "ceilReal": "Potentiel tiré du vrai CA/PA lu dans le jeu.",
-        "priceEstHelp": "Prix estimé d'après la fourchette des recruteurs : active « Lire le CA/PA » pour lire la vraie valeur dans le jeu."
+        "priceEstHelp": "Prix estimé d'après la fourchette des recruteurs : active « Lire le CA/PA » pour lire la vraie valeur dans le jeu.",
+        "hideOut": "Masquer les joueurs hors de portée"
       },
       "levelHint": "Niveau actuel → potentiel atteignable, sur 20",
       "reg": {
@@ -2279,6 +2280,15 @@
           "nonEu": "plus de place hors UE"
         },
         "ok": "Liste d'inscription OK"
+      },
+      "youth": {
+        "title": "Tes jeunes d'abord",
+        "sub_one": "{{count}} espoir du club tiendra un poste de ton onze : fais-le monter avant d'acheter à ce poste.",
+        "sub_other": "{{count}} espoirs du club tiendront un poste de ton onze : fais-les monter avant d'acheter à ces postes.",
+        "none": "Aucun jeune du club ne tiendra un poste de ton onze dans les trois prochaines saisons : les recrues ci-dessous sont utiles.",
+        "from": "titulaire en {{season}}",
+        "see": "Voir l'académie",
+        "instead": "Plutôt faire monter {{name}} (titulaire en {{season}})"
       }
     },
     "stats": {

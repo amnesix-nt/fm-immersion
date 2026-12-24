@@ -44,6 +44,8 @@ export type Target = FmPlayer & {
   nationality?: string | null;
   /** Stats de match de sa saison dans son club (plugin 0.19.0), nommées comme celles de l'effectif ; null si non lues. */
   matchStats?: PlayerStats | null;
+  /** Repères lus dans la base du jeu pour juger s'il viendrait (`targetReach`) ; absents pour une cible jamais relue. */
+  reachData?: { clubId: number | null; divisionReputation: number | null; reputation: [number, number, number] | null; transferListed: boolean; wageWeekly: number | null; valueRaw: number | null } | null;
 };
 
 /** Texte d'une valeur du jeu : texte, nombre, ou libellé d'un objet brut. */
@@ -128,6 +130,17 @@ export function targetOf(x: unknown): Target | null {
     sources: Array.isArray(o.sources) ? o.sources.filter((s): s is string => typeof s === 'string') : [],
     nationality: str(o.nationality),
     matchStats: statsOfRow(o.stats),
+    reachData:
+      valueRaw != null || wageWeekly != null || o.divisionReputation != null
+        ? {
+            clubId: toNumber(o.clubId),
+            divisionReputation: toNumber(o.divisionReputation),
+            reputation: Array.isArray(o.reputation) && o.reputation.length === 3 ? (o.reputation.map((x) => toNumber(x) ?? 0) as [number, number, number]) : null,
+            transferListed: o.transferListed === true,
+            wageWeekly,
+            valueRaw,
+          }
+        : null,
   };
 }
 
@@ -383,6 +396,11 @@ export function baseTargetData(p: DbPlayer): Raw {
     pa: p.pa,
     wageWeekly: p.wageWeekly,
     valueRaw: p.valueRaw,
+    // Repères de « à portée » (reachOf) : gardés pour juger aussi les cibles suivies dans le Mercato.
+    clubId: p.clubId ?? null,
+    divisionReputation: p.divisionReputation ?? null,
+    reputation: p.reputation ?? null,
+    transferListed: p.transferListed ?? false,
     sources: ['base'],
   };
 }
