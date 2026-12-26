@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.1.280",
+    "date": "2026-12-26",
+    "fr": [
+      "Nouvel écran « Coups de pied arrêtés » dans Tactique : tes tireurs (avec le bon pied pour les corners rentrants ou sortants), qui va au contact, qui reste derrière, qui défend la surface et qui part en contre, tirés de ton onze du moment.",
+      "Il te propose aussi des combinaisons simples pour tes corners, coups francs et touches, selon les forces de ton effectif."
+    ],
+    "en": [
+      "New “Set pieces” screen in Tactics: your takers (with the right foot for inswinging or outswinging corners), who attacks the ball, who stays back, who guards the box and who breaks, based on your current XI.",
+      "It also suggests simple routines for your corners, free kicks and throw-ins, based on your squad's strengths."
+    ]
+  },
+  {
     "version": "0.1.279",
     "date": "2026-12-22",
     "fr": [

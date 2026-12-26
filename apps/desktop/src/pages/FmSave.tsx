@@ -58,6 +58,7 @@ import { FmCalendar } from './FmCalendar';
 import { FmCompare } from './FmCompare';
 import { FmContracts } from './FmContracts';
 import { FmDepth } from './FmDepth';
+import { FmSetPieces } from './FmSetPieces';
 import { FmSquadPitch } from './FmSquadPitch';
 import { FmDressing } from './FmDressing';
 import { FmEffectiveness } from './FmEffectiveness';
@@ -333,6 +334,16 @@ export function FmSave({ page }: { page?: 'home' | 'settings' }) {
             lineup={lineup}
             gameDate={snapshot.gameDate}
             history={history}
+          />
+        );
+      case 'setpieces':
+        return (
+          <FmSetPieces
+            players={players}
+            folder={folder}
+            gameFormation={gameFormation}
+            gameTactic={typeof snapshot.data.tactic?.name === 'string' ? snapshot.data.tactic.name : null}
+            lineup={lineup}
           />
         );
       case 'finances':

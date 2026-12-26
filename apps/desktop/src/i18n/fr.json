@@ -626,6 +626,7 @@
       "roles": "Postes et rôles",
       "calendar": "Calendrier et rotation",
       "depth": "Titulaires et remplaçants",
+      "setpieces": "Coups de pied arrêtés",
       "style": "Style de jeu",
       "effectiveness": "Efficacité",
       "project": "Feuille de route",
@@ -1890,6 +1891,7 @@
       "loans": "Tes joueurs prêtés : où ils jouent et s'ils progressent.",
       "tactic": "La meilleure formation et le meilleur onze possibles aujourd'hui, poste par poste.",
       "depth": "Qui joue à chaque poste, et quelle doublure peut passer devant d'ici deux saisons.",
+      "setpieces": "Tes tireurs, qui réceptionne, qui reste derrière, et les combinaisons qui conviennent à ton onze.",
       "calendar": "Les prochains matchs et qui faire tourner selon la fatigue.",
       "roles": "Pour chaque joueur, son adéquation à chaque poste et rôle.",
       "effectiveness": "Les jauges d'efficacité tactique du jeu et ce qu'il faut travailler cette semaine.",
@@ -2716,6 +2718,7 @@
       "calendar": "Calendrier",
       "training": "Entraînement",
       "depth": "Profondeur",
+      "setpieces": "Coups de pied arrêtés",
       "style": "Style de jeu",
       "effectiveness": "Efficacité",
       "project": "Projet de jeu",
@@ -3749,6 +3752,86 @@
         "freeKicks": "Coups francs",
         "corners": "Corners",
         "longThrows": "Touches longues"
+      }
+    },
+    "sp": {
+      "intro": "Tes tireurs, les joueurs de chaque groupe de FM27 et les combinaisons qui conviennent à ton onze du moment (celui de Composition). Les notes sont sur 20, d'après les attributs utiles.",
+      "takersTitle": "Tireurs",
+      "attackTitle": "En attaque : qui va au contact, qui reste derrière",
+      "defenceTitle": "En défense : qui défend la surface, qui part en contre",
+      "groupsHelp": "Dans FM27, chaque combinaison pioche ses joueurs dans ces groupes, dans l'ordre. Mets-les dans le même ordre dans le jeu.",
+      "adviceTitle": "Combinaisons conseillées",
+      "toTest": "Point de départ",
+      "where": "À régler dans FM27 : Tactique, Coups de pied arrêtés. Le bouton pour les régler tout seul et le tournoi qui teste les combinaisons arrivent ensuite.",
+      "task": {
+        "directFreeKicks": "Coups francs directs",
+        "wideFreeKicks": "Coups francs excentrés"
+      },
+      "corner": {
+        "left": "Corners à gauche",
+        "right": "Corners à droite"
+      },
+      "swing": {
+        "in": "Rentrant, vers le but",
+        "out": "Sortant, loin du gardien"
+      },
+      "group": {
+        "aerialThreats": "Menaces aériennes",
+        "boxThreats": "Menaces dans la surface",
+        "creators": "Créateurs",
+        "recoveryDefenders": "Défenseurs de repli",
+        "aerialDefenders": "Défenseurs aériens",
+        "trackers": "Marqueurs",
+        "blockers": "Bloqueurs",
+        "counterAttackers": "Contre-attaquants"
+      },
+      "groupHelp": {
+        "aerialThreats": "Vont au premier ou au second poteau pour la tête.",
+        "boxThreats": "Traînent dans la surface pour les ballons qui traînent.",
+        "creators": "En retrait ou en appui court, pour relancer.",
+        "recoveryDefenders": "Restent derrière contre le contre.",
+        "aerialDefenders": "Prennent les zones devant le but.",
+        "trackers": "Suivent les attaquants adverses.",
+        "blockers": "Gênent les courses et forment le mur.",
+        "counterAttackers": "Restent devant pour partir en contre."
+      },
+      "area": {
+        "attCorner": "Corners offensifs",
+        "defCorner": "Corners défensifs",
+        "directFk": "Coups francs directs",
+        "wideFk": "Coups francs excentrés",
+        "throwIn": "Touches",
+        "team": "Consigne d'équipe"
+      },
+      "advice": {
+        "attCorner": {
+          "manyHeaders": "Tu as {{n}} bons joueurs de tête ({{names}}) : corners rentrants au premier poteau ou dans l'axe, avec deux d'entre eux qui attaquent le ballon et un au second poteau.",
+          "fewHeaders": "Un seul vrai joueur de tête, {{name}} : vise le second poteau pour lui, et place les autres au bord de la surface pour les deuxièmes ballons.",
+          "noHeaders": "Pas de joueur fort de la tête : joue tes corners à deux (un joueur qui vient en court) plutôt que de centrer.",
+          "stayBack": "Laisse derrière {{names}}, les plus rapides à se replacer."
+        },
+        "defCorner": {
+          "zonal": "{{n}} bons défenseurs de la tête : défense en zone devant le but (premier poteau, axe, second poteau), les autres au marquage.",
+          "mixed": "Défense mixte : {{names}} en zone devant le but, les autres au marquage individuel.",
+          "manMark": "Peu de joueurs forts dans les airs : marquage individuel sur leurs meilleurs joueurs de tête.",
+          "leaveForward": "Laisse {{name}} devant pour partir en contre."
+        },
+        "directFk": {
+          "shoot": "{{name}} frappe très bien : tire au but directement dès que c'est à portée.",
+          "mix": "{{name}} peut tenter sa chance de près, sinon centre dans la surface.",
+          "cross": "Personne ne frappe assez bien : centre dans la surface plutôt que de tirer."
+        },
+        "wideFk": {
+          "toHeader": "{{taker}} centre vers {{name}}, ton meilleur joueur de tête.",
+          "low": "{{taker}} joue court ou à ras de terre : tes joueurs ne gagnent pas assez de duels aériens."
+        },
+        "throwIn": {
+          "long": "{{name}} a une longue touche : utilise-la dans le dernier tiers, c'est presque un corner.",
+          "short": "Pas de longue touche dans le onze : joue les touches courtes et garde le ballon."
+        },
+        "team": {
+          "playForSetPieces": "Avec {{n}} bons joueurs de tête, coche « Obtenir des coups de pied arrêtés » dans les consignes d'équipe."
+        }
       }
     },
     "reliability": {
