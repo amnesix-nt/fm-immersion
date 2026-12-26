@@ -626,6 +626,7 @@
       "roles": "Positions and roles",
       "calendar": "Fixtures and rotation",
       "depth": "Starters and backups",
+      "setpieces": "Set pieces",
       "style": "Playing style",
       "effectiveness": "Effectiveness",
       "project": "Roadmap",
@@ -1890,6 +1891,7 @@
       "loans": "Your loaned-out players: where they play and whether they improve.",
       "tactic": "The best formation and starting eleven available today, position by position.",
       "depth": "Who plays in each position, and which backup could overtake within two seasons.",
+      "setpieces": "Your takers, who attacks the ball, who stays back, and the routines that suit your XI.",
       "calendar": "Upcoming matches and who to rotate based on fatigue.",
       "roles": "How well each player suits each position and role.",
       "effectiveness": "The game's tactical effectiveness gauges and what to work on this week.",
@@ -2716,6 +2718,7 @@
       "calendar": "Calendar",
       "training": "Training",
       "depth": "Depth",
+      "setpieces": "Set pieces",
       "style": "Playing style",
       "effectiveness": "Effectiveness",
       "project": "Game plan",
@@ -3749,6 +3752,86 @@
         "freeKicks": "Free kicks",
         "corners": "Corners",
         "longThrows": "Long throws"
+      }
+    },
+    "sp": {
+      "intro": "Your takers, the players in each FM27 set-piece group and the routines that suit your current XI (the one in Line-up). Scores are out of 20, from the useful attributes.",
+      "takersTitle": "Takers",
+      "attackTitle": "Attacking: who attacks the ball, who stays back",
+      "defenceTitle": "Defending: who guards the box, who breaks",
+      "groupsHelp": "In FM27, each routine picks its players from these groups, in order. Put them in the same order in the game.",
+      "adviceTitle": "Suggested routines",
+      "toTest": "Starting point",
+      "where": "Set them in FM27: Tactics, Set Pieces. A button to set them for you and a tournament that tests routines are coming next.",
+      "task": {
+        "directFreeKicks": "Direct free kicks",
+        "wideFreeKicks": "Wide free kicks"
+      },
+      "corner": {
+        "left": "Left corners",
+        "right": "Right corners"
+      },
+      "swing": {
+        "in": "Inswinger, towards goal",
+        "out": "Outswinger, away from the keeper"
+      },
+      "group": {
+        "aerialThreats": "Aerial threats",
+        "boxThreats": "Box threats",
+        "creators": "Creators",
+        "recoveryDefenders": "Recovery defenders",
+        "aerialDefenders": "Aerial defenders",
+        "trackers": "Trackers",
+        "blockers": "Blockers",
+        "counterAttackers": "Counter attackers"
+      },
+      "groupHelp": {
+        "aerialThreats": "Attack the near or far post for a header.",
+        "boxThreats": "Hang around the box for loose balls.",
+        "creators": "Hold back or come short to recycle play.",
+        "recoveryDefenders": "Stay back against the counter.",
+        "aerialDefenders": "Guard the zones in front of goal.",
+        "trackers": "Follow the opposing attackers.",
+        "blockers": "Block runs and form the wall.",
+        "counterAttackers": "Stay up front to break."
+      },
+      "area": {
+        "attCorner": "Attacking corners",
+        "defCorner": "Defending corners",
+        "directFk": "Direct free kicks",
+        "wideFk": "Wide free kicks",
+        "throwIn": "Throw-ins",
+        "team": "Team instruction"
+      },
+      "advice": {
+        "attCorner": {
+          "manyHeaders": "You have {{n}} good headers ({{names}}): inswinging corners to the near post or centre, with two of them attacking the ball and one at the far post.",
+          "fewHeaders": "Only one real header: aim at the far post for {{name}} and put the others at the edge of the box for second balls.",
+          "noHeaders": "No strong header: play your corners short (one player comes short) instead of crossing.",
+          "stayBack": "Keep {{names}} back, the quickest to recover."
+        },
+        "defCorner": {
+          "zonal": "{{n}} good aerial defenders: zonal marking in front of goal (near post, centre, far post), the rest man-marking.",
+          "mixed": "Mixed defence: {{names}} zonal in front of goal, the rest man-marking.",
+          "manMark": "Few players strong in the air: man-mark their best headers.",
+          "leaveForward": "Leave {{name}} up front to break."
+        },
+        "directFk": {
+          "shoot": "{{name}} strikes very well: shoot directly whenever it's in range.",
+          "mix": "{{name}} can try from close range, otherwise cross into the box.",
+          "cross": "Nobody strikes well enough: cross into the box rather than shoot."
+        },
+        "wideFk": {
+          "toHeader": "{{taker}} crosses towards {{name}}, your best header.",
+          "low": "{{taker}} plays it short or low: your players don't win enough aerial duels."
+        },
+        "throwIn": {
+          "long": "{{name}} has a long throw: use it in the final third, it's almost a corner.",
+          "short": "No long throw in the XI: take short throws and keep the ball."
+        },
+        "team": {
+          "playForSetPieces": "With {{n}} good headers, tick “Play for set pieces” in the team instructions."
+        }
       }
     },
     "reliability": {
